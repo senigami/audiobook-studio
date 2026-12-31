@@ -8,7 +8,7 @@ This wiki covers setup, the everyday workflow and the parts under the hood.
 
 - **Easiest install:** [Audiobook Studio on Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio). Pinokio sets everything up and can add a demo library so you have something to play with right away.
 - **Look before you install:** the [interactive demo](https://senigami.github.io/audiobook-studio/demo/) is a tour of the real screens, running in your browser. See [[Live-Demos]].
-- **Hear it first:** the [showcase page](https://senigami.github.io/audiobook-studio/) has audio samples.
+- **Hear it first:** the [writers page](https://brightodditypress.com/audiobook-studio/writers/) has audio samples.
 - **Want the source:** the [GitHub project](https://github.com/senigami/audiobook-studio) has the launcher scripts and everything else.
 
 New to GitHub or the terminal? Start with Pinokio.

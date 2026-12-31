@@ -8,7 +8,7 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20.19-green.svg)](https://nodejs.org/)
 
 **[▶ Try the interactive demo (no install required)](https://senigami.github.io/audiobook-studio/demo/)**
-&nbsp;·&nbsp; [Live showcase with audio samples](https://senigami.github.io/audiobook-studio/) &nbsp;·&nbsp; [Install with Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio)
+&nbsp;·&nbsp; [Video and full tour](https://brightodditypress.com/audiobook-studio/) &nbsp;·&nbsp; [Install with Pinokio](https://beta.pinokio.co/apps/github-com-senigami-audiobook-studio-pinokio)
 
 ![Audiobook Studio](assets/Promo.png)
 
@@ -147,7 +147,7 @@ That is where Audiobook Studio becomes especially compelling:
 - you do not pay extra to test another take
 - you can iterate freely without watching credits
 
-If you want the longer written breakdown, see the wiki page: [Comparison and Cost](https://github.com/senigami/audiobook-studio/wiki/Comparison-and-Cost). If you want the more visual version, open the [Live Showcase](https://senigami.github.io/audiobook-studio/).
+If you want the longer written breakdown, see the wiki page: [Comparison and Cost](https://github.com/senigami/audiobook-studio/wiki/Comparison-and-Cost). To hear the local and cloud voices side by side, open the [writers page](https://brightodditypress.com/audiobook-studio/writers/).
 
 ## Core Features
 
@@ -379,7 +379,7 @@ If you want the deeper walkthroughs, they are here:
 
 If you want a quick visual walkthrough before installing:
 
-- [Live Showcase](https://senigami.github.io/audiobook-studio/)
+- [Video and full tour](https://brightodditypress.com/audiobook-studio/)
 
 ## Development
 
