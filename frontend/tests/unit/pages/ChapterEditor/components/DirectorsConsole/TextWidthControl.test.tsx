@@ -66,6 +66,7 @@ describe('TextWidthControl', () => {
     resizeTo(400);
     expect(canvas).not.toHaveAttribute('data-play-in-margin');
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(trigger()).toHaveFocus();
     expect(trigger()).toHaveAttribute('aria-disabled', 'true');
     expect(trigger()).toHaveAttribute('title', expect.stringContaining('Close the inspector'));
     await userEvent.click(trigger());

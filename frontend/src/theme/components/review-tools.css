@@ -189,12 +189,10 @@
   margin-right: 24px;
 }
 
+/* The margin stays inside the editor, so the pointer can cross it to Play. */
 .workspace-canvas[data-play-in-margin] .chapter-text-panel__editor--aside {
-  padding-left: 0;
-}
-
-.workspace-canvas[data-play-in-margin] .write-line-play {
-  left: -72px;
+  margin-left: -72px;
+  padding-left: 72px;
 }
 
 .chapter-lines__row-text {

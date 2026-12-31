@@ -57,7 +57,9 @@ export const TextWidthControl: React.FC<{ canvas: HTMLElement | null }> = ({ can
   }, [canvas]);
 
   useEffect(() => {
-    if (!hasRoom) setOpen(false);
+    if (hasRoom) return;
+    if (wrapperRef.current?.contains(document.activeElement)) triggerRef.current?.focus();
+    setOpen(false);
   }, [hasRoom]);
 
   useEffect(() => {
