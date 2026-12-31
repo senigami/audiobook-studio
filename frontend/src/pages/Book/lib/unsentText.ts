@@ -14,6 +14,8 @@ export interface UnsentText {
   sent: string[];
   /** The person cancelled the save of this very text, so it is not sent by itself. */
   declined?: boolean;
+  /** Shown as an offer once, so it only ever comes back when the person asks. */
+  offered?: boolean;
 }
 
 const RETRY_MS = 2000;

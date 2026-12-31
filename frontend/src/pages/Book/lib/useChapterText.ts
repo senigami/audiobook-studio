@@ -152,7 +152,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     const show = (value: string) => {
       if (currentChapterIdRef.current === fullChapter.id && mountedRef.current) type(value);
     };
-    const unchanged = !saved || unsent.base === fullChapter.text_revision || unsent.sent.some((sent) => sameText(sent, saved));
+    const unchanged = !unsent.offered && (!saved || unsent.base === fullChapter.text_revision || unsent.sent.some((sent) => sameText(sent, saved)));
     if (unchanged) {
       declinedRef.current = unsent.declined ? unsent.text : null;
       keptHereRef.current = fullChapter.id;
@@ -160,9 +160,14 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       emitToast('Your unsaved words are back.', { label: 'Use saved text', onClick: () => show(saved) }, { ms: TOAST_UNDO_MS });
       return;
     }
+    keepUnsent(fullChapter.id, { ...unsent, offered: true });
+    const accept = () => {
+      keptHereRef.current = fullChapter.id;
+      show(unsent.text);
+    };
     emitToast(
       'You have unsaved words from an earlier visit.',
-      { label: 'Bring them back', onClick: () => show(unsent.text) },
+      { label: 'Bring them back', onClick: accept },
       { ms: TOAST_UNDO_MS, detail: 'The chapter changed since. They replace the text that is here now.' },
     );
   };

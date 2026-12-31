@@ -178,6 +178,17 @@ describe('words Studio has not confirmed', () => {
     expect(JSON.parse(window.localStorage.getItem(KEY)!).text).toBe('New words');
   });
 
+  it('never puts a passed-over offer in the box by itself, even when the old text is back', async () => {
+    const studio = fakeStudio();
+    window.localStorage.setItem(KEY, JSON.stringify({ text: 'New words', base: 'rev-0', sent: [] }));
+    Object.assign(studio.state, { text: 'Changed elsewhere', revision: 4 });
+    (await open(studio)).unmount();
+    Object.assign(studio.state, { text: 'Saved text', revision: 0 });
+    const view = await open(studio);
+    expect(view.result.current.text).toBe('Saved text');
+    expect(toasts.at(-1)?.message).toBe('You have unsaved words from an earlier visit.');
+  });
+
   it('still saves by itself in a chapter whose only render failed', async () => {
     const studio = fakeStudio({ failed_segments_count: 2, total_segments_count: 2, done_segments_count: 0 });
     const view = await open(studio);

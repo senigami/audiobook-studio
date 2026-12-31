@@ -12,7 +12,7 @@ Checks:
   R4 every line with "AI voice:" carries the exact credit line.
   R5 known variants of the credit, the licence names and paths, and the contact URL fail.
   R6 no MIT claim about the project in the README and the Help pages.
-  R7 every tracked .pth/.mp3/.wav/.zip path is listed in THIRD_PARTY_NOTICES.md.
+  R7 every tracked .pth/.mp3/.wav/.zip is listed in THIRD_PARTY_NOTICES.md, by path or as `folder/*.mp3`.
   R8 package.json, frontend/package.json and pyproject.toml say Apache-2.0.
 
 Known limit: a credit line wrapped across two lines is not detected. Only tracked
@@ -156,7 +156,10 @@ def check(root: Path, files: list[str] | None = None, apache_sha256: str = APACH
 
     notices = _read(root / "THIRD_PARTY_NOTICES.md") or ""
     for rel in tracked:
-        if rel.lower().endswith(PROVENANCE_SUFFIXES) and rel not in notices:
+        folder, _, name = rel.rpartition("/")
+        # A folder of clips made the same way may be one row: `folder/*.mp3`.
+        group = f"`{folder}/*.{name.rpartition('.')[2]}`"
+        if rel.lower().endswith(PROVENANCE_SUFFIXES) and rel not in notices and group not in notices:
             errors.append(f"{rel}: tracked asset is missing from THIRD_PARTY_NOTICES.md")
 
     for rel in ("package.json", "frontend/package.json"):

@@ -140,3 +140,13 @@ def test_mit_claim_in_a_help_page_fails(tmp_path):
     _write(tmp_path, page, "---\ntitle: License\n---\nThe project is MIT licensed.\n")
     errors = _errors(tmp_path, [*files, page], sha)
     assert any(e.startswith(f"{page}:4: MIT claim") for e in errors)
+
+
+def test_a_folder_row_covers_its_clips_and_no_other_type(tmp_path):
+    files, sha = _good_tree(tmp_path)
+    _write(tmp_path, "THIRD_PARTY_NOTICES.md", "demo/demo.zip\n`clips/*.mp3`\n")
+    clips = ["clips/a.mp3", "clips/a.wav", "clips/deeper/b.mp3"]
+    for rel in clips:
+        _write(tmp_path, rel, "x")
+    errors = _errors(tmp_path, files + clips, sha)
+    assert [e.split(":")[0] for e in errors] == ["clips/a.wav", "clips/deeper/b.mp3"]
