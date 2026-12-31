@@ -27,6 +27,11 @@ All notable changes to this project will be documented in this file.
 - **Time left is right from the first render.** Downloading or loading the voice model no longer counts as rendering, which used to show about ten times too long.
 - **XTTS works right after an update** without a manual Verify, if it was already on.
 - **Rendering chosen lines shows real progress.** The On Air percent now counts the lines you asked for, instead of sitting at 0% and jumping to 100%.
+- **A chapter with failed lines says Error** in Contents, and a chapter changed since its render no longer counts as rendered in the header.
+- **New characters get clearly different colors,** wherever you add them.
+- **Keyboard users can skip the sidebar:** the first press of Tab offers "Skip to content".
+- **Dragging in the queue works with Reduce Motion on.**
+- **A new chapter no longer shows its internal id** for a moment, and deleting a book no longer says it cannot be undone when it can.
 - **Finished chapters leave "Processing now"** within a couple of seconds, without a cancel button, and the heading counts the cards under it.
 - **Queue Remaining works right after you remove a chapter** from the queue, and says so when there is nothing left to queue.
 - **A forced re-render started through the API** shows its time left and starts at 0%.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
+import { countRenderedChapters } from '@/app/layout/bookToolbarModel';
 import type { Chapter } from '@/types';
 
 const baseChapter: Chapter = {
@@ -71,4 +72,14 @@ describe('deriveChapterLifecycle', () => {
       }),
     ).toBe('Rendered');
   });
+describe('chapters that need another render', () => {
+  it('says Error when a line failed, though no job stores it on the chapter', () => {
+    expect(deriveChapterLifecycle({ ...baseChapter, failed_segments_count: 1 })).toBe('Error');
+  });
+
+  it('leaves a chapter changed since its render out of the rendered count', () => {
+    const fresh: Chapter = { ...baseChapter, audio_status: 'done', text_last_modified: 100, audio_generated_at: 200 };
+    expect(countRenderedChapters([fresh, { ...fresh, text_last_modified: 300 }])).toBe(1);
+  });
+});
 });

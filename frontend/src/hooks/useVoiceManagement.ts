@@ -337,10 +337,10 @@ export function useVoiceManagement(
                 return true;
             }
             console.error('Failed to update profile settings: non-ok response', resp.status);
-            emitToast('Failed to save voice settings — try again.');
+            emitToast('Failed to save voice settings. Try again.');
         } catch (err) {
             console.error('Failed to update profile settings', err);
-            emitToast('Failed to save voice settings — try again.');
+            emitToast('Failed to save voice settings. Try again.');
         }
         return false;
     }, [onRefresh]);

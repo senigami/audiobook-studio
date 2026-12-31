@@ -54,7 +54,8 @@ class ChapterTextConflict(Exception):
 _UNANNOTATED = "(performance_data IS NULL OR performance_data = '')"
 _SEGMENT_COUNTS_SQL_TEMPLATE = """
                 (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND """ + _UNANNOTATED + """) as total_segments_count,
-                (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND audio_status = 'done' AND """ + _UNANNOTATED + """) as done_segments_count
+                (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND audio_status = 'done' AND """ + _UNANNOTATED + """) as done_segments_count,
+                (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND audio_status IN ('error', 'failed')) as failed_segments_count
 """
 
 

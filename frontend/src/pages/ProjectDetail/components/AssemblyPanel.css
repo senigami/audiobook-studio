@@ -76,7 +76,7 @@
 }
 
 .assembly-action--delete {
-  color: var(--text-error);
+  color: var(--error-text);
 }
 
 .assembly-card .assembly-action--delete {

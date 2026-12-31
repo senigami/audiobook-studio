@@ -52,8 +52,12 @@ export function withIdentityColors<T extends Pick<Character, 'id' | 'color'>>(ch
   return characters.map((char) => (char.color ? char : { ...char, color: filled.get(char.id) ?? char.color }));
 }
 
-/** The first palette color no character in the list uses yet, for a new character. */
+/** Hue rows far apart first, so the first characters of a book never look alike. */
+const NEW_CHARACTER_COLORS: readonly string[] = [0, 1]
+  .flatMap((shade) => [0, 4, 2, 6, 1, 5, 3, 7].map((row) => IDENTITY_PALETTE[row * 2 + shade]));
+
+/** A color no character in the list uses yet, for a new character. */
 export function nextCharacterColor(characters: Pick<Character, 'id' | 'color'>[]): string {
   const taken = new Set(withIdentityColors(characters).map((char) => normalize(char.color)));
-  return IDENTITY_PALETTE.find((color) => !taken.has(normalize(color))) ?? IDENTITY_PALETTE[characters.length % IDENTITY_PALETTE.length];
+  return NEW_CHARACTER_COLORS.find((color) => !taken.has(normalize(color))) ?? IDENTITY_PALETTE[characters.length % IDENTITY_PALETTE.length];
 }

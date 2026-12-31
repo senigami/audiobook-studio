@@ -220,7 +220,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                         <button
                             onClick={() => handleDelete(b.filename)}
                             className="btn-ghost"
-                            style={{ padding: '0.5rem', color: 'var(--text-error)' }}
+                            style={{ padding: '0.5rem', color: 'var(--error-text)' }}
                             title="Delete"
                         >
                             <Trash2 size={18} />

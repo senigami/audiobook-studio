@@ -271,6 +271,8 @@ export interface Chapter {
   audio_length_seconds: number;
   total_segments_count?: number;
   done_segments_count?: number;
+  /** Lines whose last render failed. */
+  failed_segments_count?: number;
 }
 
 export interface ProcessingQueueItem {

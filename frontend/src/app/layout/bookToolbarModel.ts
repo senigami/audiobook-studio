@@ -1,4 +1,5 @@
 import type { Chapter, Job } from '@/types';
+import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 import type { BookStage } from '@/pages/Book/lib/stages';
 
 /** The id of the book's stage content region, which the stage tabs control. */
@@ -6,8 +7,9 @@ export const BOOK_STAGE_PANEL_ID = 'book-stage-panel';
 
 export const bookStageTabId = (stage: BookStage): string => `book-stage-tab-${stage}`;
 
-/** The one rule for "N of M chapters rendered": the chapter has its own finished audio. */
-export const isChapterRendered = (chapter: Chapter): boolean => chapter.audio_status === 'done';
+/** The one rule for "N of M chapters rendered": the chapter has its own finished audio, and nothing changed since. */
+export const isChapterRendered = (chapter: Chapter): boolean =>
+  chapter.audio_status === 'done' && deriveChapterLifecycle(chapter) === 'Rendered';
 
 export const countRenderedChapters = (chapters: Chapter[]): number => chapters.filter(isChapterRendered).length;
 

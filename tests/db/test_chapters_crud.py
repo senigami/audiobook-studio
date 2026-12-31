@@ -1,5 +1,5 @@
 import pytest
-from app.db.chapters import create_chapter, get_chapter, update_chapter
+from app.db.chapters import create_chapter, get_chapter, list_chapters, update_chapter
 from app.db.projects import create_project
 from app.db.core import get_connection
 from unittest.mock import patch
@@ -37,11 +37,14 @@ def test_get_chapter_includes_segment_counts(db_conn):
         cursor = conn.cursor()
         cursor.execute("INSERT INTO chapter_segments (id, chapter_id, segment_order, text_content, audio_status) VALUES (?, ?, ?, ?, ?)", ("s1", cid, 1, "t1", "done"))
         cursor.execute("INSERT INTO chapter_segments (id, chapter_id, segment_order, text_content, audio_status) VALUES (?, ?, ?, ?, ?)", ("s2", cid, 2, "t2", "unprocessed"))
+        cursor.execute("INSERT INTO chapter_segments (id, chapter_id, segment_order, text_content, audio_status) VALUES (?, ?, ?, ?, ?)", ("s3", cid, 3, "t3", "failed"))
         conn.commit()
 
     chapter = get_chapter(cid)
-    assert chapter["total_segments_count"] == 2
+    assert chapter["total_segments_count"] == 3
     assert chapter["done_segments_count"] == 1
+    assert chapter["failed_segments_count"] == 1
+    assert list_chapters(pid)[0]["failed_segments_count"] == 1
 
 def test_get_chapter_segments_counts(db_conn):
     pid = create_project("P_SEG", "/tmp")

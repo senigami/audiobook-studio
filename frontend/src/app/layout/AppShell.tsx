@@ -81,6 +81,17 @@ export const AppShell: React.FC<AppShellProps> = ({
           shell-grid + PlayerBar are flex children of the root column, so the
           docked PlayerBar never covers content (see core.css). */}
       <div className="shell-grid">
+        <a
+          href="#main-content"
+          className="skip-link"
+          onClick={(event) => {
+            // Moves focus without leaving a hash in the address.
+            event.preventDefault();
+            document.getElementById('main-content')?.focus();
+          }}
+        >
+          Skip to content
+        </a>
         <NavRail queueCount={shellQueue.queueCount} />
 
         <div className="shell-column">
@@ -88,11 +99,13 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <div className="shell-column__scroll">
             {flush ? (
-              <main className={`shell-main shell-main--flush${inVoices ? ' shell-main--fill' : ''}`}>
+              <main id="main-content" tabIndex={-1} className={`shell-main shell-main--flush${inVoices ? ' shell-main--fill' : ''}`}>
                 <ToolbarSlotProvider value={toolbarSlot}>{children}</ToolbarSlotProvider>
               </main>
             ) : (
               <main
+                id="main-content"
+                tabIndex={-1}
                 className="mobile-padding"
                 style={{
                   flex: 1,
