@@ -514,10 +514,13 @@ describe('GlobalQueue', () => {
         rerender(<GlobalQueue queue={queueDone} />);
         expect(screen.queryByText('Transition Chapter')).toBeTruthy();
 
-        // Advance timers by 31s to trigger both QueueItem's visual completion hold (500ms)
-        // and GlobalQueue's 30s debug button retention window.
+        // Nothing left to cancel, and the heading counts the card under it (#783).
+        expect(screen.queryByRole('button', { name: /Cancel job/i })).toBeNull();
+        expect(screen.getByText('Processing Now (1)')).toBeTruthy();
+
+        // It leaves within a couple of seconds, not when the queue ends.
         await act(async () => {
-            vi.advanceTimersByTime(31000);
+            vi.advanceTimersByTime(2100);
         });
 
         // Now it should be allowed to disappear

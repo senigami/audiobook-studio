@@ -12,6 +12,7 @@ import { CastingSuggestionsModal } from '@/components/CastingSuggestionsModal';
 import { VoiceProfileSelect } from '@/pages/ChapterEditor/components/VoiceProfileSelect';
 import { buildVoiceOptions } from '@/utils/voiceProfiles';
 import { emitToast } from '@/utils/toast';
+import { nextCharacterColor } from '@/utils/characterColors';
 
 interface CharactersTabProps {
   projectId: string;
@@ -50,7 +51,9 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
   // New character form
   const [newName, setNewName] = useState('');
   const [newVoice, setNewVoice] = useState('');
-  const [newColor, setNewColor] = useState('#8b5cf6');
+  // The user's own pick; until then, the next color no one in the book has.
+  const [pickedColor, setNewColor] = useState<string | null>(null);
+  const newColor = pickedColor ?? nextCharacterColor(characters);
 
   // AI casting — "Suggest voices for this character" (POST /api/voices/cast)
   const [voiceMetadataList, setVoiceMetadataList] = useState<VoiceMetadata[]>([]);
@@ -134,7 +137,7 @@ export const CharactersTab: React.FC<CharactersTabProps> = ({ projectId, speaker
       await api.createCharacter(projectId, newName.trim(), newVoice || undefined, undefined, newColor);
       setNewName('');
       setNewVoice('');
-      setNewColor('#8b5cf6');
+      setNewColor(null);
       await loadCharacters();
     } catch (e) {
       console.error("Failed to create character", e);

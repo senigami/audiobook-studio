@@ -29,6 +29,10 @@ function classifyHistoryJob(job: ProcessingQueueItem): Exclude<HistoryFilter, 'A
     return 'Renders';
 }
 
+// How long a finished row stays in place while its bar fills, before it moves
+// to the history below.
+const FINISH_HOLD_MS = 2000;
+
 interface GlobalQueueProps {
     paused?: boolean;
     jobs?: Record<string, Job>;
@@ -210,8 +214,10 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                             delete next[job.id];
                             return next;
                         });
+                        // The bar may not have reported its end (a tab in the background).
+                        setVisuallyPendingJobs(prev => ({ ...prev, [job.id]: false }));
                         delete timeoutsRef.current[job.id];
-                    }, 30000);
+                    }, FINISH_HOLD_MS);
 
                     // Announce completion to screen readers via the live region.
                     const title = job.custom_title || job.chapter_title || 'Task';
@@ -246,7 +252,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
             const isVisualPending = visuallyPendingJobs[q.id] !== undefined
                 ? visuallyPendingJobs[q.id]
                 : (justTransitionedToDone || (q.status === 'done' && (q.progress ?? 0) < 1.0));
-            return (completedAt && (now - completedAt < 30000)) || isVisualPending;
+            return (completedAt && (now - completedAt < FINISH_HOLD_MS)) || isVisualPending;
         });
         const activeIds = new Set(active.map(j => j.id));
         return [...active, ...retained.filter(j => !activeIds.has(j.id))];
@@ -254,10 +260,8 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
 
     // activeJobs above intentionally retains just-finished jobs for a brief
     // completion animation, so it can contain terminal-status (done/failed/
-    // cancelled) rows alongside truly-running ones. The "Processing Now"
-    // count must only reflect jobs that are actually processing — counting a
-    // job with a "Complete" progress bar as "processing" is a contradictory
-    // display (design-review fix).
+    // cancelled) rows alongside truly-running ones. The heading counts the
+    // cards under it; whether there is anything to pause counts only these.
     const trulyProcessingCount = React.useMemo(
         () => activeJobs.filter(q => ['running', 'preparing', 'finalizing'].includes(q.status)).length,
         [activeJobs]
@@ -408,7 +412,7 @@ export const GlobalQueue: React.FC<GlobalQueueProps> = ({
                     {activeJobs.length > 0 ? (
                         <div>
                             <h3 className="queue-section-label" style={{ marginBottom: 'var(--space-4)' }}>
-                                Processing Now ({trulyProcessingCount})
+                                Processing Now ({activeJobs.length})
                             </h3>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
                                 {activeJobs.map(job => (

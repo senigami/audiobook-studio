@@ -311,10 +311,7 @@ describe('App', () => {
     })
     expect(screen.getByTestId('startup-error-indicator')).toBeTruthy()
     expect(screen.getByText(/Couldn't reach Audiobook Studio/)).toBeTruthy()
-    // Exact string, not a substring match — pins the dash rendering as a real
-    // "—" character rather than a literal "—" escape sequence (JSX text
-    // children do not process JS string escapes the way a JS string literal does).
-    expect(screen.getByText('network down — retrying automatically…')).toBeTruthy()
+    expect(screen.getByText('network down. Retrying automatically…')).toBeTruthy()
 
     // The 1s auto-poll recovers without any button press.
     await act(async () => {
@@ -542,7 +539,7 @@ describe('App', () => {
 
     // The Voices page names itself with a heading and shows its voice list.
     expect(await screen.findByRole('heading', { level: 1, name: 'Voices' })).toBeTruthy()
-    expect(await screen.findByRole('complementary', { name: 'Voice list' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Voice list' })).toBeTruthy()
   })
 
   it('folds the old Activity page into the Queue page', async () => {

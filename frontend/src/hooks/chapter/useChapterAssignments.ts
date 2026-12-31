@@ -12,7 +12,7 @@ import {
   type OnSaved as MutationCollectorSaved,
   type SavedChange,
 } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/MutationCollector';
-import { isOpenChapter, leftSaving } from '@/utils/paintsLeftSaving';
+import { askBeforeClosing, isOpenChapter, leftSaving } from '@/utils/paintsLeftSaving';
 
 // Placeholder until the first layout effect hands the collector live callbacks.
 const IDLE_CALLBACKS: MutationCollectorCallbacks = {
@@ -191,6 +191,8 @@ export const useChapterAssignments = (
     setAssignFailed(false);
     setAssignPending(false);
   }, [paints]);
+
+  useEffect(() => (assignPending ? askBeforeClosing() : undefined), [assignPending]);
 
   // With nothing in flight and no save waiting for its redraw, what is on
   // screen is what the server has.

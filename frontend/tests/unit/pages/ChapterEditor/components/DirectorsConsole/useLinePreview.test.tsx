@@ -182,6 +182,16 @@ describe('useLinePreview', () => {
     expect(mockGenerateSegments).toHaveBeenCalledTimes(1);
   });
 
+  it('names a single line in the player, and the chapter for several', async () => {
+    const { result } = setup();
+    await act(() => result.current.play(['a', 'b']));
+    expect(getSnapshot().title).toBe('Chapter');
+    act(() => result.current.stop());
+
+    await act(() => result.current.play(['b']));
+    expect(getSnapshot().title).toBe('Line 2');
+  });
+
   it('asks again after the request failed', async () => {
     mockGenerateSegments.mockRejectedValueOnce(new Error('no'));
     vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
@@ -242,13 +252,23 @@ describe('useLinePreview', () => {
   });
 
   it('does not call a file missing when something else stopped it playing', async () => {
-    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({ status: 206 } as Response);
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({ status: 206, ok: true } as Response);
     const { result } = setup();
     await act(() => result.current.play(['a']));
     await act(async () => notifyError());
 
     await waitFor(() => expect(result.current.errorMessage).toMatch(/Couldn't play/));
     expect(result.current.isMissing(server[0])).toBe(false);
+    fetchSpy.mockRestore();
+  });
+
+  it("gives the server's own reason when it refuses the audio", async () => {
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ message: 'No audio here.' }), { status: 403 }));
+    const { result } = setup();
+    await act(() => result.current.play(['a']));
+    await act(async () => notifyError());
+
+    await waitFor(() => expect(result.current.errorMessage).toBe('No audio here.'));
     fetchSpy.mockRestore();
   });
 });

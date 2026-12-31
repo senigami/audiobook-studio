@@ -59,7 +59,7 @@ function ContentsBookmarksPanel({
             if (bm) onOpenChapter(bm.chapterId);
           }}
           onRemove={removeBookmark}
-          emptyMessage="No bookmarks yet — use the Bookmark button in the chapter workspace to tag a scene."
+          emptyMessage="No bookmarks yet. Use the Bookmark button in the chapter workspace to tag a scene."
         />
       )}
     </div>
@@ -198,7 +198,7 @@ export function ContentsStage() {
 
   return (
     <section className="manuscript-stage" aria-label="Contents">
-      {waitingEngine ? <FirstStartNote engine={waitingEngine} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
+      {waitingEngine ? <FirstStartNote engine={waitingEngine} engines={engines} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
         <div className="manuscript-stage__engine-warning" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <div>

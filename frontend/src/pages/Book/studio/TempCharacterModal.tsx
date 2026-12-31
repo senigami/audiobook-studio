@@ -73,9 +73,9 @@ export function TempCharacterModal({ isOpen, onClose, availableVoices, onCreate 
           border: '1px solid var(--border)',
         }}
       >
-        <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 800, marginBottom: '8px' }}>
+        <h2 style={{ fontSize: 'var(--type-headline)', fontWeight: 800, marginBottom: '8px' }}>
           New temp character
-        </h3>
+        </h2>
         <p style={{ fontSize: 'var(--type-callout)', color: 'var(--text-muted)', marginBottom: '24px' }}>
           Pick a name and a voice. You can change the voice later on the Cast screen.
         </p>

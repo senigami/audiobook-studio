@@ -476,3 +476,66 @@ def test_failed_engine_test_says_why(client):
 
     assert response.status_code == 400
     assert response.json()["message"] == "Test failed: No API key set"
+
+
+def _put_settings(client, bridge, settings, *, waiting):
+    with patch("app.api.routers.engines_registry.create_voice_bridge", return_value=bridge), \
+         patch("app.domain.chapters.engine_usage.engine_has_pending_work", return_value=waiting):
+        return client.put("/api/engines/xttslocal/settings", json=settings)
+
+
+@pytest.mark.parametrize("settings, waiting, verified, status", [
+    ({"model": "b"}, True, True, 409),
+    ({"model": "b"}, False, True, 200),
+    # Its lines fail already, so a change is the way out.
+    ({"model": "b"}, True, False, 200),
+    ({"enabled": False}, True, True, 200),
+])
+def test_a_setting_waits_for_the_lines_it_would_fail(clean_db, client, settings, waiting, verified, status):
+    bridge = MagicMock()
+    bridge.describe_registry.return_value = [{"engine_id": "xttslocal", "verified": verified}]
+    bridge.update_engine_settings.return_value = {"ok": True}
+
+    response = _put_settings(client, bridge, settings, waiting=waiting)
+
+    assert response.status_code == status
+    assert bridge.update_engine_settings.called == (status == 200)
+    if status == 409:
+        assert "still has lines to render" in response.json()["message"]
+
+
+@pytest.mark.parametrize("server_status, detail, status, message", [
+    (400, "Add an API key first.", 400, "Add an API key first."),
+    (422, {"message": "Settings validation failed", "errors": ["speed must be a number"]}, 422,
+     "Settings validation failed: speed must be a number"),
+    (500, "Traceback: /Users/jane/secret", 500, "Failed to update engine settings"),
+])
+def test_a_refused_setting_says_why(clean_db, client, server_status, detail, status, message):
+    import httpx
+    from app.engines.tts_client import _raise_for_status
+
+    bridge = MagicMock()
+    bridge.update_engine_settings.side_effect = lambda *_: _raise_for_status(
+        httpx.Response(server_status, json={"detail": detail}), "http://tts/engines/xttslocal/settings",
+    )
+    response = _put_settings(client, bridge, {"model": "b"}, waiting=False)
+
+    assert response.status_code == status
+    assert response.json() == {"status": "error", "message": message}
+
+
+@pytest.mark.parametrize("circuit_open, restarting", [(False, True), (True, False)])
+def test_home_tells_a_restart_from_no_engines(clean_db, client, circuit_open, restarting):
+    from app.engines.errors import EngineUnavailableError
+
+    bridge = MagicMock()
+    bridge.describe_registry.side_effect = EngineUnavailableError("down")
+    watchdog = MagicMock()
+    watchdog.is_healthy.return_value = False
+    watchdog.is_circuit_open.return_value = circuit_open
+    with patch("app.engines.bridge.create_voice_bridge", return_value=bridge), \
+         patch("app.engines.watchdog.get_watchdog", return_value=watchdog):
+        home = client.get("/api/home").json()
+
+    assert home["engines"] == []
+    assert home["system_info"]["engines_restarting"] is restarting

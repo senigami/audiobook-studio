@@ -98,6 +98,10 @@ class RemoteBridgeHandler:
 
     def get_synthesis_plan(self, request: dict[str, Any]) -> Any:
         """Fetch synthesis plan from TTS Server."""
+        if request.get("engine_id") == "unknown":
+            # The line's voice names no engine yet, so there is nothing to ask.
+            from app.engines.voice.sdk import SynthesisPlan
+            return SynthesisPlan()
         try:
             client = self._get_tts_client()
             engine_id = extract_engine_id(request)

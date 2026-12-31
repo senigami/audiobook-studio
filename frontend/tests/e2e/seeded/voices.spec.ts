@@ -8,7 +8,7 @@ import { appReady, bootSeededBook, setProjectVoice } from './seed';
 
 let bookId = '';
 
-const list = (page: Page) => page.getByRole('complementary', { name: 'Voice list' });
+const list = (page: Page) => page.getByRole('region', { name: 'Voice list' });
 const row = (page: Page, name: string) => list(page).getByRole('button', { name: new RegExp(`^${name},`) });
 const mixedEnabled = async (request: APIRequestContext) => {
   const engines = (await (await request.get('/api/home')).json()).engines as Array<{ engine_id: string; enabled: boolean }>;

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { STEP_MS } from '@/demo/sampleServer/renders';
+import { addressOf, NO_SOUND, soundOf } from '@/demo/sampleServer/clips';
 import { createSampleServer } from '@/demo/sampleServer/server';
 
 describe('sample server', () => {
@@ -29,6 +30,40 @@ describe('sample server', () => {
     expect(blocked).toHaveBeenCalledTimes(1);
     expect(window.__demoMisses).toEqual([]);
     window.removeEventListener('demo-blocked-action', blocked);
+  });
+
+  it('gives a rendered line its recording, and a changed line none', () => {
+    vi.useFakeTimers();
+    const server = createSampleServer();
+    const span = () => server.handle('GET', '/api/chapters/ch-thread-1/script-view').body.spans[0];
+    const render = () => {
+      server.handle('POST', '/api/segments/generate', { segment_ids: 'seg-thread-1-01' });
+      vi.advanceTimersByTime(STEP_MS * 5);
+    };
+
+    render();
+    expect(span().status).toBe('rendered');
+    expect(server.clipsOf('ch-thread-1')).toEqual([span().audio_file_path]);
+    expect(addressOf(span().audio_file_path)).toBeTruthy();
+
+    server.handle('PUT', '/api/segments/seg-thread-1-01', { text_content: 'Her aunt kept it.', audio_status: 'unprocessed' });
+    render();
+    expect(span()).toMatchObject({ status: 'rendered', audio_file_path: NO_SOUND });
+    expect(server.handle('GET', '/api/chapters/ch-thread-1').body.text_content).toBe('Her aunt kept it.');
+    vi.useRealTimers();
+  });
+
+  it('has a recording of every line it shows, in every voice', () => {
+    const server = createSampleServer();
+    const books: string[] = server.handle('GET', '/api/projects').body.map((book: any) => book.id);
+    const chapters = books.flatMap(id => server.handle('GET', `/api/projects/${id}/chapters`).body.map((chapter: any) => chapter.id));
+    for (const id of chapters) {
+      for (const line of server.handle('GET', `/api/chapters/${id}/segments`).body.segments) {
+        for (const voice of ['Warm Narrator', 'Mara Bright', 'Old Tom']) {
+          expect(addressOf(soundOf({ ...line, speaker_profile_name: voice })), `${voice}: ${line.text_content}`).toBeTruthy();
+        }
+      }
+    }
   });
 
   it('renders the job dragged to the top first, even when the other was queued earlier', () => {

@@ -65,7 +65,7 @@ class MockOrchestrator(OrchestratorHelpersMixin):
         self.published.append(kwargs)
 
 
-def _make_task(*, task_id: str, script: list[dict], chapter_id: str, engine_id: str = "xtts") -> StudioTask:
+def _make_task(*, task_id: str, script: list[dict], chapter_id: str, engine_id: str = "xtts", ephemeral: bool = False) -> StudioTask:
     class _ScriptedTask(StudioTask):
         def __init__(self) -> None:
             self.script = script
@@ -81,6 +81,7 @@ def _make_task(*, task_id: str, script: list[dict], chapter_id: str, engine_id: 
                 task_id=task_id,
                 task_type="synthesis",
                 chapter_id=chapter_id,
+                ephemeral=ephemeral,
                 payload={
                     "script_text": " ".join(e.get("text", "") for e in script),
                     "engine_id": engine_id,
@@ -428,6 +429,21 @@ def test_dispatch_does_not_double_credit_already_done_seeded_segment():
     assert frame["completed_render_groups"] == 1, (
         f"double-credited: expected 1 group, got {frame['completed_render_groups']}"
     )
+
+
+def test_a_chapter_line_rendered_again_starts_at_zero():
+    """A line sent to render again is not finished, whatever its old row says (#657)."""
+    run_schema_migrations()
+    with get_connection() as conn:
+        cid = create_chapter(create_project("P-657", "/tmp"), "C-657")
+        _insert_segment(conn, "again-657", cid, 0, 0, 500, "x" * 500, "done")
+    script = [{"id": "again-657", "ids": ["again-657"], "text": "x" * 500, "save_path": "/tmp/todo.wav", "weight": 500}]
+    task = _make_task(task_id="job-657", script=script, chapter_id=cid, ephemeral=True)
+
+    published, _result = _run_dispatch(task, script, todo_id="again-657")
+
+    announced = [p for p in published if p.get("reason_code") == "SEGMENT_PENDING"]
+    assert announced and announced[0]["progress"] == 0.0
 
 
 def test_recover_requeue_publishes_real_persisted_progress():

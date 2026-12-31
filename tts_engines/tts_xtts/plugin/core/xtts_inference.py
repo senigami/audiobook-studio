@@ -214,6 +214,56 @@ def _pause_plan(sentence: str) -> list:
     return plan
 
 
+SAMPLE_RATE = 24000
+
+# XTTS sometimes keeps talking after a short line ends, with words that are not
+# in the text. A line that runs far longer than speech could is said again.
+_LONG_TAKE_MAX_CHARS = 120
+_LONG_TAKE_RETRIES = 2
+# A voice whose takes all run equally long is a slow voice, not one that makes
+# words up (those vary a lot); stop repeating its lines.
+_SLOW_VOICE_SPREAD = 1.35
+_SLOW_VOICE_AFTER = 2
+_slow_voice_lines: dict[str, int] = {}
+
+
+def _longest_plausible_seconds(text: str, speed: float) -> float:
+    """The most a spoken *text* should take. Measured on four voices: clean takes
+    run 11 characters a second or faster, plus about a second around them."""
+    # A digit is a word, and a CJK character is about a syllable.
+    chars = sum(5 if c.isdigit() else 3 if ord(c) > 0x2E80 else 1 for c in text)
+    return (1.5 + chars / 10) / max(speed, 0.1)
+
+
+def _without_made_up_speech(synthesize, text: str, speed: float, voice_key: str):
+    """Return a take of *text*, trying again when a short line runs far too long.
+
+    Takes the first plausible one, else the shortest. Never trims: what sounds
+    like an extra word can be the line's real ending.
+    """
+    take = synthesize()
+    if len(text) > _LONG_TAKE_MAX_CHARS or _slow_voice_lines.get(voice_key, 0) >= _SLOW_VOICE_AFTER:
+        return take
+    limit = _longest_plausible_seconds(text, speed) * SAMPLE_RATE
+    if len(take) <= limit:
+        _slow_voice_lines.pop(voice_key, None)
+        return take
+    # A take cut off early is no better than a long one that says the whole line.
+    shortest = min(limit, len(text) / 30 / max(speed, 0.1) * SAMPLE_RATE)
+    longest = len(take)
+    for _ in range(_LONG_TAKE_RETRIES):
+        again = synthesize()
+        longest = max(longest, len(again))
+        if shortest <= len(again) < len(take):
+            take = again
+        if len(take) <= limit:
+            _slow_voice_lines.pop(voice_key, None)
+            return take
+    if longest <= len(take) * _SLOW_VOICE_SPREAD:
+        _slow_voice_lines[voice_key] = _slow_voice_lines.get(voice_key, 0) + 1
+    return take
+
+
 def _run_synthesis_loop(
     script,
     tts,
@@ -276,7 +326,6 @@ def _run_synthesis_loop(
     from tqdm import tqdm  # noqa: PLC0415
 
     # Silence durations (in samples at 24kHz) — identical constants in both paths.
-    SAMPLE_RATE = 24000
     SENTENCE_PAUSE_MS = 180
     PARAGRAPH_PAUSE_MS = 650
     PAUSE_CHAR_MS = 400
@@ -374,7 +423,10 @@ def _run_synthesis_loop(
                 for s_idx, sentence in enumerate(sentences):
                     for step, value in _pause_plan(sentence):
                         if step == "say":
-                            wav_chunk = _synthesize_one(value, latents, fallback_sw)
+                            wav_chunk = _without_made_up_speech(
+                                lambda: _synthesize_one(value, latents, fallback_sw),
+                                value, speed, str(speaker_key(vpdir, sw)),
+                            )
                             chunk_tensor = _torch.FloatTensor(wav_chunk)
                         else:
                             chunk_tensor = _torch.zeros(int(SAMPLE_RATE * PAUSE_CHAR_MS * value / 1000))

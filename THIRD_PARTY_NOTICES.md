@@ -90,6 +90,7 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 | `demo/demo.zip` (voices/Studio Narrator) | Studio Narrator sample and latent, recorded by Steven L. Dunn | CC0 1.0. Not covered by the Studio Voice Licence |
 | `demo/demo.zip` (voices/Male - Young, Old Man - Angry, Woman) | Three sample voices with latents | No license is granted for them here. Do not use them commercially |
 | `demo/demo.zip` (projects) | The demo book: text, cover and rendered chapter audio | Not covered by the Apache License 2.0 grant |
+| `frontend/src/demo/sampleServer/audio/*.mp3`, built into `docs/demo/assets/*.mp3` | The online demo's own lines, spoken with XTTS-v2 by the Studio Narrator, Woman and Old Man - Angry voices above (`scripts/record_demo_audio.py`) | Not covered by the Apache License 2.0 grant. Non-commercial use only, under the Coqui Public Model License |
 | `tts_engines/tts_xtts/assets/latent.pth` | Speaker latent used as the XTTS plugin's test sample | Not covered by the Apache License 2.0 grant |
 | `docs/assets/Overview.mp3`, `docs/assets/studio-xtts.mp3`, `docs/assets/studio-voxtral.mp3` | Audio samples on the project site | Not covered by the Apache License 2.0 grant |
 | `assets/` (logo, logo-fancy, logo-fancy2, logo-bw, app-icon, audiobook-studio) | Logos and app icon | Reserved by `TRADEMARKS.md` |

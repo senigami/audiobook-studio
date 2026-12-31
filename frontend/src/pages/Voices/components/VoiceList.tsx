@@ -102,7 +102,7 @@ export const VoiceList: React.FC<VoiceListProps> = ({
     };
 
     return (
-        <aside className="voice-list" aria-label="Voice list">
+        <section className="voice-list" aria-label="Voice list">
             <div className="voice-list__search-row">
                 <div className="voice-list__search">
                     <Search size={14} aria-hidden="true" className="voice-list__search-icon" />
@@ -236,7 +236,7 @@ export const VoiceList: React.FC<VoiceListProps> = ({
                     })}
                 </ul>
             )}
-        </aside>
+        </section>
     );
 };
 

@@ -82,6 +82,44 @@ class SegmentResult:
     segment_announced: dict[str, float]
 
 
+def _segment_ids_to_render(task: Any, groups: list[dict]) -> set[str]:
+    """Segments a chapter task will render again even if their rows say ``done``.
+
+    Asks the task's own reuse check, so the estimate covers the same lines
+    ``run()`` renders. No check (a forced re-render) means every group renders.
+    """
+    if not hasattr(task, "_needs_render_fn"):
+        return set()
+    needs_render = task._needs_render_fn
+    return {
+        str(segment["id"])
+        for group in groups if needs_render is None or needs_render(group)
+        for segment in (group or {}).get("segments") or [] if segment.get("id")
+    }
+
+
+def _line_job_weights(context: TaskContext) -> dict[str, int]:
+    """Characters in each line a job for chosen lines renders, by line id.
+
+    Such a job has no script, so without this its own progress is unknown. Empty
+    when the lines cannot be read: the job then reports no progress of its own.
+    """
+    wanted = {str(sid) for sid in (context.payload or {}).get("segment_ids") or [] if sid}
+    if not wanted or not context.chapter_id:
+        return {}
+    try:
+        from app.db import get_chapter_segments  # noqa: PLC0415
+        from app.domain.chunk_groups import is_engine_spoken  # noqa: PLC0415
+        return {
+            str(line["id"]): max(1, len(line.get("text_content") or ""))
+            for line in get_chapter_segments(context.chapter_id)
+            if str(line["id"]) in wanted and is_engine_spoken(line)
+        }
+    except Exception:
+        logger.debug("Task %s: could not weigh the job's lines.", context.task_id, exc_info=True)
+        return {}
+
+
 class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
     """Internal implementation details for TaskOrchestrator.
 
@@ -355,7 +393,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                     done_ids = {
                         seg.id for seg in _summary.segments
                         if seg.id in job_segment_ids and seg.audio_status == "done"
-                    }
+                    } - _segment_ids_to_render(task, groups)
                     done_chars = sum(
                         seg.char_count for seg in _summary.segments if seg.id in done_ids
                     )
@@ -428,6 +466,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             from app.domain.chapters.summary import get_chapter_summary  # noqa: PLC0415
             with get_connection() as conn:
                 summary = get_chapter_summary(conn, context.chapter_id)
+            job_segment_ids -= _segment_ids_to_render(task, groups)
             for seg in summary.segments:
                 if seg.id in job_segment_ids and seg.audio_status == "done":
                     done_ids.add(seg.id)
@@ -1018,6 +1057,11 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                         if spath not in path_to_ids:
                             path_to_ids[spath] = []
                         path_to_ids[spath].extend(eids)
+        elif not context.ephemeral:
+            # Weights only: the handler writes these lines' rows itself, so they
+            # stay out of path_to_ids and of the seeding below.
+            id_to_weight = _line_job_weights(context)
+            total_weight = sum(id_to_weight.values())
         trace(
             "orchestrator.dispatch_start",
             job_id=context.task_id,
@@ -1056,7 +1100,9 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         # removed on first skip so a genuinely distinct later save for the
         # same leader id (should one ever occur) is not silently swallowed.
         seeded_leader_ids: set[str] = set()
-        if known_task_segment_ids and context.chapter_id:
+        # A chapter line (ephemeral) is only dispatched to be rendered, so its
+        # row saying "done" is the old audio, not progress.
+        if known_task_segment_ids and context.chapter_id and not context.ephemeral:
             try:
                 from app.db import get_connection  # noqa: PLC0415
                 from app.domain.chapters.summary import get_chapter_summary  # noqa: PLC0415
@@ -1740,7 +1786,8 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                         active_seg_progress[0] = raw_progress
                         p = _get_grouped_progress()
                     else:
-                        p = raw_progress
+                        # One line's own percent; never the job's.
+                        p = 0.0 if (context.payload or {}).get("segment_ids") else raw_progress
 
                     # Chapter ETA: observed-rate remaining (§4A.8). elapsed × (1-p)/p
                     # self-corrects — a render slower than calibration grows the ETA
@@ -1835,7 +1882,22 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                                 sids = i
                                 break
 
-                    if sids:
+                    if not script and active_seg_id[0] in id_to_weight:
+                        completed_weight[0] += id_to_weight[active_seg_id[0]]
+                        active_seg_id[0] = None
+                        active_seg_progress[0] = 0.0
+                        self._publish(
+                            context=context,
+                            status="running",
+                            progress=_get_grouped_progress(),
+                            reason_code="SEGMENT_SAVED",
+                            started_at=timing["render_started_at"],
+                            active_segment_id=None,
+                            total_render_weight=total_weight,
+                            completed_render_weight=completed_weight[0],
+                            grouped_progress=_get_grouped_progress(),
+                        )
+                    elif sids:
                         # Use the first ID (leader) for weight tracking
                         leader_id = sids[0]
                         # F1 fix: this leader's weight was already folded into
@@ -2262,9 +2324,17 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                         result = self.voice_bridge.synthesize(request)
                         bridge_call_window = (bridge_call_started, time.time())
                         ok = result.get("status", "ok") == "ok"
+                        message = result.get("message")
+                        output_path = request.get("output_path")
+                        from app.domain.chapters.render_output import is_valid_audio_artifact  # noqa: PLC0415
+                        # A chapter's lines are checked by the chapter render itself.
+                        is_chapter_line = getattr(task, "skip_registry_dispatch", False)
+                        if ok and output_path and not is_chapter_line and not is_valid_audio_artifact(Path(output_path)):
+                            ok = False
+                            message = "The engine finished but left no usable audio file. Try rendering again."
                         task_result = TaskResult(
                             status="completed" if ok else "failed",
-                            message=result.get("message"),
+                            message=message,
                         )
                         if not ok:
                             engine_id = getattr(j, "engine", "unknown")

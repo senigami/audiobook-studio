@@ -135,7 +135,7 @@ export const PluginTrustModal: React.FC<PluginTrustModalProps> = ({
                 {mode === 'import' ? 'Trust this plugin?' : 'Install dependencies?'}
               </h3>
               <p style={{ margin: 0, fontSize: 'var(--type-callout)', color: 'var(--text-muted)', lineHeight: 1.55 }}>
-                Installing a plugin runs third-party code with the <strong>same permissions as Studio</strong> — including access to your files and network. Only install plugins you trust.
+                Installing a plugin runs third-party code with the <strong>same permissions as Studio</strong>, including access to your files and network. Only install plugins you trust.
               </p>
             </div>
 

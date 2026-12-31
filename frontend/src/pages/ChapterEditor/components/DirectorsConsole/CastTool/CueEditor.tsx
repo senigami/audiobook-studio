@@ -221,13 +221,16 @@ export function CueEditor({ lineText, initial, anchor, onSave, onCancel, engine 
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [onCancel]);
 
+  // Room for one message, kept as it was on opening, so the editor never moves under the mouse.
+  const [messageRoom] = useState(() => Math.max(48,
+    parseFloat(document.documentElement.style.getPropertyValue('--toast-stack-height')) || 0));
   const position = useMemo(() => {
     if (!anchor || typeof window === 'undefined') return undefined;
     const left = Math.max(POPOVER_GAP, Math.min(anchor.left, window.innerWidth - POPOVER_WIDTH - POPOVER_GAP));
     // The editor is at most 70vh tall, so no lower than this keeps Save on screen.
     const top = Math.max(POPOVER_GAP, Math.min(anchor.bottom + POPOVER_GAP, window.innerHeight * 0.3 - POPOVER_GAP));
-    return { '--cue-editor-top': `${top}px`, left } as React.CSSProperties;
-  }, [anchor]);
+    return { '--cue-editor-top': `${top}px`, '--toast-stack-height': `${messageRoom}px`, left } as React.CSSProperties;
+  }, [anchor, messageRoom]);
 
   return (
     <dialog

@@ -138,7 +138,8 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
   const navigate = useNavigate();
 
   const chapter = chapters.find((c) => c.id === chapterId);
-  const chapterTitle = chapter?.title ?? chapterId;
+  // Empty until the book data has it: a new chapter's id is not a title.
+  const chapterTitle = chapter?.title ?? '';
 
   // Persist the last-opened chapter so Contents can restore it.
   useEffect(() => {
@@ -237,6 +238,7 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
         renderUpToDate={isRenderUpToDate(chapter)}
         renderBlockedReason={renderBlockedReason}
         blockedEngine={blockedEngine}
+        engines={engines}
         onOpenFullReader={() => navigate(`/book/${bookId}/chapter/${chapterId}/reader`)}
       />
       <ConfirmModal

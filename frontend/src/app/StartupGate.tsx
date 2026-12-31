@@ -85,10 +85,10 @@ export function StartupGate({ loading, error, hasInitialData, startupMessage, st
                 {/* The 1s startup poll only retries automatically before the first
                     successful load (!hasInitialData) - a later refetch failure (e.g. after
                     a job-complete event) does not re-arm it, so that copy is omitted then.
-                    Note: the em dash/ellipsis below must stay inside a JS string literal
+                    Note: the ellipsis below must stay inside a JS string literal
                     (not bare JSX text) for the \uXXXX escapes to actually decode - see F15's
                     original bug where a bare-JSX-text escape rendered literally. */}
-                {error}{!hasInitialData ? ' — retrying automatically…' : ''}
+                {error}{!hasInitialData ? '. Retrying automatically…' : ''}
               </span>
             </div>
             <button

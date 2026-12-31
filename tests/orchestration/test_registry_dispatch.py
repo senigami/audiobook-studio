@@ -62,8 +62,10 @@ def test_dispatch_falls_back_to_task_run_if_no_handler(orchestrator):
 
 
 class MockBridgeTask(MockTask):
+    output_path = None
+
     def to_bridge_request(self):
-        return {"engine_id": self.engine_id, "script_text": "hi", "output_path": "/tmp/out.wav"}
+        return {"engine_id": self.engine_id, "script_text": "hi", "output_path": self.output_path}
 
 
 class MockSkipRegistryBridgeTask(MockBridgeTask):
@@ -280,3 +282,23 @@ def test_sample_task_for_engine_without_handler_runs_its_own_run(orchestrator, t
 
     assert result.status == "completed"
     assert result.message == "task.run called"
+
+
+@pytest.mark.parametrize("written, expected", [(None, "failed"), (b"", "failed"), (b"audio", "completed")])
+def test_an_ok_answer_counts_only_with_a_usable_audio_file(orchestrator, tmp_path, written, expected):
+    out = tmp_path / "out.wav"
+    task = MockBridgeTask("test_job_output", engine_id="bridge_engine")
+    task.output_path = str(out)
+
+    def synthesize(_request):
+        if written is not None:
+            out.write_bytes(written)
+        return {"status": "ok"}
+
+    orchestrator.voice_bridge.synthesize.side_effect = synthesize
+    with patch("app.orchestration.scheduler.orchestrator_helpers.get_handler_registry", return_value=JobHandlerRegistry()):
+        result = orchestrator._dispatch(task=task, context=task.describe())
+
+    assert result.status == expected
+    if expected == "failed":
+        assert "left no usable audio file" in result.message

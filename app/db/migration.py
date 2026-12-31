@@ -238,13 +238,11 @@ def migrate_voice_profiles(voices_dir: Optional[Path] = None) -> None:
 
         # Check for v2 structure
         voice_json = voice_dir / "voice.json"
-        has_default_variant = True
         if voice_json.exists():
             # Authoritative V2 structure: the Default variant, else the voice's
             # recorded default variant (a v1 "Male - Young" has no Default).
             variant_dir = voice_dir / "Default"
             if not variant_dir.is_dir():
-                has_default_variant = False
                 resolved = _resolve_profile_dir(voices_dir, speaker_name)
                 if resolved is None:
                     continue
@@ -278,11 +276,9 @@ def migrate_voice_profiles(voices_dir: Optional[Path] = None) -> None:
 
         current_default = speaker.get("default_profile_name")
         if current_default != speaker_name:
-            # With a Default variant the speaker name is always the default
-            # (unchanged rule). Without one, only a default that names no
-            # existing profile (v1's "Male_1") is repointed: a valid choice
-            # such as "Dracula - Calm" is the user's and stays.
-            if has_default_variant or _resolve_profile_dir(voices_dir, current_default) is None:
+            # Only a default that names no existing profile (v1's "Male_1") is
+            # repointed: a valid choice such as "Dracula - Calm" is the user's.
+            if not current_default or _resolve_profile_dir(voices_dir, current_default) is None:
                 pending_updates.append((speaker_name, time.time(), speaker["id"]))
 
     if pending_updates:

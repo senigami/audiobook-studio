@@ -57,6 +57,10 @@ def verify_plugin(plugin: "LoadedPlugin") -> VerificationResult:
     try:
         # Plugins are responsible for their own test execution and asset management.
         # This keeps them self-contained so they can be their own separate repos.
+        # The first check of a cold model also downloads or loads it, so its
+        # time says nothing about how fast the engine speaks.
+        from app.tts_server.health import engine_model_warm  # noqa: PLC0415
+        loads_model = engine_model_warm(plugin) is False
         wall_start = time.time()
         start_time = time.perf_counter()
         run_test = plugin.engine.run_test
@@ -86,7 +90,7 @@ def verify_plugin(plugin: "LoadedPlugin") -> VerificationResult:
         # Record a performance sample for calibration. A delegation-only
         # engine's self-check renders no audio, so its time is not a rate.
         from app.engines.behavior import has_behavior  # noqa: PLC0415
-        if not has_behavior(engine_id, "delegation_only", behavior=plugin.manifest.get("behavior")):
+        if not loads_model and not has_behavior(engine_id, "delegation_only", behavior=plugin.manifest.get("behavior")):
             try:
                 from app.db.performance import record_render_sample
                 from app.tts_server.performance_settings import resolve_engine_settings_model

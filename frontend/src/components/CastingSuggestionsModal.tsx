@@ -176,7 +176,7 @@ export const CastingSuggestionsModal: React.FC<CastingSuggestionsModalProps> = (
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '10px 12px', borderRadius: '10px', background: 'var(--warning-tint-bg)', border: '1px solid var(--warning-tint-border)', color: 'var(--warning-text)', fontSize: 'var(--type-caption)' }}>
                   <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>
-                    Not enough eligible voices to rank with confidence yet — add more voices to the catalog, or give
+                    Not enough eligible voices to rank with confidence yet. Add more voices to the catalog, or give
                     "{character.name}" a fuller description for better matches. Showing what's available below.
                   </span>
                 </div>

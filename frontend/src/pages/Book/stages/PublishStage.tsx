@@ -184,9 +184,9 @@ export function PublishStage() {
         )}
       </div>
 
-      <aside className="publish-stage__sidebar">
+      <section className="publish-stage__sidebar" aria-label="Book summary">
         <BookIdentityStrip project={project} />
-      </aside>
+      </section>
 
       <ConfirmModal
         isOpen={refusedChapters.length > 0}

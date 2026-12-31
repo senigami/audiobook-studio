@@ -1,6 +1,6 @@
 /** Puts the sample server where the app looks: fetch, the socket, and addresses in the page. */
 
-import { isServerPath, sampleAsset, sampleSound } from './assets';
+import { isServerPath, joinChapter, sampleAsset } from './assets';
 import type { SampleServer } from './server';
 
 const readBody = async (body: BodyInit | null | undefined): Promise<Record<string, any>> => {
@@ -24,8 +24,13 @@ const installFetch = (server: SampleServer) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname + input.search : input.url;
     if (!isServerPath(url)) return original(input, init);
     const method = init?.method ?? 'GET';
-    if (method === 'GET' && !url.startsWith('/api/')) return original(sampleSound());
-    if (method === 'GET' && /\/assets\/(audio|segment)/.test(url)) return original(sampleSound());
+    if (method === 'GET' && (!url.startsWith('/api/') || /\/assets\/(audio|segment)/.test(url))) {
+      const address = sampleAsset(url);
+      if (address) return original(address);
+      return new Response(JSON.stringify({ message: "The demo has no audio for changed lines or new voices." }), {
+        status: 403, headers: { 'Content-Type': 'application/json' },
+      });
+    }
     const { status, body } = server.handle(method, url, await readBody(init?.body));
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   };
@@ -133,10 +138,21 @@ const installStorage = () => {
   if (theme) window.localStorage.setItem('studio-theme', theme);
 };
 
+/** Joins a chapter's sound at the start, and again whenever one of its renders ends. */
+const installSound = (server: SampleServer) => {
+  const join = (chapterId: string) => joinChapter(chapterId, server.clipsOf(chapterId))
+    .catch(error => console.error('Failed to load the demo sound', error));
+  server.renderedChapters().forEach(join);
+  server.subscribe((frame: any) => {
+    if (frame.topic === 'chapters.lifecycle' && frame.ids?.chapterId) void join(frame.ids.chapterId);
+  });
+};
+
 export const installSampleServer = (server: SampleServer) => {
   installStorage();
   installFetch(server);
   installSocket(server);
   installWindowOpen();
   installAddresses();
+  installSound(server);
 };

@@ -4,6 +4,48 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-31
+
+Bug fixes for 2.0, and four more cloud engines to try, in beta. No change to your library.
+
+### [Fixed] - 2026-12-31 (2.0.1 bug fixes)
+
+- **Listen keeps up with the voice:** the highlighted line now moves when that line is really spoken. It used to fall up to 2 seconds behind in chapters with several voices or short lines.
+- **A voice's default variant stays the one you chose** after a restart, even when the voice also has a variant called Default.
+- **Unsaved words in Write are kept.** If you go back, close the tab, or Studio stops while you type, your words are there when you open the chapter again. If the chapter changed meanwhile, Studio offers them instead of replacing anything. Edits to a chapter you left are sent as soon as Studio answers.
+- **Cancel means cancel in Write.** After you cancel a save that would drop a line's voice, leaving the page no longer saves it anyway.
+- **The status line tells the truth in Write,** and Listen and Revise say they are waiting when Studio is down, not that the chapter is empty.
+- **A chapter can be edited right after a crash.** If Studio was closed in the middle of a save, that chapter used to refuse edits for up to 15 minutes.
+- **Rebuilding a chapter no longer holds up the queue** for minutes when the engine server has stopped answering.
+- **"Mr." and other titles no longer split a line** when you paint its words with one voice.
+- **Painting a whole sentence back to one voice makes it one line again,** so it renders in one piece.
+- **Leaving Cast renders the right lines** in three rare cases: a line painted while a render was starting, words painted into the line beside them, and a cue brought back with Undo.
+- **Your browser asks before closing the page** while voices you painted are still saving.
+- **The Assign button is no longer cut off** when you select words on a chapter's first line.
+- **Changing an engine's settings waits for its lines.** Saving a new model in the middle of a render used to fail the lines still waiting. Studio now asks you to let them finish first.
+- **A refused engine setting says why,** right under the settings.
+- **"No voice engine is on" no longer flashes** while an engine restarts after a crash.
+- **"Voices can't speak yet" names the engine that failed** when your other engines still work.
+- **A render with no audio is reported as failed,** not finished.
+- **XTTS makes up far fewer words.** When a short line comes back much longer than anyone could say it, Studio renders it again and keeps the best take.
+- **Time left is right from the first render.** Downloading or loading the voice model no longer counts as rendering, which used to show about ten times too long.
+- **XTTS works right after an update** without a manual Verify, if it was already on.
+- **Rendering chosen lines shows real progress.** The On Air percent now counts the lines you asked for, instead of sitting at 0% and jumping to 100%.
+- **A chapter with failed lines says Error** in Contents, and a chapter changed since its render no longer counts as rendered in the header.
+- **New characters get clearly different colors,** wherever you add them.
+- **Keyboard users can skip the sidebar:** the first press of Tab offers "Skip to content".
+- **Dragging in the queue works with Reduce Motion on.**
+- **A new chapter no longer shows its internal id** for a moment, and deleting a book no longer says it cannot be undone when it can.
+- **Only the newest message shows on a phone,** and an open cue editor no longer jumps when a message arrives.
+- **The player names a single line** ("Line 8") instead of calling it by the chapter.
+- **Screen readers get headings in the right order** on Book, Cast, Listen and Publish.
+- **Your text stays put when a line can't play.** The message in Write and Revise used to push every line down, so the Play button flickered under the mouse.
+- **The player goes back to Play** when a file can't be played, instead of staying on Pause.
+- **The online demo has real voices:** Play, Listen and voice previews now speak its lines. Lines you change there say they have no audio.
+- **Finished chapters leave "Processing now"** within a couple of seconds, without a cancel button, and the heading counts the cards under it.
+- **Queue Remaining works right after you remove a chapter** from the queue, and says so when there is nothing left to queue.
+- **A forced re-render started through the API** shows its time left and starts at 0%.
+
 ### [Added] - 2026-12-31 (four more cloud engines, in beta)
 
 - **Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech** are on the Engines page under **Available to add**. They are marked **Beta** because they haven't been fully tested yet. Each needs your own key, and each company bills you separately.

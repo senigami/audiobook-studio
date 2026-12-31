@@ -32,7 +32,7 @@ import {
 } from '../WorkspaceContext';
 import { PaintingHud } from '../PaintingHud';
 import { ACTIVE_STATUSES } from '@/utils/jobStatus';
-import { changedSpanIds, markSent, markSaved, trackCast, type CastTracker } from './modeExitRender';
+import { changedSpanIds, markSaved, markSavedOutside, markSent, stopTracking, trackCast, type CastTracker } from './modeExitRender';
 import { castRenderAction, isRenderUpToDate } from './renderAction';
 import { CueEditor } from './CueEditor';
 import { cueIgnoredReason, engineForSpan, switchCueSetting } from './cueSupport';
@@ -278,7 +278,7 @@ const CastToolBody: React.FC = () => {
       const atSend = new Map((latestSpansRef.current ?? []).map((span) => [span.id, span]));
       // A line painted while the render was being sent keeps its earlier voice here, so it still counts as changed.
       const covered = () => (latestSpansRef.current ?? []).map((span) => ({ ...(atSend.get(span.id) ?? span), text: span.text }));
-      if (tracker) markSent(tracker, accepted.then((ok) => (ok ? covered() : [])));
+      if (tracker) markSent(tracker, accepted.then((ok) => (ok ? covered() : [])), new Set(atSend.keys()));
     });
   };
   const renderLines = (spanIds: string[]) => {
@@ -291,6 +291,7 @@ const CastToolBody: React.FC = () => {
   useModeExit(() => {
     const tracker = trackerRef.current;
     trackerRef.current = null;
+    stopTracking(tracker);
     if (!tracker || !scriptViewData || tracker.chapterId !== activeChapterId) return;
     // The server decides the new span IDs for a word paint. Wait for the
     // collector before comparing, including when the visible script is unchanged,
@@ -424,7 +425,7 @@ const CastToolBody: React.FC = () => {
         await removal;
         // Paints made since are sent first, so this cannot cross them.
         await flushAssignments?.();
-        const { restored, refusal } = await restoreCues(chapter as string, removed);
+        const { restored, refusal } = await restoreCues(chapter as string, removed, (saved) => markSavedOutside(chapter as string, saved));
         if (restored > 0) await loadChapter('undo-cue-removal');
         if (refusal) emitToast(restored > 0 ? 'Some words were left as they are.' : refusal, undefined, { tone: 'error' });
       } catch (error) {
@@ -715,7 +716,7 @@ const CastToolBody: React.FC = () => {
     <section className="book-stage-studio" data-testid="stage-studio" aria-label="Studio">
       {/* A blocked render is explained by the workspace banner; this note is
           for the book's default voice when this chapter can still render. */}
-      {!renderAction.blockedReason && (waitingEngine ? <FirstStartNote engine={waitingEngine} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
+      {!renderAction.blockedReason && (waitingEngine ? <FirstStartNote engine={waitingEngine} engines={engines} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
         <div className="studio-stage__engine-warning" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <div>

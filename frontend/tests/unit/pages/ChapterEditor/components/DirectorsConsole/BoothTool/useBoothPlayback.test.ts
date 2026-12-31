@@ -126,4 +126,63 @@ describe('useBoothPlayback hook', () => {
     expect(result.current.activeSegmentId).toBe('b');
   });
 
+  // Times measured on a real chapter render (#789): short lines in several voices.
+  describe('with the times saved with the render', () => {
+    const segments = [
+      { id: 'dear', text_content: 'Oh dear!' },
+      { id: 'late', text_content: 'I shall be late!' },
+      { id: 'said', text_content: 'said the White Rabbit to himself as he hurried by' },
+    ];
+    const group = (order: number, segment_ids: string[], start_ms: number, end_ms: number) => ({
+      group_id: `g${order}`, segment_ids, order, start_ms, end_ms, duration_ms: end_ms - start_ms,
+    });
+    const at = (position: number, duration = 12) =>
+      act(() => {
+        mockPlayerBusState.position = position;
+        mockPlayerBusState.duration = duration;
+        listeners.forEach((l) => l());
+      });
+    const start = (groups: ReturnType<typeof group>[], lines = segments) => {
+      const timing = { groups, audioDurationMs: 12000 };
+      const view = renderHook(() => useBoothPlayback({ chapterId: 'chap-1', segments: lines, timing }));
+      act(() => view.result.current.playChapter('/chapters/chap-1/audio', 'Chapter'));
+      return view.result;
+    };
+
+    it('moves the highlight when each line is really spoken, and seeks there', () => {
+      const result = start([group(0, ['dear'], 0, 6180), group(1, ['late'], 6180, 8400), group(2, ['said'], 8400, 12000)]);
+      for (const [position, id] of [[6.1, 'dear'], [6.18, 'late'], [8.3, 'late'], [8.4, 'said'], [12, 'said']] as const) {
+        at(position);
+        expect(result.current.activeSegmentId).toBe(id);
+      }
+      act(() => result.current.seekToSegment('late'));
+      expect(playerBus.seek).toHaveBeenLastCalledWith(expect.closeTo(6.18, 3));
+      expect(result.current.activeSegmentId).toBe('late');
+    });
+
+    it('splits lines rendered together inside their own stretch', () => {
+      const result = start([group(0, ['dear', 'late'], 0, 9000), group(1, ['said'], 9000, 12000)]);
+      at(2.9);
+      expect(result.current.activeSegmentId).toBe('dear');
+      at(3.1);
+      expect(result.current.activeSegmentId).toBe('late');
+      at(9);
+      expect(result.current.activeSegmentId).toBe('said');
+    });
+
+    it('skips a line added after the render and stays put over one that was deleted', () => {
+      const lines = [segments[0], { id: 'new', text_content: 'Added later' }, segments[2]];
+      const result = start([group(0, ['dear'], 0, 3000), group(1, ['deleted'], 3000, 6000), group(2, ['said'], 6000, 12000)], lines);
+      at(4);
+      expect(result.current.activeSegmentId).toBe('dear');
+      at(6);
+      expect(result.current.activeSegmentId).toBe('said');
+    });
+
+    it('falls back to letters when the times belong to other lines', () => {
+      const result = start([group(0, ['other'], 0, 12000)]);
+      at(11);
+      expect(result.current.activeSegmentId).toBe('said');
+    });
+  });
 });

@@ -13,6 +13,7 @@ import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
 import { InspectorContent, useWorkspaceStatus } from '../WorkspaceContext';
 import { ChapterLines } from '../ChapterLines';
 import { useChapterScript } from '../useChapterScript';
+import { useChapterTiming } from '@/hooks/useChapterTiming';
 import { useBoothPlayback } from './useBoothPlayback';
 import { lineAtFraction, lineAudioFiles, lineShare } from '../lineAudio';
 import { AnnotationsPanel } from './AnnotationsPanel';
@@ -52,7 +53,7 @@ const BoothToolBody: React.FC = () => {
     [chapters, resolvedChapterId],
   );
 
-  const { script, loading } = useChapterScript(resolvedChapterId);
+  const { script, loading, waiting } = useChapterScript(resolvedChapterId);
   const characters = useMemo(() => withIdentityColors(bookCharacters), [bookCharacters]);
   const charById = useMemo(() => new Map(characters.map((char) => [char.id, char])), [characters]);
 
@@ -63,9 +64,15 @@ const BoothToolBody: React.FC = () => {
   useWorkspaceStatus({ lines: script?.spans.length });
 
   const playerBus = usePlayerBus();
+  const timing = useChapterTiming(
+    selectedChapter?.audio_file_path && resolvedChapterId ? resolvedChapterId : '',
+    bookId ?? '',
+    selectedChapter?.audio_generated_at,
+  );
   const { activeSegmentId: stitchedActiveId, playChapter, seekToSegment, } = useBoothPlayback({
     chapterId: resolvedChapterId,
     segments: timedLines,
+    timing,
   });
 
   // The line the listener last picked. It stands in for the playing line
@@ -220,7 +227,9 @@ const BoothToolBody: React.FC = () => {
 
   return (
     <div className="listen-tool" data-testid="booth-tool">
-      {loading && !script ? (
+      {waiting && !script ? (
+        <p className="listen-tool__empty" role="status">Waiting for Studio. The chapter shows once it answers.</p>
+      ) : loading && !script ? (
         <p className="listen-tool__empty">Loading the chapter…</p>
       ) : !script || script.spans.length === 0 ? (
         <p className="listen-tool__empty">This chapter has no text yet.</p>

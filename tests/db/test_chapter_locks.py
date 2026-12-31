@@ -176,3 +176,26 @@ def test_normal_exit_with_uncommitted_body_fails_loudly_and_still_releases():
             "SELECT 1 FROM chapter_locks WHERE chapter_id = ?", (chapter_id,)
         ).fetchone()
     assert held is None
+
+
+def test_a_lock_left_by_a_killed_studio_is_cleared_at_startup():
+    """#746: the chapter used to refuse edits for 15 minutes, even after a restart."""
+    from app.core.boot import run_schema_migrations
+    from app.db import chapter_locks
+
+    before, now = chapter_locks._PROCESS_STARTED_AT - 1, time.time()
+    with get_connection() as conn:
+        conn.executemany(
+            "INSERT INTO chapter_locks (chapter_id, held_by, acquired_at) VALUES (?, ?, ?)",
+            [("left-behind", "resync", before), ("saving-now", "resync", now)],
+        )
+        conn.commit()
+
+    run_schema_migrations()
+
+    with get_connection() as conn:
+        held = {row[0] for row in conn.execute("SELECT chapter_id FROM chapter_locks")}
+        conn.execute("DELETE FROM chapter_locks WHERE chapter_id = 'saving-now'")
+        conn.commit()
+    assert "left-behind" not in held
+    assert "saving-now" in held

@@ -378,3 +378,51 @@ def test_paragraph_break_after_the_painted_words_stays_its_own_piece():
     _, cid, [sid] = _make_chapter_with_segments(["hello brave\n\n"])
     _paint(cid, sid, 6, 11)
     assert _ordered_texts(cid) == ["hello ", "brave", "\n\n"]
+
+
+def test_painted_words_join_across_a_title_like_mr():
+    _, cid, [s0, s1] = _make_chapter_with_segments(["Mr. ", "Hale nodded. "])
+    save_script_assignments(cid, assignments=[], range_assignments=[{
+        "start_span_id": s0, "start_offset": 0, "end_span_id": s1, "end_offset": 12,
+        "character_id": "char-1",
+    }])
+    assert _ordered_texts(cid) == ["Mr. Hale nodded. "]
+
+
+def _voice_of(chapter_id: str) -> list[tuple[str, str | None]]:
+    return [(s["text_content"], s["character_id"]) for s in get_chapter_segments(chapter_id)]
+
+
+def test_painting_the_whole_sentence_back_makes_it_one_line_again():
+    line = "one two three. "
+    _, cid, [sid, next_id] = _make_chapter_with_segments([line, "Four. "])
+    _paint(cid, sid, 4, 7)
+    pieces = [s["id"] for s in get_chapter_segments(cid)][:3]
+
+    save_script_assignments(cid, assignments=[{"span_ids": pieces, "character_id": None}])
+
+    assert _voice_of(cid) == [(line, None), ("Four. ", None)]
+    assert get_chapter_segments(cid)[1]["id"] == next_id
+
+
+def test_painting_lines_with_the_voice_they_have_leaves_their_pieces_alone():
+    _, cid, ids = _make_chapter_with_segments(["one ", "two ", "three. "])
+    save_script_assignments(cid, assignments=[{"span_ids": ids, "character_id": None}])
+    assert [s["id"] for s in get_chapter_segments(cid)] == ids
+
+
+def test_painting_a_line_works_in_a_chapter_whose_rows_do_not_match_its_text():
+    text = "One two three. Four."
+    cid = create_chapter(create_project("Drift Test"), "Chapter 1", text_content=text)
+    sync_chapter_segments(cid, text)
+    first = get_chapter_segments(cid)[0]
+    _paint(cid, first["id"], 4, 7)
+    pieces = [s["id"] for s in get_chapter_segments(cid) if s["text_content"].strip() in ("One", "two", "three.")]
+    with get_connection() as conn:
+        conn.execute("UPDATE chapters SET text_content = ? WHERE id = ?", (text + " Added.", cid))
+        conn.commit()
+
+    save_script_assignments(cid, assignments=[{"span_ids": pieces, "character_id": None}])
+
+    assert all(voice is None for _, voice in _voice_of(cid))
+    assert "".join(_ordered_texts(cid)).strip() == text

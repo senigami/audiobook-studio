@@ -452,7 +452,9 @@ describe('Revise Play', () => {
     await waitFor(() => expect(getSnapshot().playing).toBe(true));
     await act(async () => notifyError());
 
-    await waitFor(() => expect(within(editor).getByRole('status')).toHaveTextContent('Not rendered. Play renders it first.'));
+    await waitFor(() => expect(within(editor).getByRole('alert')).toHaveTextContent("This line's audio file is missing. Play renders it again."));
+    // It takes the status's place, so the lines below stay put.
+    expect(within(editor).getByRole('alert').closest('.revise-editor__actions')).not.toBeNull();
     fetchSpy.mockRestore();
   });
 

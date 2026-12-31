@@ -25,8 +25,14 @@ export interface UseChapterTimingResult {
  * backend route itself correctly 404s a stale sidecar via its own
  * `audio_generated_at` check. So this hook always fetches fresh on mount,
  * matching `useRenderGroups.ts`/`useChapterAnalysis.ts`'s existing pattern.
+ * A caller that stays mounted across a render passes the audio's own time as
+ * `audioVersion`, so new audio fetches its new timing.
  */
-export function useChapterTiming(chapterId: string, projectId: string): UseChapterTimingResult | null {
+export function useChapterTiming(
+  chapterId: string,
+  projectId: string,
+  audioVersion?: number | string | null,
+): UseChapterTimingResult | null {
   const [result, setResult] = useState<UseChapterTimingResult | null>(null);
 
   // Monotonically increasing request counter; only the latest request's
@@ -50,7 +56,7 @@ export function useChapterTiming(chapterId: string, projectId: string): UseChapt
       }
       setResult({ groups: payload.groups, audioDurationMs: payload.audio_duration_ms });
     });
-  }, [projectId, chapterId]);
+  }, [projectId, chapterId, audioVersion]);
 
   return result;
 }

@@ -494,6 +494,17 @@ describe('EngineCard settings save and verification (#568)', () => {
     expect(onUpdate).toHaveBeenCalledTimes(2);
   });
 
+  it('says next to the settings why a save was refused, until the next save works', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(api.updateEngineSettings).mockRejectedValueOnce(new Error('This engine still has lines to render.')).mockResolvedValue({ ok: true });
+    renderOpen(<EngineCard engine={{ ...voxtralEngine, dev: { enabled: false } }} onUpdate={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Output Format'), { target: { value: 'mp3' } });
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. This engine still has lines to render.');
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
   it('shows a failed automatic verification with its reason on the card', async () => {
     vi.mocked(api.updateEngineSettings).mockResolvedValue({ ok: true, settings: {}, verification_cleared: true });
     vi.mocked(api.verifyEngine).mockResolvedValue({ ok: false, error: 'Invalid API key' });

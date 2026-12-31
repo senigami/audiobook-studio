@@ -270,4 +270,48 @@ describe('useInitialData', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(global.fetch).toHaveBeenCalledTimes(3);
   });
+
+  describe('while the engines are down on a page that already loaded', () => {
+    const home = (engines: string[], info = {}) => ({
+      ok: true,
+      json: () => Promise.resolve({ engines: engines.map((engine_id) => ({ engine_id })), system_info: { startup_ready: true, ...info } }),
+    });
+    const loaded = async () => {
+      vi.useFakeTimers();
+      vi.mocked(global.fetch).mockResolvedValueOnce(home(['alpha']) as never);
+      const view = renderHook(() => useInitialData());
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      return view;
+    };
+
+    it('keeps showing the engines while they restart, then takes the fresh list', async () => {
+      const { result } = await loaded();
+      vi.mocked(global.fetch).mockResolvedValueOnce(home([], { engines_restarting: true }) as never);
+      vi.mocked(global.fetch).mockResolvedValue(home(['alpha', 'beta']) as never);
+      await act(async () => { result.current.refetch(); await vi.advanceTimersByTimeAsync(300); });
+      expect(result.current.data?.engines.map((e) => e.engine_id)).toEqual(['alpha']);
+      expect(result.current.loading).toBe(false);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(result.current.data?.engines.map((e) => e.engine_id)).toEqual(['alpha', 'beta']);
+    });
+
+    it('shows the empty list once the restarts have given up', async () => {
+      const { result } = await loaded();
+      vi.mocked(global.fetch).mockResolvedValue(home([], { startup_ready: false, engines_restarting: false }) as never);
+      await act(async () => { result.current.refetch(); await vi.advanceTimersByTimeAsync(300); });
+      expect(result.current.data?.engines).toEqual([]);
+    });
+
+    it('asks less and less often, at most every 30 seconds (#676)', async () => {
+      const { result } = await loaded();
+      vi.mocked(global.fetch).mockResolvedValue(home([], { startup_ready: false }) as never);
+      await act(async () => { result.current.refetch(); await vi.advanceTimersByTimeAsync(300); });
+      const before = vi.mocked(global.fetch).mock.calls.length;
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      // 1 + 2 + 4 + 8 + 16 = 31 s, then 30 s apart.
+      expect(vi.mocked(global.fetch).mock.calls.length - before).toBe(5);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(vi.mocked(global.fetch).mock.calls.length - before).toBe(7);
+    });
+  });
 });

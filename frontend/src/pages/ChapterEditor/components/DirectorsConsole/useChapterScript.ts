@@ -14,6 +14,8 @@ const RETRY_MS = 2000;
 export function useChapterScript(chapterId: string | null) {
   const [script, setScript] = useState<ScriptViewResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  /** Studio did not answer; the script is asked for again until it does. */
+  const [waiting, setWaiting] = useState(false);
   const requestedRef = useRef<string | null>(null);
   const missingRef = useRef(false);
 
@@ -26,9 +28,11 @@ export function useChapterScript(chapterId: string | null) {
       const data = await api.fetchScriptView(id);
       if (requestedRef.current !== id) return null;
       setScript(data);
+      setWaiting(false);
       return data;
     } catch (error) {
       missingRef.current = (error as { status?: number } | null)?.status === 404;
+      if (requestedRef.current === id) setWaiting(!missingRef.current);
       console.error('Failed to load the chapter script', error);
       return null;
     } finally {
@@ -39,6 +43,7 @@ export function useChapterScript(chapterId: string | null) {
   useEffect(() => {
     if (!chapterId) return;
     setScript(null);
+    setWaiting(false);
     missingRef.current = false;
     let ended = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -58,5 +63,5 @@ export function useChapterScript(chapterId: string | null) {
     [chapterId, load],
   );
 
-  return { script, setScript, loading, reload };
+  return { script, setScript, loading, waiting, reload };
 }

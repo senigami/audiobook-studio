@@ -87,7 +87,7 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
-        <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>Project Assemblies</h3>
+        <h2 style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>Project Assemblies</h2>
         <button ref={assembleButtonRef} type="button" onClick={onStartAssembly} className="btn-ghost" style={{ fontSize: 'var(--type-callout)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Book size={16} aria-hidden="true" /> Assemble Project
         </button>
@@ -188,7 +188,7 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
                 <CheckCircle size={32} />
             </div>
             <div>
-                <h4 style={{ fontSize: 'var(--type-headline)', fontWeight: 600, color: 'var(--text-primary)' }}>No assemblies yet</h4>
+                <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 600, color: 'var(--text-primary)' }}>No assemblies yet</h3>
                 <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--type-callout)', maxWidth: '300px', margin: '0.5rem auto 0' }}>
                     Assemblies are made here, from your rendered chapters.
                 </p>

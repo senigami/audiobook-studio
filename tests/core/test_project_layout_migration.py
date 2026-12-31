@@ -508,3 +508,20 @@ def test_speaker_default_that_names_a_real_variant_is_kept():
     migrate_voice_profiles()
 
     assert get_speaker(kept_id)["default_profile_name"] == "Drac - Calm"
+
+
+def test_chosen_variant_stays_the_default_beside_a_default_variant():
+    from app.db.migration import migrate_voice_profiles
+    from app.db.speakers_crud import create_speaker, get_speaker
+
+    for variant in ("Default", "Calm"):
+        folder = config.VOICES_DIR / "Vera" / variant
+        folder.mkdir(parents=True)
+        (folder / "profile.json").write_text(json.dumps({"variant_name": variant}), encoding="utf-8")
+    (config.VOICES_DIR / "Vera" / "voice.json").write_text(json.dumps({"version": 2, "name": "Vera"}), encoding="utf-8")
+    kept_id = create_speaker("Vera", default_profile_name="Vera - Calm")
+
+    migrate_voice_profiles()
+    migrate_voice_profiles()
+
+    assert get_speaker(kept_id)["default_profile_name"] == "Vera - Calm"

@@ -1,3 +1,4 @@
+import type { Character } from '@/types';
 import { describe, expect, it } from 'vitest';
 import { IDENTITY_PALETTE, nextCharacterColor, withIdentityColors } from '@/utils/characterColors';
 
@@ -31,5 +32,12 @@ describe('identity colors (ADR-0015)', () => {
     const next = nextCharacterColor(list);
     expect(IDENTITY_PALETTE).toContain(next);
     expect(list.map((c) => c.color)).not.toContain(next);
+  });
+
+  it('gives the first eight new characters eight different hues', () => {
+    const cast: Pick<Character, 'id' | 'color'>[] = [];
+    for (let i = 0; i < 8; i++) cast.push(char(`c${i}`, nextCharacterColor(cast)));
+    const rows = cast.map((c) => Math.floor(IDENTITY_PALETTE.indexOf(c.color as string) / 2));
+    expect(new Set(rows).size).toBe(8);
   });
 });

@@ -4,8 +4,30 @@ const LIMIT_MS = 10_000;
 const saving = new Map<string, Promise<unknown>>();
 let openChapter: string | null = null;
 
+const askFirst = (event: BeforeUnloadEvent) => {
+  event.preventDefault();
+  // Some browsers still ask only when this is set.
+  event.returnValue = true;
+};
+let unsaved = 0;
+
+/** The browser asks before closing or reloading the page until the returned function is called. */
+export function askBeforeClosing(): () => void {
+  if (unsaved === 0) window.addEventListener('beforeunload', askFirst);
+  unsaved += 1;
+  let asking = true;
+  return () => {
+    if (!asking) return;
+    asking = false;
+    unsaved -= 1;
+    if (unsaved === 0) window.removeEventListener('beforeunload', askFirst);
+  };
+}
+
 export function leftSaving(chapterId: string, done: Promise<unknown>): void {
+  const stopAsking = askBeforeClosing();
   const all: Promise<unknown> = Promise.allSettled([saving.get(chapterId), done]).then(() => {
+    stopAsking();
     if (saving.get(chapterId) === all) saving.delete(chapterId);
   });
   saving.set(chapterId, all);

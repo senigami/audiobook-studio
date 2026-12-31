@@ -809,8 +809,22 @@
   left: 0;
 }
 
+.chapter-text-panel__notice {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+}
+
+/* Out of the flow: two lines on a phone must not make the header taller. */
 .write-line-play__error {
-  margin: 0 0 var(--space-2);
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  margin: 0;
+  transform: translateY(-50%);
+  line-height: 1.3;
   color: var(--error-text);
   font-family: var(--font-ui);
   font-size: var(--type-caption);

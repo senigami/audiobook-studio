@@ -17,6 +17,12 @@ Cutting a release means three things happen together: an entry lands here, a `vX
 created, and any living "current state" document is refreshed to describe that release rather than an
 unspecified "current".
 
+## 2.0.1 - 2026-12-31
+
+Bug fixes on top of 2.0.0, plus four cloud engines listed as beta on the Engines page (#799). Tag
+`v2.0.1`. Milestone `2.0.1` lists every issue. What changed for people using the app is in
+`wiki/Changelog.md`. No schema migration and no contract version change.
+
 ## 2.0.0 - 2026-12-31
 
 The first release of the Studio 2.0 line, following `v1.8.5` (2026-04-06). Tag `v2.0.0`. Work ran from

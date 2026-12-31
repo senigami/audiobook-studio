@@ -73,6 +73,16 @@ describe('ScriptView range offsets', () => {
     expect(onAssignRange).toHaveBeenCalledWith(expect.objectContaining({ start_offset: 0, end_offset: 22, character_id: 'marcus' }), expect.any(Array));
   });
 
+  it.each([['above when there is room', 200, 160], ['below on the first line', 10, 38]])('opens the pop-up %s', (_name, y, top) => {
+    const { container } = render(
+      <ScriptView data={dataWith(span('s1', 'sat down'))} characters={[]} pendingSpanIds={new Set()} activeCharacterId="marcus" onAssignRange={vi.fn()} />,
+    );
+    selectInside(textNodeOf('s1'), 4, 8);
+    window.getSelection()!.getRangeAt(0).getBoundingClientRect = () => new DOMRect(0, y, 40, 20);
+    fireEvent.mouseUp(container.querySelector('.script-view-container')!);
+    expect(container.querySelector<HTMLElement>('.selection-popover')!.style.top).toBe(`${top}px`);
+  });
+
   it('hands Assign the lines the selection was made on, after a redraw', () => {
     const onAssignRange = vi.fn();
     const seen = dataWith(span('s1', 'sat down'));

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/api';
-import { emitToast } from '@/utils/toast';
+import { emitToast, TOAST_UNDO_MS } from '@/utils/toast';
 import { dropDraft, heldDraft } from './newChapterDraft';
+import { dropUnsent, keepUnsent, sendUntilSaved, stopSending, takeAbandoned, unsentFor } from './unsentText';
+import { askBeforeClosing } from '@/utils/paintsLeftSaving';
 import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 import { forgetLostCharacter, keepLostCharacter, showKeptLostCharacter, tellLostCharacter, voicedLines, type VoicedLine } from '@/pages/Book/lib/lostCharacterNotice';
 import type { ResyncPreviewData } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
@@ -72,6 +74,10 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   // Set once Play held an edit, until any save: leaving then owes the user a
   // word about dropped characters. `voiced` is the lines that had one.
   const askedRef = useRef<{ voiced: VoicedLine[] | null } | null>(null);
+  // The text whose save the person cancelled. It is not sent until it changes.
+  const declinedRef = useRef<string | null>(null);
+  // The chapter whose kept text this visit wrote or put in the box.
+  const keptHereRef = useRef<string | null>(null);
   // Texts sent without an answer, by chapter: the server may hold any of them.
   const unansweredRef = useRef(new Map<string, string[]>());
   // Goes up when a held autosave is waiting again, which restarts its timer.
@@ -94,11 +100,15 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     setLoadedChapter(chapter);
     const draft = heldDraft(chapter.id);
     typedRef.current = draft !== undefined;
+    declinedRef.current = null;
+    takeAbandoned(chapter.id);
     setText(draft ?? (chapter.text_content || ''));
     setSaveState('idle');
     setConflict(false);
     setLoading(true);
-    const load = () => api.fetchChapter(chapter.id, chapter.project_id)
+    const leftSending = stopSending(chapter.id);
+    const read = () => api.fetchChapter(chapter.id, chapter.project_id);
+    const load = () => (leftSending ? leftSending.then(read) : read())
       .then((fullChapter) => {
         if (cancelled) return;
         setLoading(false);
@@ -108,6 +118,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
         const keep = !fullChapter.text_content && typedRef.current;
         setText((box) => (keep ? box : fullChapter.text_content || ''));
         dropDraft(fullChapter.id);
+        if (!keep) bringBack(fullChapter);
         void showKeptLostCharacter(fullChapter.id, fullChapter.text_content || '');
       })
       .catch((error) => {
@@ -129,6 +140,38 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     };
   }, [chapter?.id]);
 
+  /** Shows text kept from an earlier visit, or offers it when the chapter has changed since. */
+  const bringBack = (fullChapter: Chapter) => {
+    const unsent = unsentFor(fullChapter.id);
+    if (!unsent) return;
+    const saved = fullChapter.text_content || '';
+    if (sameText(unsent.text, saved)) {
+      dropUnsent(fullChapter.id);
+      return;
+    }
+    const show = (value: string) => {
+      if (currentChapterIdRef.current === fullChapter.id && mountedRef.current) type(value);
+    };
+    const unchanged = !unsent.offered && (!saved || unsent.base === fullChapter.text_revision || unsent.sent.some((sent) => sameText(sent, saved)));
+    if (unchanged) {
+      declinedRef.current = unsent.declined ? unsent.text : null;
+      keptHereRef.current = fullChapter.id;
+      show(unsent.text);
+      emitToast('Your unsaved words are back.', { label: 'Use saved text', onClick: () => show(saved) }, { ms: TOAST_UNDO_MS });
+      return;
+    }
+    keepUnsent(fullChapter.id, { ...unsent, offered: true });
+    const accept = () => {
+      keptHereRef.current = fullChapter.id;
+      show(unsent.text);
+    };
+    emitToast(
+      'You have unsaved words from an earlier visit.',
+      { label: 'Bring them back', onClick: accept },
+      { ms: TOAST_UNDO_MS, detail: 'The chapter changed since. They replace the text that is here now.' },
+    );
+  };
+
   const lifecycle = useMemo(
     () => (loadedChapter ? deriveChapterLifecycle(loadedChapter) : 'Draft'),
     [loadedChapter],
@@ -148,6 +191,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
           audio_generated_at: fresh.audio_generated_at,
           done_segments_count: fresh.done_segments_count,
           total_segments_count: fresh.total_segments_count,
+          failed_segments_count: fresh.failed_segments_count,
         } : current));
       })
       .catch((error) => console.error('Failed to refresh the chapter status', error));
@@ -156,7 +200,12 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
 
   // Stale/Error chapters already have (or attempted) a production run, so edits
   // must go through the explicit resync flow rather than silently autosaving.
-  const isProduced = lifecycle === 'Cast' || lifecycle === 'Rendered' || lifecycle === 'Stale' || lifecycle === 'Error';
+  // Failed lines alone leave no audio to protect, so they do not stop autosave.
+  const production = useMemo(
+    () => (loadedChapter ? deriveChapterLifecycle({ ...loadedChapter, failed_segments_count: 0 }) : 'Draft'),
+    [loadedChapter],
+  );
+  const isProduced = production === 'Cast' || production === 'Rendered' || production === 'Stale' || production === 'Error';
   const originalText = loadedChapter?.text_content || '';
   const hasTextChanges = text.replace(/\r\n/g, '\n') !== originalText.replace(/\r\n/g, '\n');
 
@@ -236,6 +285,11 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
         (saved) => {
           if (latestChapterRef.current?.id === saved.chapter.id) latestChapterRef.current = saved.chapter;
           askedRef.current = null;
+          declinedRef.current = null;
+          // Newer words kept on leaving, or an offer nobody answered, outlive this save.
+          const unsent = unsentFor(saved.chapter.id);
+          const boxSaved = keptHereRef.current === saved.chapter.id && sameText(latestTextRef.current, save.text_content);
+          if (unsent && (boxSaved || sameText(unsent.text, save.text_content))) dropUnsent(saved.chapter.id);
           return { chapter: saved.chapter };
         },
         (error: unknown) => ({ error }),
@@ -258,6 +312,12 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
       pendingSaveRef.current = false;
       return;
     }
+    if (declinedRef.current !== null && sameText(declinedRef.current, text)) {
+      pendingSaveRef.current = false;
+      setSaveState('editing');
+      return;
+    }
+    declinedRef.current = null;
     if (!loadedChapter.text_revision) {
       pendingSaveRef.current = false;
       setSaveState('error');
@@ -322,10 +382,45 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
     return waiting;
   };
 
+  /** Keeps what is not known to be saved. True when there was something. */
+  const keepText = (): boolean => {
+    const current = latestChapterRef.current;
+    if (!current || !draftDiffers()) {
+      // Put back to the saved text by hand. An offer nobody answered stays.
+      if (current && keptHereRef.current === current.id) dropUnsent(current.id);
+      return false;
+    }
+    keptHereRef.current = current.id;
+    const text = latestTextRef.current;
+    const inFlight = inFlightRef.current ? [inFlightRef.current.text] : [];
+    keepUnsent(current.id, {
+      text,
+      base: current.text_revision ?? null,
+      sent: [...(unansweredRef.current.get(current.id) ?? []), ...inFlight],
+      declined: declinedRef.current !== null && sameText(declinedRef.current, text),
+    });
+    return true;
+  };
+
+  // Nothing is sending these words by itself, so closing the page is worth a question.
+  const stuck = hasTextChanges && (isProduced || conflict || saveState === 'error');
+  useEffect(() => (stuck ? askBeforeClosing() : undefined), [stuck]);
+
   // Flush on unmount or chapter change, so the last keystrokes are not lost.
   useEffect(() => {
     return () => {
-      if (!takeUnsaved()) return;
+      const leaving = latestChapterRef.current;
+      const waiting = takeUnsaved();
+      const letGo = leaving ? takeAbandoned(leaving.id) : false;
+      const keptIt = !letGo && keepText();
+      if (letGo && leaving) dropUnsent(leaving.id);
+      if (!waiting || (leaving && !textSave(leaving, latestTextRef.current))) {
+        // A save on its way with this very text needs no word about it.
+        if (keptIt && inFlightRef.current?.text !== latestTextRef.current) {
+          emitToast(`Your unsaved words in ${leaving?.title || 'the chapter'} are kept for when you come back.`);
+        }
+        return;
+      }
       const pendingChapter = latestChapterRef.current;
       const pendingText = latestTextRef.current;
       const earlier = inFlightRef.current;
@@ -342,15 +437,13 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
         const result = await putText(base.id, textSave(base, pendingText)!);
         if (asked) await tellLostCharacter(base.id, base.title, result.lost_assignments_count, asked.voiced);
       };
-      void flush().catch((error) => {
-        if (isConflict(error)) {
-          emitToast(`Your last edits to ${pendingChapter.title || 'a chapter'} were not saved`, undefined, {
-            tone: 'error',
-            detail: 'It changed somewhere else after you opened it.',
-          });
-        } else {
-          console.error('Failed to save chapter text on leave', error);
-        }
+      sendUntilSaved(pendingChapter.id, pendingChapter.title, flush, (error) => {
+        emitToast(`Your last edits to ${pendingChapter.title || 'a chapter'} were not saved`, undefined, {
+          tone: 'error',
+          detail: isConflict(error)
+            ? 'It changed somewhere else after you opened it. Open the chapter to get them back.'
+            : 'Open the chapter to get them back.',
+        });
       });
     };
   }, [chapter?.id]);
@@ -363,6 +456,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   useEffect(() => {
     const flushOnPageHide = () => {
       const pendingChapter = latestChapterRef.current;
+      keepText();
       const save = pendingChapter ? textSave(pendingChapter, latestTextRef.current) : null;
       if (!pendingChapter || !save || !takeUnsaved()) return;
       // Already on its way.
@@ -424,11 +518,13 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   /**
    * The explicit save did not happen: the edit is waiting again, as before.
    * `sendSoon` restarts autosave after a failure. Cancel leaves it out: the
-   * person just said no to this save, so it waits for the next key or leaving.
+   * person just said no to this save, so it waits for the next key, and leaving
+   * keeps it as a draft.
    */
   const releaseAutosave = ({ sendSoon }: { sendSoon: boolean }) => {
     holdRef.current = null;
-    pendingSaveRef.current = !isProduced && !conflictRef.current && draftDiffers();
+    declinedRef.current = sendSoon ? null : latestTextRef.current;
+    pendingSaveRef.current = sendSoon && !isProduced && !conflictRef.current && draftDiffers();
     if (sendSoon && pendingSaveRef.current) setReleasedTick((tick) => tick + 1);
   };
 

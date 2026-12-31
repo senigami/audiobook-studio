@@ -249,7 +249,11 @@ body:has([data-toasts='top']) .toast-stack {
   bottom: auto;
 }
 
+/* The newest message alone, so older ones never cover the editor or a phone's buttons. */
+body:has([data-toasts='top']) .toast-stack > :not(:first-child) { display: none; }
+
 @media (max-width: 640px), (pointer: coarse) {
+  .toast-stack > :not(:first-child) { display: none; }
   .toast-stack__action { min-height: 44px; }
 }
 

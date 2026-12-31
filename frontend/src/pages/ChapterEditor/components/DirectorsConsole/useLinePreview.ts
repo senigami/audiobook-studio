@@ -106,6 +106,9 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
   const startPlayback = useCallback((script: ScriptViewResponse, current: Session) => {
     const spoken = script.spans.filter(isSpokenLine);
     const files = lineAudioFiles(spoken, bookId, chapterId!);
+    // One line on its own is named by its place, not as the whole chapter.
+    const lineTitle = current.wanted.length === 1
+      ? `Line ${spoken.findIndex((span) => span.id === current.wanted[0]) + 1}` : undefined;
     const clips: { url: string; path: string; start: number; end: number }[] = [];
     for (const id of current.wanted) {
       const file = files.find((item) => item.ids.includes(id));
@@ -128,8 +131,12 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
         for (const span of spoken) if (span.audio_file_path === clip!.path) missingRef.current.add(audioKey(span));
         message = AUDIO_MISSING;
         await latestRef.current.reload();
-        if (current.token !== tokenRef.current) return;
+      } else if (answer && !answer.ok) {
+        // The server's own reason, when it gives one.
+        const reason = await answer.json().then((body) => body?.message, () => null);
+        if (typeof reason === 'string' && reason) message = reason;
       }
+      if (current.token !== tokenRef.current) return;
       update({ ...current, phase: 'error', message });
     };
     const playClip = (index: number) => {
@@ -146,7 +153,7 @@ export function useLinePreview({ bookId, chapterId, reload }: UseLinePreviewArgs
         finished = true;
         playClip(index + 1);
       };
-      loadAndPlay({ scope: 'segment', title: latestRef.current.title, audioUrl: clip.url, onEnded: next, onError: () => void fail(clip) });
+      loadAndPlay({ scope: 'segment', title: lineTitle ?? latestRef.current.title, audioUrl: clip.url, onEnded: next, onError: () => void fail(clip) });
       const requestId = getSnapshot().requestId;
       update({ ...current, phase: 'playing', requestId });
       let placed = clip.start === 0;

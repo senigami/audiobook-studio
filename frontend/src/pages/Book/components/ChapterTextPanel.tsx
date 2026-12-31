@@ -9,6 +9,8 @@ import type { Chapter } from '@/types';
 /** What a control beside the text box can use. */
 export interface ChapterEditorHandle {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
+  /** Where a message goes: in the header, so it never moves the text. */
+  noticeSlot: HTMLElement | null;
   text: string;
   /** The text as last saved; the stored lines were cut from it. */
   savedText: string;
@@ -54,6 +56,8 @@ interface ChapterTextPanelProps {
    * wrapper to gate rail-tab switches (see DirtyGuardContext.tsx).
    */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Whether the words in the box are saved; null while the chapter is still loading. */
+  onSaveStateChange?: (state: 'saved' | 'saving' | 'unsaved' | 'error' | null) => void;
   /** A render of the whole chapter is running or waiting. */
   rendering?: boolean;
   /** Goes up when the server says this chapter changed. */
@@ -121,11 +125,12 @@ function SaveChip({ state }: { state: ReturnType<typeof useChapterText>['saveSta
   return <span className="chapter-text-panel__chip">Editing</span>;
 }
 
-export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, updateTick, variant = 'gated', showTitle = true, chapterLoading = false, EditorAside }: ChapterTextPanelProps) {
+export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, onSaveStateChange, rendering, updateTick, variant = 'gated', showTitle = true, chapterLoading = false, EditorAside }: ChapterTextPanelProps) {
   const chapterText = useChapterText(chapter, onSaved, updateTick);
   const [showUnlockWarning, setShowUnlockWarning] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   // Set while the preview was opened by save(), which waits for the answer.
   const playSaveRef = useRef<((saved: boolean) => void) | null>(null);
@@ -147,6 +152,13 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
     onDirtyChange?.((chapterText.isProduced || chapterText.conflict) && chapterText.hasTextChanges);
   }, [chapterText.isProduced, chapterText.conflict, chapterText.hasTextChanges, onDirtyChange]);
 
+  const { saveState, hasTextChanges, waitingForServer, loading: textLoading, conflict } = chapterText;
+  useEffect(() => {
+    if (!hasTextChanges) onSaveStateChange?.(textLoading || waitingForServer ? null : 'saved');
+    else if (conflict || saveState === 'error') onSaveStateChange?.('error');
+    else onSaveStateChange?.(saveState === 'saving' ? 'saving' : 'unsaved');
+  }, [saveState, hasTextChanges, waitingForServer, textLoading, conflict, onSaveStateChange]);
+
   if (!chapter) {
     return (
       <section className="chapter-text-panel" aria-label="Chapter preview">
@@ -158,7 +170,8 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
   // Write mode (variant="immediate") never gates entry — it's always
   // effectively unlocked, per §7b. Contents/Manuscript ("gated", the
   // default) keep today's click-through unlock.
-  const effectivelyUnlocked = variant === 'immediate' || unlocked;
+  // Unsaved words brought back from an earlier visit need their Commit and Discard.
+  const effectivelyUnlocked = variant === 'immediate' || unlocked || chapterText.hasTextChanges;
   const canEditDirectly = !chapterText.isProduced || effectivelyUnlocked;
   const isUnlockedProduced = chapterText.isProduced && effectivelyUnlocked;
   const analysisChapter = chapterText.chapter ?? chapter;
@@ -232,6 +245,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
           <span className="chapter-text-panel__eyebrow">{rendering || chapter.audio_status === 'processing' ? 'Rendering' : eyebrowLabel(chapterText.lifecycle)}</span>
           {showTitle && <h2>{chapterText.chapter?.title || chapter.title}</h2>}
         </div>
+        {EditorAside && <div ref={setNoticeSlot} className="chapter-text-panel__notice" />}
         {!canEditDirectly && (
           <button type="button" className="btn-ghost" onClick={() => setShowUnlockWarning(true)} data-testid="write-lock">
             Edit text
@@ -275,7 +289,7 @@ export function ChapterTextPanel({ chapter, onSaved, onDirtyChange, rendering, u
 
       {canEditDirectly ? (
         <div className={EditorAside ? 'chapter-text-panel__editor chapter-text-panel__editor--aside' : 'chapter-text-panel__editor'}>
-        {EditorAside && <EditorAside textareaRef={textareaRef} text={chapterText.text} savedText={chapterText.chapter?.text_content ?? ''} save={saveForPlay} />}
+        {EditorAside && <EditorAside textareaRef={textareaRef} noticeSlot={noticeSlot} text={chapterText.text} savedText={chapterText.chapter?.text_content ?? ''} save={saveForPlay} />}
         <textarea
           ref={textareaRef}
           aria-label="Chapter manuscript text"

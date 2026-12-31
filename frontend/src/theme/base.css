@@ -2,7 +2,8 @@
   *, *::before, *::after {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
+    /* 0s, not .01ms: a moved element would be measured at its old place, which breaks dragging. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
   /* State-communicating exemption (INV-5): the running pulse conveys "actively
@@ -80,6 +81,28 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+}
+
+/* First Tab stop on every page; off screen until it has focus. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10000;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .3);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+#main-content:focus {
+  outline: none;
 }
 
 body {

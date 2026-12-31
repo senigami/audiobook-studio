@@ -128,7 +128,7 @@ app = FastAPI(
     lifespan=_lifespan,
     title="Studio TTS Server",
     description="Local speech synthesis API for Audiobook Studio.",
-    version="2.0.0",
+    version="2.0.1",
 )
 
 

@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "voices": {
+    "Warm Narrator": {
+      "Her grandmother kept the spindle in a tin box.": {
+        "file": "warm-narrator-f619c4ba65.mp3",
+        "seconds": 2.73
+      },
+      "Tom set the lantern on the wall.": {
+        "file": "warm-narrator-8b332bc455.mp3",
+        "seconds": 1.8
+      },
+      "\"Do you hear that?\"": {
+        "file": "warm-narrator-dca52fc283.mp3",
+        "seconds": 1.07
+      },
+      "Mara asked.": {
+        "file": "warm-narrator-45b1731c6e.mp3",
+        "seconds": 1.01
+      },
+      "\"Only the wind,\" he said.": {
+        "file": "warm-narrator-67fbc6d515.mp3",
+        "seconds": 2.04
+      },
+      "Below them the whole valley was waking.": {
+        "file": "warm-narrator-66a4a200c7.mp3",
+        "seconds": 2.51
+      },
+      "The survey ship left the dock without any ceremony.": {
+        "file": "warm-narrator-92e244a9e8.mp3",
+        "seconds": 2.87
+      },
+      "Nobody remembered who had hung the bell.": {
+        "file": "warm-narrator-44ccd8706e.mp3",
+        "seconds": 2.08
+      },
+      "The gate stood open.": {
+        "file": "warm-narrator-732d555d68.mp3",
+        "seconds": 1.58
+      },
+      "A thin light lay across the path.": {
+        "file": "warm-narrator-906d29c94b.mp3",
+        "seconds": 2.37
+      },
+      "\"You came back,\" said Mara.": {
+        "file": "warm-narrator-6ecd1c4684.mp3",
+        "seconds": 2.27
+      },
+      "\"I said I would,\" said Tom.": {
+        "file": "warm-narrator-69c4f76448.mp3",
+        "seconds": 2.18
+      },
+      "Rain came over the hill before noon.": {
+        "file": "warm-narrator-89587b9d50.mp3",
+        "seconds": 2.31
+      },
+      "\"We should wait,\" said Tom.": {
+        "file": "warm-narrator-28522b5132.mp3",
+        "seconds": 1.9
+      },
+      "Mara was already walking.": {
+        "file": "warm-narrator-31ca110326.mp3",
+        "seconds": 1.66
+      },
+      "The stair went down further than either of them had guessed.": {
+        "file": "warm-narrator-7ddc82c292.mp3",
+        "seconds": 3.1
+      },
+      "Each step was worn hollow in the middle.": {
+        "file": "warm-narrator-4b222fa155.mp3",
+        "seconds": 2.27
+      },
+      "The harbour smelled of ash and salt.": {
+        "file": "warm-narrator-23a8e1505a.mp3",
+        "seconds": 2.37
+      }
+    },
+    "Mara Bright": {
+      "Her grandmother kept the spindle in a tin box.": {
+        "file": "mara-bright-f619c4ba65.mp3",
+        "seconds": 3.48
+      },
+      "Tom set the lantern on the wall.": {
+        "file": "mara-bright-8b332bc455.mp3",
+        "seconds": 1.8
+      },
+      "\"Do you hear that?\"": {
+        "file": "mara-bright-dca52fc283.mp3",
+        "seconds": 0.93
+      },
+      "Mara asked.": {
+        "file": "mara-bright-45b1731c6e.mp3",
+        "seconds": 1.01
+      },
+      "\"Only the wind,\" he said.": {
+        "file": "mara-bright-67fbc6d515.mp3",
+        "seconds": 1.86
+      },
+      "Below them the whole valley was waking.": {
+        "file": "mara-bright-66a4a200c7.mp3",
+        "seconds": 2.13
+      },
+      "The survey ship left the dock without any ceremony.": {
+        "file": "mara-bright-92e244a9e8.mp3",
+        "seconds": 3.2
+      },
+      "Nobody remembered who had hung the bell.": {
+        "file": "mara-bright-44ccd8706e.mp3",
+        "seconds": 2.22
+      },
+      "The gate stood open.": {
+        "file": "mara-bright-732d555d68.mp3",
+        "seconds": 1.39
+      },
+      "A thin light lay across the path.": {
+        "file": "mara-bright-906d29c94b.mp3",
+        "seconds": 2.31
+      },
+      "\"You came back,\" said Mara.": {
+        "file": "mara-bright-6ecd1c4684.mp3",
+        "seconds": 2.59
+      },
+      "\"I said I would,\" said Tom.": {
+        "file": "mara-bright-69c4f76448.mp3",
+        "seconds": 2.5
+      },
+      "Rain came over the hill before noon.": {
+        "file": "mara-bright-89587b9d50.mp3",
+        "seconds": 2.59
+      },
+      "\"We should wait,\" said Tom.": {
+        "file": "mara-bright-28522b5132.mp3",
+        "seconds": 1.72
+      },
+      "Mara was already walking.": {
+        "file": "mara-bright-31ca110326.mp3",
+        "seconds": 2.04
+      },
+      "The stair went down further than either of them had guessed.": {
+        "file": "mara-bright-7ddc82c292.mp3",
+        "seconds": 3.38
+      },
+      "Each step was worn hollow in the middle.": {
+        "file": "mara-bright-4b222fa155.mp3",
+        "seconds": 2.51
+      },
+      "The harbour smelled of ash and salt.": {
+        "file": "mara-bright-23a8e1505a.mp3",
+        "seconds": 2.69
+      }
+    },
+    "Old Tom": {
+      "Her grandmother kept the spindle in a tin box.": {
+        "file": "old-tom-f619c4ba65.mp3",
+        "seconds": 3.24
+      },
+      "Tom set the lantern on the wall.": {
+        "file": "old-tom-8b332bc455.mp3",
+        "seconds": 2.27
+      },
+      "\"Do you hear that?\"": {
+        "file": "old-tom-dca52fc283.mp3",
+        "seconds": 1.66
+      },
+      "Mara asked.": {
+        "file": "old-tom-45b1731c6e.mp3",
+        "seconds": 1.43
+      },
+      "\"Only the wind,\" he said.": {
+        "file": "old-tom-67fbc6d515.mp3",
+        "seconds": 2.59
+      },
+      "Below them the whole valley was waking.": {
+        "file": "old-tom-66a4a200c7.mp3",
+        "seconds": 3.43
+      },
+      "The survey ship left the dock without any ceremony.": {
+        "file": "old-tom-92e244a9e8.mp3",
+        "seconds": 3.62
+      },
+      "Nobody remembered who had hung the bell.": {
+        "file": "old-tom-44ccd8706e.mp3",
+        "seconds": 2.59
+      },
+      "The gate stood open.": {
+        "file": "old-tom-732d555d68.mp3",
+        "seconds": 1.99
+      },
+      "A thin light lay across the path.": {
+        "file": "old-tom-906d29c94b.mp3",
+        "seconds": 3.1
+      },
+      "\"You came back,\" said Mara.": {
+        "file": "old-tom-6ecd1c4684.mp3",
+        "seconds": 2.97
+      },
+      "\"I said I would,\" said Tom.": {
+        "file": "old-tom-69c4f76448.mp3",
+        "seconds": 2.78
+      },
+      "Rain came over the hill before noon.": {
+        "file": "old-tom-89587b9d50.mp3",
+        "seconds": 2.73
+      },
+      "\"We should wait,\" said Tom.": {
+        "file": "old-tom-28522b5132.mp3",
+        "seconds": 2.41
+      },
+      "Mara was already walking.": {
+        "file": "old-tom-31ca110326.mp3",
+        "seconds": 2.22
+      },
+      "The stair went down further than either of them had guessed.": {
+        "file": "old-tom-7ddc82c292.mp3",
+        "seconds": 3.99
+      },
+      "Each step was worn hollow in the middle.": {
+        "file": "old-tom-4b222fa155.mp3",
+        "seconds": 3.01
+      },
+      "The harbour smelled of ash and salt.": {
+        "file": "old-tom-23a8e1505a.mp3",
+        "seconds": 2.92
+      }
+    }
+  }
+}

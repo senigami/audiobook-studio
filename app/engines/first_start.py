@@ -190,12 +190,14 @@ def _stored_failure(entry: dict[str, Any]) -> bool:
 
 
 def _state_for(entry: dict[str, Any]) -> dict[str, Any] | None:
-    if not is_first_start_engine(entry.get("engine_id")) or entry.get("enabled"):
+    if not is_first_start_engine(entry.get("engine_id")) or (entry.get("enabled") and entry.get("verified")):
         return None
     with _state_lock:
         current = _states.get(str(entry["engine_id"]))
     if current is None:
-        if not _stored_failure(entry):
+        # An engine that is on shows only a check from this run: after an update
+        # it is checked again, and refuses every line until that passes.
+        if entry.get("enabled") or not _stored_failure(entry):
             return None
         current = {"state": STATE_FAILED, "error": None}
     return {"version": STATE_VERSION, **current}
@@ -287,6 +289,12 @@ def _settled_without_check(entry: dict[str, Any], record: dict[str, Any], *, ret
     engine_version = str(entry.get("version") or "")
     stored = record["engines"].get(engine_id, {})
 
+    if entry.get("enabled") and not entry.get("verified") and entry.get("status") in _RUNNABLE_STATUSES:
+        # On, but its check is gone (an update brings a new engine version), so
+        # it refuses every line. Checking it again leaves the switch alone.
+        if not retry and _failed_checks(stored, engine_version) >= MAX_FAILED_CHECKS:
+            return "skip:already_ran"
+        return None
     if "user_choice" in stored:
         return "skip:user_decided"
     if not retry and stored.get("engine_version") == engine_version and not (

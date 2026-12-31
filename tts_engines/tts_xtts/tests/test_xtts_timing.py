@@ -78,3 +78,28 @@ def test_xtts_adapter_timing_payload_contains_raw_anchors_and_segments(tmp_path)
         assert seg2.segment_id == "seg-2"
         assert seg2.chars == len("Segment two text")
         assert seg2.render_started_at < seg2.render_completed_at
+
+
+@pytest.mark.parametrize("cold", [True, False])
+def test_render_time_starts_when_speech_does(tmp_path, cold):
+    """A model load, or a wait for another line, must not read as a slow engine."""
+    plugin = XttsPlugin()
+    clock = [100.0]
+
+    def generate(on_output, **_):
+        if cold:
+            on_output("XTTS serve mode: loading model...\n")
+        clock[0] += 50.0
+        on_output("[START_SYNTHESIS] job-1\n")
+        clock[0] += 4.0
+        return 0
+
+    req = TTSRequest(text="", output_path=str(tmp_path / "out.wav"), script=[{"id": "a", "text": "Hi"}], settings={})
+    with patch.object(plugin, "check_request", return_value=(True, "OK")), \
+         patch.object(plugin, "_xtts_generate_script", side_effect=generate), \
+         patch("pathlib.Path.exists", return_value=True), \
+         patch("time.time", side_effect=lambda: clock[0]):
+        timing = plugin.synthesize(req).timing
+
+    assert timing.chapter_render_completed_at - timing.chapter_render_started_at == 4.0
+    assert timing.chapter_render_started_at - timing.engine_activity_started_at == (50.0 if cold else 0.0)

@@ -85,7 +85,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
-        <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>Project Backups</h3>
+        <h2 style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>Project Backups</h2>
         {!showCreate && (
           <button onClick={() => setShowCreate(true)} className="btn-primary" style={{ fontSize: 'var(--type-callout)' }}>
             <Plus size={16} /> Create New Backup
@@ -220,7 +220,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                         <button
                             onClick={() => handleDelete(b.filename)}
                             className="btn-ghost"
-                            style={{ padding: '0.5rem', color: 'var(--text-error)' }}
+                            style={{ padding: '0.5rem', color: 'var(--error-text)' }}
                             title="Delete"
                         >
                             <Trash2 size={18} />
@@ -249,7 +249,7 @@ export const ProjectBackupsPanel: React.FC<ProjectBackupsPanelProps> = ({
                 <Database size={32} />
             </div>
             <div>
-                <h4 style={{ fontSize: 'var(--type-headline)', fontWeight: 600, color: 'var(--text-primary)' }}>No backups saved yet</h4>
+                <h3 style={{ fontSize: 'var(--type-headline)', fontWeight: 600, color: 'var(--text-primary)' }}>No backups saved yet</h3>
                 <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--type-callout)', maxWidth: '300px', margin: '0.5rem auto 0' }}>
                     Create a dated backup to capture the current state of your project, including all chapters and character settings.
                 </p>

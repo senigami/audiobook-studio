@@ -69,7 +69,7 @@ const ReviseToolBody: React.FC = () => {
   const { chapterId: routeChapterId } = useParams<{ chapterId?: string }>();
   const resolvedChapterId = routeChapterId || null;
 
-  const { script, setScript, loading, reload } = useChapterScript(resolvedChapterId);
+  const { script, setScript, loading, waiting, reload } = useChapterScript(resolvedChapterId);
   const characters = useMemo(() => withIdentityColors(bookCharacters), [bookCharacters]);
   const charById = useMemo(() => new Map(characters.map((char) => [char.id, char])), [characters]);
 
@@ -334,10 +334,11 @@ const ReviseToolBody: React.FC = () => {
               : 'This line is longer than the engine reads at once and has no clean break; it will run long.'}
           </p>
         )}
-        {saveError && <p className="revise-editor__error" role="alert">{saveError}</p>}
-        {state === 'error' && <p className="revise-editor__error" role="alert">{preview.errorMessage}</p>}
         <div className="revise-editor__actions">
-          <span className="revise-editor__status" role="status">{status}</span>
+          {/* Messages share the status's place, so the lines below never move. */}
+          {saveError || state === 'error'
+            ? <span className="revise-editor__status revise-editor__status--error" role="alert">{saveError || preview.errorMessage}</span>
+            : <span className="revise-editor__status" role="status">{status}</span>}
           <button type="button" className="inspector-btn inspector-btn--plain" onClick={cancelEdit} disabled={Boolean(saving)}>
             Cancel
           </button>
@@ -396,7 +397,9 @@ const ReviseToolBody: React.FC = () => {
 
   return (
     <div className="revise-tool" data-testid="revise-tool" onKeyDownCapture={handlePlayKey}>
-      {loading && !script ? (
+      {waiting && !script ? (
+        <p className="listen-tool__empty" role="status">Waiting for Studio. The chapter shows once it answers.</p>
+      ) : loading && !script ? (
         <p className="listen-tool__empty">Loading the chapter…</p>
       ) : spans.length === 0 || !script ? (
         <p className="listen-tool__empty">This chapter has no text yet.</p>

@@ -7,7 +7,8 @@ export type ChapterLifecycle = 'Draft' | 'Ready' | 'Cast' | 'Rendered' | 'Stale'
 // Draft/Ready/Cast/Rendered progress states, otherwise the lifecycle pill can
 // contradict the StatusOrb shown on the same row.
 export function deriveChapterLifecycle(chapter: Chapter): ChapterLifecycle {
-  if (chapter.audio_status === 'error' || chapter.audio_status === 'failed') {
+  // A failed line fails its chapter, as in Needs attention; no job stores it on the chapter.
+  if (chapter.audio_status === 'error' || chapter.audio_status === 'failed' || (chapter.failed_segments_count ?? 0) > 0) {
     return 'Error';
   }
 

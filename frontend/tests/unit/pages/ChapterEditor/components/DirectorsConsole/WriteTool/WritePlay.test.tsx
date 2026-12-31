@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { WriteTool } from '@/pages/ChapterEditor/components/DirectorsConsole/WriteTool';
 import { api } from '@/api';
-import { getSnapshot, reportTime, resetPlayerBusForTests } from '@/store/playerBus';
+import { getSnapshot, notifyError, reportTime, resetPlayerBusForTests } from '@/store/playerBus';
 import { emitToast } from '@/utils/toast';
 import type { Chapter, ScriptSpan } from '@/types';
 
@@ -18,7 +18,7 @@ vi.mock('@/api', () => ({
     addProcessingQueue: vi.fn(),
   },
 }));
-vi.mock('@/utils/toast', () => ({ emitToast: vi.fn() }));
+vi.mock('@/utils/toast', () => ({ emitToast: vi.fn(), dismissToastByKey: vi.fn(), TOAST_UNDO_MS: 10000 }));
 vi.mock('@/pages/ChapterEditor/components/DirectorsConsole/DirtyGuardContext', () => ({
   useDirtyGuard: () => ({ setDirty: vi.fn() }),
 }));
@@ -64,6 +64,7 @@ function placeCaret(box: HTMLTextAreaElement, position: number) {
 
 describe('Write', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     vi.clearAllMocks();
     resetPlayerBusForTests();
     mockChapter = rendered;
@@ -93,6 +94,20 @@ describe('Write', () => {
 
     placeCaret(box, 0);
     expect(await screen.findByRole('button', { name: 'Play paragraph 1' })).toBeInTheDocument();
+  });
+
+  it('says why a paragraph did not play in the header, clear of the text', async () => {
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response(null, { status: 206 }));
+    const box = await renderWrite();
+    placeCaret(box, box.value.length);
+    fireEvent.click(await screen.findByRole('button', { name: 'Play paragraph 2' }));
+    await waitFor(() => expect(getSnapshot().playing).toBe(true));
+    await act(async () => notifyError());
+
+    const message = await screen.findByText(/Couldn't play this line/);
+    expect(message.closest('.chapter-text-panel__header')).not.toBeNull();
+    expect(message.closest('.chapter-text-panel__editor')).toBeNull();
+    fetchSpy.mockRestore();
   });
 
   it('saves changed text without a preview when no voice would be lost, on Option+Space', async () => {

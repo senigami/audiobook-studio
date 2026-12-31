@@ -271,6 +271,8 @@ export interface Chapter {
   audio_length_seconds: number;
   total_segments_count?: number;
   done_segments_count?: number;
+  /** Lines whose last render failed. */
+  failed_segments_count?: number;
 }
 
 export interface ProcessingQueueItem {
@@ -598,6 +600,8 @@ export interface GlobalState {
     orchestrator?: string;
     api_base_url?: string;
     startup_ready?: boolean;
+    /** The engine list could not be read because the engines are restarting. */
+    engines_restarting?: boolean;
     startup_message?: string;
     startup_detail?: string;
     local_url?: string;

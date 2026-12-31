@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams } from 'react-router-dom';
 import { LoaderCircle, Pause, Play } from 'lucide-react';
 import { api } from '@/api';
@@ -82,7 +83,7 @@ function playedFor(text: string, spans: ScriptSpan[], paragraphs: Paragraph[], t
 }
 
 /** Write's Play buttons: beside the paragraph with the caret, and the one under the mouse. */
-export function WriteLinePlay({ textareaRef, text, savedText, save }: ChapterEditorHandle) {
+export function WriteLinePlay({ textareaRef, noticeSlot, text, savedText, save }: ChapterEditorHandle) {
   const { bookId } = useBookDataContext();
   // The workspace mounts each mode per chapter, from the route.
   const { chapterId = '' } = useParams<{ chapterId?: string }>();
@@ -220,8 +221,6 @@ export function WriteLinePlay({ textareaRef, text, savedText, save }: ChapterEdi
   if (hoveredParagraph && (!caretParagraph || rangeOf(hoveredParagraph).from !== rangeOf(caretParagraph).from)) {
     shown.push(hoveredParagraph);
   }
-  if (shown.length === 0) return null;
-
   const activeState = played && shown.some((item) => isPlayed(item.number)) ? playedState : 'idle';
 
   return (
@@ -255,7 +254,10 @@ export function WriteLinePlay({ textareaRef, text, savedText, save }: ChapterEdi
       <span className="sr-only" role="status">
         {activeState === 'rendering' ? 'Rendering this paragraph…' : activeState === 'playing' ? 'Playing' : ''}
       </span>
-      {preview.errorMessage && <p className="write-line-play__error" role="alert">{preview.errorMessage}</p>}
+      {noticeSlot && preview.errorMessage && createPortal(
+        <p className="write-line-play__error" role="alert">{preview.errorMessage}</p>,
+        noticeSlot,
+      )}
     </>
   );
 }

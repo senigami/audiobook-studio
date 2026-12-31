@@ -608,6 +608,8 @@ class ProgressService(EmitGateMixin, EnrichMixin):
         is_chapter_progress = (
             scope == "chapter"
             or (chapter_id is not None and scope != "segment")
+            # A job for chosen lines that knows how much of them is done.
+            or (chapter_id is not None and bool(total_render_weight))
         ) and not ephemeral
         if is_chapter_progress:
             from app.api.contracts.events import build_chapter_progress_event  # noqa: PLC0415

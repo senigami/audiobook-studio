@@ -180,6 +180,8 @@ export function notifyEnded(): void {
 }
 
 export function notifyError(): void {
+  // Nothing is sounding, so the bar offers Play again.
+  setState({ playing: false });
   callbacks.onError?.();
 }
 

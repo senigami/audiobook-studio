@@ -3,7 +3,6 @@ import { CircleAlert, Loader2 } from 'lucide-react';
 import type { TtsEngine } from '@/types';
 import type { VoiceGroup } from '@/hooks/useVoicesData';
 import { getVoiceDefaultProfile, getVoiceProfileEngine } from '@/utils/voiceProfiles';
-import { summarizeNoEngine } from '@/pages/Engines/components/engineStatus';
 import { canTurnOn } from '@/utils/engineVerification';
 import { FirstStartNote } from '@/components/FirstStartNote';
 import { firstStartEngine } from '@/utils/firstStart';
@@ -111,7 +110,7 @@ export const VoicesBlockedBanner: React.FC<VoicesBlockedBannerProps> = ({
     const summary = summarizeBlockedVoices(blockedVoices, engines);
     if (!summary) return null;
     const waiting = blockedFirstStartEngine(blockedVoices, engines);
-    if (waiting) return <div className="voices-blocked-wait"><FirstStartNote engine={waiting} othersSpeak={!summarizeNoEngine(engines)} /></div>;
+    if (waiting) return <div className="voices-blocked-wait"><FirstStartNote engine={waiting} engines={engines} /></div>;
     const { fix } = summary;
 
     const handleFix = async () => {

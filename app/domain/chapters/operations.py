@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from app.db.core import _db_lock, get_connection
 from app.db.chapters_helpers import normalize_line_endings
-from app.db.segment_realign import realign_if_drifted, same_place
+from app.db.segment_realign import realign_if_drifted, rows_drifted, same_place
 from app.db.segments import get_chapter_segments, sync_chapter_segments, segment_text_hash
 from app.db.chapter_locks import chapter_lock
 from app.db.segment_tombstones import write_tombstone
@@ -213,6 +213,7 @@ def save_script_assignments(
     # Before the lock: the limit comes from engine settings, which take the
     # state lock. Asking while holding _db_lock can deadlock the server.
     range_limits = [_range_text_limit(entry) for entry in (range_assignments or [])]
+    flat_limits = [_range_text_limit(entry) for entry in assignments]
 
     with _db_lock:
         with get_connection() as conn:
@@ -252,6 +253,7 @@ def save_script_assignments(
             # Collect the stale audio paths for segments whose voice is actually
             # changing (audio_status='done' AND different character/profile) so we
             # can delete those files from disk after the lock is released.
+            repainted = _rows_repainted(conn, chapter_id, flat_assignments)
             stale_segment_ids: list[str] = []
             stale_audio_files: list[str] = []
             if flat_assignments:
@@ -325,6 +327,15 @@ def save_script_assignments(
                     """,
                     (time.time(), chapter_id),
                 )
+
+            # A sentence painted back to one voice becomes one line again. Not
+            # when the rows don't match the text: the merge would refuse, after
+            # the paint was saved.
+            can_join = bool(repainted) and not rows_drifted(conn, chapter_id)
+            for entry, text_limit in zip(assignments if can_join else [], flat_limits):
+                ids = [str(sid) for sid in entry.get("span_ids") or [] if str(sid) in repainted]
+                if ids:
+                    _join_painted_words(conn, chapter_id, ids, text_limit)
 
             project_id = chapter_row.get("project_id")
 
@@ -519,7 +530,11 @@ def _plan_script_view_merges(segments: Sequence[Mapping[str, Any]]) -> list[dict
         prof1 = helpers._resolved_speaker_profile_name(s1)
         prof2 = helpers._resolved_speaker_profile_name(s2)
 
-        is_compatible = char1 == char2 and prof1 == prof2
+        is_compatible = (
+            char1 == char2
+            and prof1 == prof2
+            and s1.get("performance_data") == s2.get("performance_data")
+        )
         if is_compatible and helpers._segment_contains_paragraph_break(s1):
             is_compatible = False
 
@@ -679,6 +694,21 @@ def _same_range(range_req: Mapping[str, Any], seen: Mapping[str, str], now: Mapp
     return moved
 
 
+def _rows_repainted(conn, chapter_id: str, flat_assignments: Sequence[tuple]) -> set[str]:
+    """The rows whose voice or performance data these assignments change."""
+    now = {
+        row["id"]: (row["character_id"], row["speaker_profile_name"] or "", row["performance_data"])
+        for row in conn.execute(
+            "SELECT id, character_id, speaker_profile_name, performance_data FROM chapter_segments WHERE chapter_id = ?",
+            (chapter_id,),
+        )
+    }
+    return {
+        sid for char_id, profile, write_perf, perf_json, sid in flat_assignments
+        if sid in now and now[sid] != (char_id, profile or "", perf_json if write_perf else now[sid][2])
+    }
+
+
 def _range_text_limit(range_req: Mapping[str, Any]) -> int:
     """How much text the engine behind a range's new voice reads at once."""
     profile = helpers._clean_optional_text(range_req.get("speaker_profile_name"))
@@ -783,6 +813,7 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any],
 
 
 _SENTENCE_END = re.compile(r"[.!?\u2026][\"'\u201d\u2019)\]]*\s*$")
+_TITLE_BEFORE_A_NAME = re.compile(r"\b(?:Mr|Mrs|Ms|Mx|Dr|Prof|Rev|Fr|Capt|Lt|Sgt|Col|Gen|Hon|St)\.\s*$")
 
 
 def _join_painted_words(conn, chapter_id: str, painted_ids: Sequence[str], text_limit: int) -> None:
@@ -811,7 +842,7 @@ def _join_painted_words(conn, chapter_id: str, painted_ids: Sequence[str], text_
             and not helpers._segment_contains_paragraph_break(left)
             and right_text.strip()
             and (left_text[-1:].isspace() or right_text[0].isspace())
-            and not _SENTENCE_END.search(left_text)
+            and (not _SENTENCE_END.search(left_text) or _TITLE_BEFORE_A_NAME.search(left_text))
             and len(left_text + right_text) <= text_limit
         )
         if not joins:

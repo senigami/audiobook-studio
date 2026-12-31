@@ -4,6 +4,7 @@ import { clearLastChapter } from '@/pages/Book/lib/stages';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { api, type AssemblyError, type StaleChapter } from '@/api';
 import { emitToast } from '@/utils/toast';
+import { sendPendingQueueRemovals } from '@/store/queueRemovals';
 import type { Chapter } from '@/types';
 
 export interface AssemblyStart {
@@ -129,6 +130,27 @@ export function useProjectActions(
   };
 
   const handleQueueAllUnprocessed = async (chapters: Chapter[], jobs: any, selectedVoice?: string) => {
+    setSubmitting(true);
+    try {
+        // A chapter just removed from the queue is still queued on the server
+        // until its undo window ends. Queueing the rest settles that first.
+        const removed = await sendPendingQueueRemovals();
+        if (removed.size) {
+            chapters = await api.fetchChapters(projectId);
+            jobs = Object.fromEntries(Object.entries(jobs ?? {}).filter(([id]) => !removed.has(id)));
+        }
+        return await queueUnprocessed(chapters, jobs, selectedVoice);
+    } catch (e) {
+        console.error("Failed to enqueue all", e);
+        const message = e instanceof Error ? e.message : "Some chapters failed to queue.";
+        emitToast(message, undefined, { tone: 'error' });
+        return { success: false, message };
+    } finally {
+        setSubmitting(false);
+    }
+  };
+
+  const queueUnprocessed = async (chapters: Chapter[], jobs: any, selectedVoice?: string) => {
     const liveQueuedChapterIds = new Set(
         Object.values(jobs)
             // #337: the book assembly is skipped by kind; engine names the engine only.
@@ -152,29 +174,23 @@ export function useProjectActions(
         !liveQueuedChapterIds.has(c.id)
     );
 
-    if (unprocessed.length === 0) return { success: false, message: "All chapters are already processed or queued." };
-
-    setSubmitting(true);
-    try {
-        for (const chap of unprocessed) {
-            // A chapter's own voice wins over the book voice, as on the chapter page (#510).
-            await api.addProcessingQueue(projectId, chap.id, 0, chap.speaker_profile_name || selectedVoice || undefined);
-        }
-        await onDataRefresh();
-        if (onOpenQueue) {
-            onOpenQueue();
-        } else {
-            navigate('/queue');
-        }
-        return { success: true };
-    } catch (e) {
-        console.error("Failed to enqueue all", e);
-        const message = e instanceof Error ? e.message : "Some chapters failed to queue.";
-        emitToast(message, undefined, { tone: 'error' });
+    if (unprocessed.length === 0) {
+        const message = "Every chapter is already rendered or in the queue.";
+        emitToast(message);
         return { success: false, message };
-    } finally {
-        setSubmitting(false);
     }
+
+    for (const chap of unprocessed) {
+        // A chapter's own voice wins over the book voice, as on the chapter page (#510).
+        await api.addProcessingQueue(projectId, chap.id, 0, chap.speaker_profile_name || selectedVoice || undefined);
+    }
+    await onDataRefresh();
+    if (onOpenQueue) {
+        onOpenQueue();
+    } else {
+        navigate('/queue');
+    }
+    return { success: true };
   };
 
   const handleAssembleProject = async (chapterIds: string[], allowStaleIds: string[] = []): Promise<AssemblyStart> => {

@@ -128,7 +128,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                             <p style={{ fontSize: 'var(--type-body)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
                                 {projectName ? (
                                     <>
-                                        Are you sure you want to delete <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>"{projectName}"</span>? This will permanently remove all chapters and audio files. This action cannot be undone.
+                                        Are you sure you want to delete <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>"{projectName}"</span>? This removes all its chapters and audio files.
                                     </>
                                 ) : message}
                             </p>

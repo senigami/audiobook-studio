@@ -53,6 +53,4 @@
   .scene-view iframe,
   .scene-pointer { transition: none; }
   .scene-tap { animation: none; }
-  /* The theme's .01ms transitions make a moved element measure at its old place, which breaks the queue's drag. */
-  .scene-stage [data-testid^="queue-item-"] { transition-duration: 0s !important; }
 }

@@ -1,3 +1,4 @@
+import { registerRemovalSender, setPendingQueueRemovals } from '@/store/queueRemovals';
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useProjectActions } from '@/hooks/useProjectActions';
@@ -13,6 +14,7 @@ vi.mock('@/api', () => ({
     deleteChapter: vi.fn(),
     reorderChapters: vi.fn(),
     addProcessingQueue: vi.fn(),
+    fetchChapters: vi.fn(),
     resetChapter: vi.fn(),
     assembleProject: vi.fn(),
     deleteAudiobook: vi.fn(),
@@ -326,6 +328,35 @@ describe('useProjectActions', () => {
       undefined, { tone: 'error' },
     );
   });
+  it('Queue Remaining takes in a chapter whose removal is still waiting to be sent (#786)', async () => {
+    (api.addProcessingQueue as any).mockResolvedValue({ status: 'success' });
+    let sent = false;
+    const unregister = registerRemovalSender(async () => { sent = true; });
+    setPendingQueueRemovals(new Set(['job-2']));
+    (api.fetchChapters as any).mockImplementation(async () => [{ id: 'c2', audio_status: sent ? 'unprocessed' : 'processing' }]);
+    const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate, vi.fn()));
+
+    await act(async () => {
+      await result.current.handleQueueAllUnprocessed(
+        [{ id: 'c2', audio_status: 'processing' }] as any,
+        { 'job-2': { id: 'job-2', status: 'queued', chapter_id: 'c2' } },
+      );
+    });
+    unregister();
+    setPendingQueueRemovals(new Set());
+
+    expect(api.addProcessingQueue).toHaveBeenCalledWith(projectId, 'c2', 0, undefined);
+  });
+
+  it('Queue Remaining says so when nothing is left to queue (#786)', async () => {
+    const toastSpy = vi.spyOn(toast, 'emitToast').mockImplementation(() => undefined);
+    const { result } = renderHook(() => useProjectActions(projectId, onDataRefresh, navigate, vi.fn()));
+
+    await act(async () => { await result.current.handleQueueAllUnprocessed([{ id: 'c1', audio_status: 'done' }] as any, {}); });
+
+    expect(toastSpy).toHaveBeenCalledWith('Every chapter is already rendered or in the queue.');
+  });
+
   // #337: Queue Remaining skips chapters a live job already covers, except
   // the book assembly. Pinned for every engine/kind pair the backend sends.
   describe('Queue Remaining by job kind (#337)', () => {
