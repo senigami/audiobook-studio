@@ -525,7 +525,7 @@ def mock_tts_server_watchdog(monkeypatch):
         {
             "engine_id": "xtts",
             "display_name": "XTTS (Mocked)",
-            "version": "2.0.0",
+            "version": "2.0.1",
             "status": "ready",
             "verified": True,
             "enabled": True,

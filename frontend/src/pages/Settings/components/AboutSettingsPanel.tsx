@@ -99,7 +99,7 @@ export const AboutSettingsPanel: React.FC<{ onRefresh?: () => void | Promise<voi
   return (
     <>
       <SettingsGroup id="about-studio" title="Audiobook Studio">
-        <SettingsRow title="Version" control={<span className="settings-value">{data?.version || '2.0.0'}</span>} />
+        <SettingsRow title="Version" control={<span className="settings-value">{data?.version || '2.0.1'}</span>} />
         <SettingsRow
           title="Engines"
           description={enginePluginSummary}

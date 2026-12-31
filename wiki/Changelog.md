@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-31
+
+Bug fixes for 2.0, and four more cloud engines to try, in beta. No change to your library.
+
 ### [Fixed] - 2026-12-31 (2.0.1 bug fixes)
 
 - **Listen keeps up with the voice:** the highlighted line now moves when that line is really spoken. It used to fall up to 2 seconds behind in chapters with several voices or short lines.

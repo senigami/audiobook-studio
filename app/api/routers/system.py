@@ -233,7 +233,7 @@ def api_home(
         "settings": _redact_settings(settings),
         "engines": first_start.attach_first_start(engines),
         "paused": is_paused(),
-        "version": "2.0.0",
+        "version": "2.0.1",
         "system_info": {
             "backend_mode": backend_mode,
             "orchestrator": "Studio 2.0",
