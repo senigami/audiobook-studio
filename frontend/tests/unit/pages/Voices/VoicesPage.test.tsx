@@ -39,7 +39,7 @@ function renderPage(props: any, path = '/voices') {
     )
 }
 
-const list = () => screen.getByRole('complementary', { name: 'Voice list' })
+const list = () => screen.getByRole('region', { name: 'Voice list' })
 const row = (name: string) => within(list()).getByRole('button', { name: new RegExp(`^${name}\\b`) })
 const queryRow = (name: string) => within(list()).queryByRole('button', { name: new RegExp(`^${name}\\b`) })
 const detail = () => screen.getByTestId('voice-detail')

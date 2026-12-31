@@ -200,7 +200,7 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
     <div style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--overlay-backdrop)', backdropFilter: 'blur(4px)' }}>
         <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="add-chapter-title" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="glass-panel" style={{ width: '100%', maxWidth: '560px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', border: '1px solid var(--border)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <h3 id="add-chapter-title" style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>New chapter</h3>
+                <h2 id="add-chapter-title" style={{ fontSize: 'var(--type-headline)', fontWeight: 600 }}>New chapter</h2>
                 <button type="button" className="workspace-toolbar__icon-btn" onClick={onClose} aria-label="Close new chapter">
                     <X size={16} aria-hidden="true" />
                 </button>

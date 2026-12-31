@@ -85,7 +85,8 @@ const StepCard: React.FC<{
 
 // ---------------------------------------------------------------------------
 // DocCard — muted link-style card
-//
+// ---------------------------------------------------------------------------
+
 const DocCard: React.FC<{ icon: React.ReactNode; label: string; to: string }> = ({ icon, label, to }) => (
   <Link to={to} aria-label={label} className="welcome-doc-card">
     <span className="welcome-doc-card__icon">{icon}</span>

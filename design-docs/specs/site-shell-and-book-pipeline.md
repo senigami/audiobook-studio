@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.23
+spec_version: 1.29.24
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.24 | 2026-12-31 | **One message at a time (#737).** On a phone, and while a cue editor is open, only the newest message shows; the editor keeps the place it opened in. The bottom player names a single line by its number (#761). Side panels inside a page are named sections and headings run in order (#719). |
 | 1.29.23 | 2026-12-31 | **A play message never moves the text.** Write shows it in the header row, Revise under the line over the gap (the mouse passes through it), and Revise's editor in the status's place. A server that refuses a line's audio with a `message` has that message shown. |
 | 1.29.22 | 2026-12-31 | **Unsaved Write text is kept (#732, #733, #774, #777).** Text not known to be saved stays in the browser until it is. Opening the chapter shows it when the stored text has not moved on, and offers it when it has. A left chapter's text is sent every 2 seconds until Studio answers. After Cancel in the Play dialog nothing is sent on leaving. The browser asks before closing while an edit cannot save by itself. The status bar reports Write's real save state. |
 | 1.29.21 | 2026-12-31 | **Cast faults (#694, #706, #710, #750, #753, #775).** A line or sentence paint joins the pieces it repaints with same-voice neighbours in the same sentence, as word paints do. Leaving Cast also renders a line painted or joined while a render was being sent, and a cue an Undo put back. The browser asks before the page closes while paints are waiting. The selection button opens below the words when there is no room above, and follows them when the text column changes width. |

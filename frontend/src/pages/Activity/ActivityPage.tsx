@@ -107,7 +107,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
           />
         </div>
 
-        <aside className="activity-page__stats" aria-label="Queue stats">
+        <section className="activity-page__stats" aria-label="Queue stats">
           <div className="activity-page__stats-panel">
             <h2 className="activity-page__stats-title">Stats</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -121,7 +121,7 @@ const ActivityPage: React.FC<ActivityPageProps> = ({
               <ProductionTallyCard />
             </div>
           </div>
-        </aside>
+        </section>
       </div>
     </div>
   );

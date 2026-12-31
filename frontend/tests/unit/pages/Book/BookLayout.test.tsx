@@ -363,8 +363,9 @@ describe('BookLayout', () => {
       renderWorkspace();
 
       await clickRender('Render chapter');
-      await screen.findByRole('dialog');
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('Large Chapter Warning');
+      fireEvent.click(await within(dialog).findByRole('button', { name: 'Cancel' }));
 
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(api.addProcessingQueue).not.toHaveBeenCalled();

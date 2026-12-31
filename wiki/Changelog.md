@@ -32,6 +32,9 @@ All notable changes to this project will be documented in this file.
 - **Keyboard users can skip the sidebar:** the first press of Tab offers "Skip to content".
 - **Dragging in the queue works with Reduce Motion on.**
 - **A new chapter no longer shows its internal id** for a moment, and deleting a book no longer says it cannot be undone when it can.
+- **Only the newest message shows on a phone,** and an open cue editor no longer jumps when a message arrives.
+- **The player names a single line** ("Line 8") instead of calling it by the chapter.
+- **Screen readers get headings in the right order** on Book, Cast, Listen and Publish.
 - **Your text stays put when a line can't play.** The message in Write and Revise used to push every line down, so the Play button flickered under the mouse.
 - **The player goes back to Play** when a file can't be played, instead of staying on Pause.
 - **The online demo has real voices:** Play, Listen and voice previews now speak its lines. Lines you change there say they have no audio.

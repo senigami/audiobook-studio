@@ -11,6 +11,18 @@ describe('CueEditor Other value (#620)', () => {
     return { onSave, pace: screen.getByRole('radiogroup', { name: 'Pace' }) };
   };
 
+  it('stays where it opened when more messages arrive', () => {
+    const root = document.documentElement.style;
+    root.setProperty('--toast-stack-height', '60px');
+    const editor = (anchor: DOMRect) => <CueEditor lineText="A line." initial={null} anchor={anchor} onSave={vi.fn()} onCancel={vi.fn()} />;
+    const { rerender } = render(editor(new DOMRect(10, 10, 20, 20)));
+    root.setProperty('--toast-stack-height', '190px');
+    rerender(editor(new DOMRect(10, 10, 20, 20)));
+
+    expect(screen.getByTestId('cue-editor').style.getPropertyValue('--toast-stack-height')).toBe('60px');
+    root.removeProperty('--toast-stack-height');
+  });
+
   it('keeps a typed Other value after arrowing onto a preset and back', async () => {
     const { onSave, pace } = renderEditor();
     const other = within(pace).getByRole('radio', { name: 'Other' });

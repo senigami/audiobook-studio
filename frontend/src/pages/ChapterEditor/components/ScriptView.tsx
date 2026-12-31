@@ -1046,7 +1046,7 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
     if (stageVoices.length === 0) return null;
     return (
       <section className="stage-voices" aria-label="Voices in this chapter">
-        <h3 className="stage-voices__caption">Voices in this chapter</h3>
+        <h2 className="stage-voices__caption">Voices in this chapter</h2>
         <ul className="stage-voices__list">
           {stageVoices.map((row) => {
             const sample = row.voice ? profileByName.get(row.voice)?.preview_url ?? null : null;

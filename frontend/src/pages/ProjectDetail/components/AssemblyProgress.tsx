@@ -17,7 +17,7 @@ export const AssemblyProgress: React.FC<AssemblyProgressProps> = ({
     return (
       <div style={{ background: 'var(--accent-glow)', border: '1px solid var(--action-primary)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--shadow-sm)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-              <h3 style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Assembling {project.name}...</h3>
+              <h2 style={{ fontSize: '1.17em', fontWeight: 600, color: 'var(--text-primary)' }}>Assembling {project.name}...</h2>
               <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
                   {Math.round(activeAssemblyJob.progress * 100)}%
               </div>

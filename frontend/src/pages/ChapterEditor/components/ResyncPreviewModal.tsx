@@ -89,9 +89,9 @@ export const ResyncPreviewModal: React.FC<ResyncPreviewModalProps> = ({
             </div>
 
             <div className="resync-modal-title-block">
-              <h3 id="resync-modal-title" className="resync-modal-title">
+              <h2 id="resync-modal-title" className="resync-modal-title">
                 Commit These Changes?
-              </h3>
+              </h2>
               <p className="resync-modal-description">
                 Changed lines need a new render. Here is what happens to your speaker assignments.
               </p>

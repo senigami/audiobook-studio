@@ -27,7 +27,7 @@ screen: /engines
 **Before install, the *Trust this plugin?* dialog shows the engine's name, version, source and every dependency.** A GitHub install is marked Official or Community. Dependencies that download from a web address are marked REMOTE. Nothing is installed until you press *Install Plugin*.
 
 > Heads up
-> plugins aren't sandboxed. They run with Studio's access to your files and network. Only install plugins from sources you trust.
+> Plugins aren't sandboxed. They run with Studio's access to your files and network. Only install plugins from sources you trust.
 
 ## Refresh and uninstall
 

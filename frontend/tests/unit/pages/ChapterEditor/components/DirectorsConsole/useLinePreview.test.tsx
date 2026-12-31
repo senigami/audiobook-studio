@@ -182,6 +182,16 @@ describe('useLinePreview', () => {
     expect(mockGenerateSegments).toHaveBeenCalledTimes(1);
   });
 
+  it('names a single line in the player, and the chapter for several', async () => {
+    const { result } = setup();
+    await act(() => result.current.play(['a', 'b']));
+    expect(getSnapshot().title).toBe('Chapter');
+    act(() => result.current.stop());
+
+    await act(() => result.current.play(['b']));
+    expect(getSnapshot().title).toBe('Line 2');
+  });
+
   it('asks again after the request failed', async () => {
     mockGenerateSegments.mockRejectedValueOnce(new Error('no'));
     vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);

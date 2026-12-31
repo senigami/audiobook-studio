@@ -59,7 +59,7 @@ function ContentsBookmarksPanel({
             if (bm) onOpenChapter(bm.chapterId);
           }}
           onRemove={removeBookmark}
-          emptyMessage="No bookmarks yet — use the Bookmark button in the chapter workspace to tag a scene."
+          emptyMessage="No bookmarks yet. Use the Bookmark button in the chapter workspace to tag a scene."
         />
       )}
     </div>
