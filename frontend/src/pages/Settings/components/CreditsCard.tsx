@@ -68,7 +68,7 @@ export const CreditsCard: React.FC = () => {
           </p>
 
           <a
-            href="https://brightodditypress.com/"
+            href="https://brightodditypress.com/audiobook-studio/"
             target="_blank"
             rel="noopener noreferrer"
             className="credits-card__logo-link"

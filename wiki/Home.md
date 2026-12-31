@@ -57,4 +57,4 @@ A good first project is a short two or three chapter story with a narrator and t
 
 [[Concepts]] | [[Getting Started]] | [[Voices and Voice Profiles]]
 
-Audiobook Studio is published by [Bright Oddity Press](https://brightodditypress.com/).
+Audiobook Studio is published by [Bright Oddity Press](https://brightodditypress.com/audiobook-studio/).

@@ -94,7 +94,7 @@ export const DemoApp: React.FC<{ server: SampleServer }> = ({ server }) => {
             </Suspense>
           </main>
           <footer className="demo-handbook__foot">
-            Published by <a href="https://brightodditypress.com/">Bright Oddity Press</a>
+            Published by <a href="https://brightodditypress.com/audiobook-studio/">Bright Oddity Press</a>
           </footer>
         </div>
       )}
