@@ -220,7 +220,9 @@ SAMPLE_RATE = 24000
 # in the text. A line that runs far longer than speech could is said again.
 _LONG_TAKE_MAX_CHARS = 120
 _LONG_TAKE_RETRIES = 2
-# A voice whose every take runs long is a slow voice; stop repeating its lines.
+# A voice whose takes all run equally long is a slow voice, not one that makes
+# words up (those vary a lot); stop repeating its lines.
+_SLOW_VOICE_SPREAD = 1.35
 _SLOW_VOICE_AFTER = 2
 _slow_voice_lines: dict[str, int] = {}
 
@@ -246,14 +248,17 @@ def _without_made_up_speech(synthesize, text: str, speed: float, voice_key: str)
     if len(take) <= limit:
         _slow_voice_lines.pop(voice_key, None)
         return take
+    longest = len(take)
     for _ in range(_LONG_TAKE_RETRIES):
         again = synthesize()
+        longest = max(longest, len(again))
         if len(again) < len(take):
             take = again
         if len(take) <= limit:
             _slow_voice_lines.pop(voice_key, None)
             return take
-    _slow_voice_lines[voice_key] = _slow_voice_lines.get(voice_key, 0) + 1
+    if longest <= len(take) * _SLOW_VOICE_SPREAD:
+        _slow_voice_lines[voice_key] = _slow_voice_lines.get(voice_key, 0) + 1
     return take
 
 

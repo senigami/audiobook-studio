@@ -18,7 +18,7 @@ def _fresh_voices():
 def _say(seconds: list[float], text: str = LINE, speed: float = 1.0, voice: str = "v"):
     """Speak *text* with takes of the given lengths; returns (kept seconds, takes used)."""
     left = list(seconds)
-    kept = inference._without_made_up_speech(lambda: [0.0] * int(left.pop(0) * RATE), text, speed, voice)
+    kept = inference._without_made_up_speech(lambda: [0.0] * round(left.pop(0) * RATE), text, speed, voice)
     return len(kept) / RATE, len(seconds) - len(left)
 
 
@@ -48,3 +48,8 @@ def test_a_slow_voice_is_not_repeated_forever():
     _say([9.0, 9.0, 9.0], voice="slow")
     assert _say([9.0, 1.0, 1.0], voice="slow") == (9.0, 1)
     assert _say([9.0, 2.0], voice="other") == (2.0, 2)
+
+
+def test_a_voice_that_keeps_making_words_up_still_gets_its_retries():
+    for _ in range(3):
+        assert _say([7.9, 5.1, 7.6]) == (5.1, 3)
