@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.19
+spec_version: 1.29.20
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.20 | 2026-12-31 | **Listen follows the saved line times (#789).** The highlight and clicking a line use the timing saved with the render; the share-of-letters estimate is only for a render with no saved timing, and inside lines rendered together. |
 | 1.29.19 | 2026-12-30 | **Text width slider in the chapter editor (#773, owner-approved mockup).** The text runs from the 62ch reading column to all the room there is, 50 percent by default. Play hangs in the margin. |
 | 1.29.18 | 2026-12-30 | A chapter opened while Studio restarts loads by itself once Studio answers, so it can be saved without a reload. |
 | 1.29.17 | 2026-12-30 | Welcome shows no status chip while engines load and follows the first engine check. At 768px and below, Publish lists each assembly as a card in a list with 44px Download and Delete, and the Cast add-character form stacks. |
@@ -300,7 +301,7 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - Cast offers Select, Voice, Stage and Cue tools (one segmented control), Match Voice and a variant switch; brush size (Word, Sentence, Paragraph) is a pop-up menu under the cast list. Dragging across words, at any brush size, shows an Assign button that gives exactly those whole words the loaded voice; pressing that button MUST NOT clear the selection. The cast list starts with Narrator. In the Stage view Cast does not repeat the voices list; the inspector is the list. Add voice opens a sheet with book characters, chapter-only characters from other chapters, library voices and engine stock voices. Picking another chapter's chapter-only character promotes it to the book, with an undo toast.
 - Leaving Cast renders the lines whose character, voice or performance changed, or that a word brush split, since Cast opened or since the last render sent from Cast, whichever is later. A chapter render, a line render from the script view and a text commit that renders all count; one that was refused, or that found a job already queued for the chapter, does not. A chapter that was rendered in Cast and not changed since MUST NOT render again on leaving.
 - Stage directions and cues use `performance_data` as defined in [performance-script-format.md](performance-script-format.md). Stage directions are not spoken. The annotation gutter marks directions and cues beside their lines.
-- Listen highlights the playing line in the canvas and clicking a line seeks to it. The inspector offers session-only pins and notes in one list. F pins the current line and N focuses its note. Rendered lines play in order when there is no stitched chapter audio.
+- Listen highlights the playing line in the canvas and clicking a line seeks to it, both from the line times saved with the render (an estimate by letters when a render has none). The inspector offers session-only pins and notes in one list. F pins the current line and N focuses its note. Rendered lines play in order when there is no stitched chapter audio.
 - Revise shows each spoken line on its own row with a Play button ("Play line 3") at its left, and opens an inline editor with Cancel, Done and Play. Done saves and re-renders only that line. Long segments can be split. The inspector quotes the selected line.
 - Write edits the chapter text in the same reading face as the other modes, with no card around it and sentence-case labels. It opens editable for every chapter, and a new blank chapter has the cursor in the text. Draft and Ready chapters autosave. Changes to a Cast or Rendered chapter are committed with Commit changes, through the preview. A Play button follows the paragraph (a line of the text box) that holds the caret, and another the paragraph under the pointer. When a stored line holds several paragraphs, the button names them all ("Play paragraphs 1 to 4"), and those are what play. Focus hides the inspector and collapses the app rail.
 - When Studio cannot be reached (restarting), the book, the chapter (Write, Cast) and the script (Listen, Revise) are read again every 2 seconds until they load; a 404 stops the retries. Until the book is in, Write says "Loading chapter…"; until the chapter is in, its text is read-only and a status line says it is waiting. A blank chapter still takes typing, and its line says to keep the page open because the text saves once Studio answers. A failed autosave is sent again every 2 seconds, unless the server refused it (4xx). If the failed save had landed after all, the next one carries on from the server's revision instead of reporting a conflict.

@@ -13,6 +13,7 @@ import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
 import { InspectorContent, useWorkspaceStatus } from '../WorkspaceContext';
 import { ChapterLines } from '../ChapterLines';
 import { useChapterScript } from '../useChapterScript';
+import { useChapterTiming } from '@/hooks/useChapterTiming';
 import { useBoothPlayback } from './useBoothPlayback';
 import { lineAtFraction, lineAudioFiles, lineShare } from '../lineAudio';
 import { AnnotationsPanel } from './AnnotationsPanel';
@@ -63,9 +64,15 @@ const BoothToolBody: React.FC = () => {
   useWorkspaceStatus({ lines: script?.spans.length });
 
   const playerBus = usePlayerBus();
+  const timing = useChapterTiming(
+    selectedChapter?.audio_file_path && resolvedChapterId ? resolvedChapterId : '',
+    bookId ?? '',
+    selectedChapter?.audio_generated_at,
+  );
   const { activeSegmentId: stitchedActiveId, playChapter, seekToSegment, } = useBoothPlayback({
     chapterId: resolvedChapterId,
     segments: timedLines,
+    timing,
   });
 
   // The line the listener last picked. It stands in for the playing line

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2026-12-31 (2.0.1 bug fixes)
+
+- **Listen keeps up with the voice:** the highlighted line now moves when that line is really spoken. It used to fall up to 2 seconds behind in chapters with several voices or short lines.
+
 ### [Changed] - 2026-12-31 (publisher links)
 
 - **Bright Oddity Press links open the Audiobook Studio page** instead of the publisher's home page, on About, the website and the online handbook.
