@@ -1,7 +1,7 @@
 # Design System
 
 ```
-spec_version: 1.41.5
+spec_version: 1.42.2
 status: active
 created: 2026-06-13
 updated: 2026-12-30
@@ -39,13 +39,16 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.42.2 | 2026-12-30 | A missing key is named in voice details and tooltips too; the Voices page shows the waiting or failed note as soon as one voice waits on that engine. |
+| 1.42.1 | 2026-12-30 | One helper (`utils/firstStart.ts`) words why a voice cannot be used; the chapter editor shows the waiting or failed note where the blocked banner sits. |
+| 1.42.0 | 2026-12-30 | Calm waiting note and amber failed note; voice pickers say why a voice is unusable in words; phone play buttons are 44px around the 28px circle; the voice search row shows the accent focus mark instead of the field shadow. |
+| 1.41.5 | 2026-12-30 | §StatusOrb: back on the Contents chapter row, beside the capsule (withdraws the 1.40.6 exception; the owner had not meant to lose it). |
 | 1.41.4 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.41.3 | 2026-12-29 | Muted script text on a hovered line uses the secondary text token, so it stays at 4.5 to 1 or more. |
 | 1.41.2 | 2026-12-29 | **Retry and refresh.** The failed bar's Retry is off while a render of the chapter is queued or running. The bar waits out bursts of line updates, and Needs attention reloads only when a job changes status. |
 | 1.41.1 | 2026-12-29 | **Failed lines and Needs attention.** The failed bar counts and shows from the chapter's own failed lines, so it matches the Queue page and stays until none is failed. Needs attention rows are 4.75rem with Show all on the left. |
 | 1.41.0 | 2026-12-29 | **Switches and failed lines.** An off switch uses `--switch-off-track` (3:1 with its card in both themes) and Settings toggles share the Switch look. The failed-lines bar sticks above the status bar (above the tools sheet on a phone); while it shows, its next step is the only filled button and Render chapter is secondary. |
 | 1.40.7 | 2026-12-29 | **Write has no focus frame.** The chapter text area no longer draws the keyboard ring around the whole chapter; the text cursor shows the focus (see the focus ring rule). |
-| 1.41.5 | 2026-12-30 | §StatusOrb: back on the Contents chapter row, beside the capsule (withdraws the 1.40.6 exception; the owner had not meant to lose it). |
 | 1.40.6 | 2026-12-29 | §StatusOrb: the Contents chapter row shows a worded status capsule instead of the orb (owner-approved mockup). |
 | 1.40.5 | 2026-12-29 | **No undefined button classes (#646).** Five buttons used `btn-secondary`, which had no CSS rule, so they kept the browser's black text in dark mode. They use `btn-glass`, the secondary button, now. `tests/unit/theme/buttonClasses.test.ts` fails on any `btn-` class with no rule. |
 | 1.40.4 | 2026-12-29 | **Dark `--as-info-tint` (#190).** The soft blue tint has a dark value, so tips, the backup form and lines waiting to render are readable in dark. The Rendered pill uses `--success-on-tint`. |
@@ -372,6 +375,8 @@ These are the canonical building blocks. New UI MUST reuse them rather than re-i
 `PredictiveProgressBar` is also a shared primitive but is fully specified in `progress-presentation.md` — see that spec; do not re-document its contract here. Visual layer: the fill div receives `.is-running` when `isLiveAnimatedStatus(presentationState)` is true, wiring `@keyframes calm-pulse` via `--pulse-duration` (INV-5). The fill background uses `var(--progress-preparing-fill)` (solid slate) for preparing and `var(--live-indicator)` (full-opacity action blue) for running — both from tokens, no hardcoded colors. The P3 leading-edge terminus icon and the uppercase status pill were **removed** (owner feedback, v1.12.0) as redundant — state is conveyed by the label, the right-side status/ETA text (`Working…` / ETA+% / `Complete`), and the fill, satisfying WCAG 1.4.1 without color alone. Props, ETA math, lane logic, and invariants are unchanged.
 
 **Inset grouped rows (CSS pattern, 1.32.0; shared file `theme/components/inset.css` since 1.33.0).** For a page of labelled settings or details, use `.inset-heading` + `.inset-group` with `.inset-row` (a label and a value: native `select`, `textarea` or a `MultiSelect`) or `.inset-nav-row` (a row that opens something: title, subtitle, optional `StatusCapsule`, chevron) rather than stacked cards with uppercase labels. Rows are at least 44px tall. First used by the voice editor (`pages/VoiceLab/components/VoiceAboutForm.tsx`, `VoiceSoundSection.tsx`). A settings row whose control is a switch, select, stepper or button is a static row (`.inset-nav-row--static`, via `SettingsRow`); a command that is the whole row is an `.inset-action-row`; a note under a group is an `.inset-footnote`. The settings panes (General, Engines, Outside apps, About) are built this way.
+
+**Waiting and failed notes.** A wait the person can do nothing about is a neutral card (`--surface`, `--border`) with a `Loader2` spinner (`aria-hidden`, still under reduced motion) in a `role="status"` region, with no button (`FirstStartNote`, `.settings-callout--calm`). Amber (`--warning-tint-*`) appears only when the person has something to do, with one link or button at least 44px tall. An unusable voice says why in a few words under its name in `--text-secondary`, never with a symbol in the name. The words are Getting ready, Check failed, Needs a key (named before off), Engine off, Needs setup and Not installed, all from `utils/firstStart.ts`. In the chapter editor the waiting or failed note takes the place of the blocked-render banner; Render chapter stays off.
 
 **Not yet primitives (gaps).** Two common patterns are *not* extracted and currently have no canonical component: **Toast** (success/notice feedback is inline `useState` + `setTimeout` in `app/App.tsx`, not a reusable component or hook) and **Tooltip** (hover hints are native `title=` attributes only — there is no `.tooltip` class or `Tooltip` component). Building a `Toast` and a `Tooltip` primitive, or formally ratifying the `title=` convention, are tracked follow-ups; until then, do not hand-roll bespoke toast/tooltip implementations per page.
 

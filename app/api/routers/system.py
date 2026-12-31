@@ -187,6 +187,7 @@ def api_home(
 
     from ...engines.bridge import create_voice_bridge
     from ...engines.errors import EngineUnavailableError
+    from ...engines import first_start
     bridge = create_voice_bridge()
     try:
         engines = bridge.describe_registry()
@@ -228,7 +229,7 @@ def api_home(
         "chapters": [],
         "jobs": jobs,
         "settings": _redact_settings(settings),
-        "engines": engines,
+        "engines": first_start.attach_first_start(engines),
         "paused": is_paused(),
         "version": "2.0.0",
         "system_info": {

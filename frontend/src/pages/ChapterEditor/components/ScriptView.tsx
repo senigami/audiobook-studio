@@ -20,6 +20,7 @@ import type {
   TtsEngine,
 } from '@/types';
 import { getVariantDisplayName, getVoiceProfileEngine, formatVoiceEngineLabel } from '@/utils/voiceProfiles';
+import { firstStartEngine, firstStartReason } from '@/utils/firstStart';
 import { computeSpanRenderProgress, batchEngineStatus as computeBatchEngineStatus } from '@/pages/ChapterEditor/scriptViewProgress';
 import { AnnotationGutter } from '@/pages/ChapterEditor/components/AnnotationGutter';
 import { castGlyphsForSpan } from '@/pages/ChapterEditor/components/AnnotationGutter/castGlyphs';
@@ -233,6 +234,8 @@ interface ScriptSpanItemProps {
   canGenerate: boolean;
   unavailableEngine: string | null | undefined;
   anyEnginesEnabled: boolean;
+  /** Set when the engine this line waits on is on its first check. */
+  waitingReason: string | null;
   batchSpanIds: string[] | undefined;
   showNumbers: boolean;
   /** Resolved display number; null means use fallbackNumber; undefined means suppress entirely. */
@@ -270,6 +273,7 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
   canGenerate,
   unavailableEngine,
   anyEnginesEnabled,
+  waitingReason,
   batchSpanIds,
   showNumbers,
   groupNumber,
@@ -377,14 +381,14 @@ const ScriptSpanItem = React.memo<ScriptSpanItemProps>(({
           }}
           aria-label={!canGenerate
             ? (unavailableEngine
-                ? `Engine ${formatVoiceEngineLabel(unavailableEngine)} is not available. Turn it on or install it from the Engines page`
-                : 'All engines disabled')
-            : (!anyEnginesEnabled ? 'All engines disabled' : (isReady ? 'Rebuild segment audio' : 'Generate segment audio'))}
+                ? waitingReason ?? `Engine ${formatVoiceEngineLabel(unavailableEngine)} is not available. Turn it on or install it from the Engines page`
+                : waitingReason ?? 'All engines disabled')
+            : (!anyEnginesEnabled ? waitingReason ?? 'All engines disabled' : (isReady ? 'Rebuild segment audio' : 'Generate segment audio'))}
           title={!canGenerate
             ? (unavailableEngine
-                ? `Engine ${formatVoiceEngineLabel(unavailableEngine)} is not available. Turn it on or install it from the Engines page`
-                : 'All engines disabled')
-            : (!anyEnginesEnabled ? 'All engines disabled' : (isReady ? 'Rebuild' : 'Generate'))}
+                ? waitingReason ?? `Engine ${formatVoiceEngineLabel(unavailableEngine)} is not available. Turn it on or install it from the Engines page`
+                : waitingReason ?? 'All engines disabled')
+            : (!anyEnginesEnabled ? waitingReason ?? 'All engines disabled' : (isReady ? 'Rebuild' : 'Generate'))}
           disabled={isPending || !canGenerate || !onGenerateBatch}
         >
           {isReady ? <RotateCcw size={14} aria-hidden="true" /> : <WandSparkles size={14} aria-hidden="true" />}
@@ -851,6 +855,9 @@ export const ScriptView: React.FC<ScriptViewProps> = ({
         canGenerate={batchStatus.canGenerate ?? false}
         unavailableEngine={batchStatus.unavailableEngine}
         anyEnginesEnabled={anyEnginesEnabled}
+        waitingReason={batchStatus.unavailableEngine
+          ? firstStartReason(engines.find(e => e.engine_id === batchStatus.unavailableEngine))
+          : anyEnginesEnabled ? null : firstStartReason(firstStartEngine(engines))}
         batchSpanIds={batch?.span_ids}
         showNumbers={showNumbers}
         groupNumber={groupNumber}

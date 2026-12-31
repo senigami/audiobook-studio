@@ -159,3 +159,19 @@ describe('isSegmentScopedJob by job kind (#337)', () => {
     expect(isSegmentScopedJob(makeJob({ engine: 'voice_build', kind: undefined }))).toBe(false);
   });
 });
+
+describe('pickRelevantJob once both jobs have ended', () => {
+  it('lets a newer failed job beat an older finished one', () => {
+    const done = makeJob({ id: 'done', status: 'done', created_at: 100 });
+    const failed = makeJob({ id: 'failed', status: 'failed', created_at: 200 });
+
+    expect(pickRelevantJob([done, failed], true)?.id).toBe('failed');
+  });
+
+  it('lets a newer finished job beat an older failed one', () => {
+    const failed = makeJob({ id: 'failed', status: 'failed', created_at: 100 });
+    const done = makeJob({ id: 'done', status: 'done', created_at: 200 });
+
+    expect(pickRelevantJob([failed, done], true)?.id).toBe('done');
+  });
+});

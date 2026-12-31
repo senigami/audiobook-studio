@@ -13,20 +13,31 @@ import {
   FileText,
   Puzzle,
   ChevronRight,
+  TriangleAlert,
 } from 'lucide-react';
+
+import type { TtsEngine } from '@/types';
+import { FirstStartSpinner } from '@/components/FirstStartNote';
+import { downloadSizeText, firstStartEngine } from '@/utils/firstStart';
+import { isDelegationOnly } from '@/pages/Engines/components/engineStatus';
 
 import '@/pages/Welcome/WelcomePage.css';
 
 // ---------------------------------------------------------------------------
 // Status chip — semantically tinted inline badge
 
-type ChipVariant = 'success' | 'accent' | 'neutral';
+type ChipVariant = 'success' | 'accent' | 'neutral' | 'warning';
 
 const chipStyles: Record<ChipVariant, React.CSSProperties> = {
   success: {
     background: 'var(--success-tint-bg)',
     border: '1px solid var(--success-color)',
     color: 'var(--success-on-tint)',
+  },
+  warning: {
+    background: 'var(--warning-tint-bg)',
+    border: '1px solid var(--warning-tint-border)',
+    color: 'var(--warning-text)',
   },
   accent: {
     background: 'var(--accent-tint-bg)',
@@ -93,8 +104,14 @@ const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 // ---------------------------------------------------------------------------
 // WelcomePage
 
-export const WelcomePage: React.FC = () => {
+export const WelcomePage: React.FC<{ engines?: TtsEngine[] }> = ({ engines }) => {
   const navigate = useNavigate();
+  // An empty list means the engine server has not answered yet: claim nothing.
+  const known = Boolean(engines?.length);
+  // With another engine already on, voices can speak, so Studio is ready.
+  const starting = engines?.some((e) => e.enabled && !isDelegationOnly(e)) ? null : firstStartEngine(engines);
+  const failed = starting?.first_start?.state === 'failed';
+  const size = starting ? downloadSizeText(starting) : null;
 
   return (
     <div className="welcome-page">
@@ -109,17 +126,34 @@ export const WelcomePage: React.FC = () => {
               <span className="text-accent">Studio</span>
             </h1>
             <p className="welcome-hero__subtitle">
-              Studio runs on your computer. Add a voice, import a manuscript, and
-              start rendering — the three steps below get you there.
+              Studio runs on your computer. Add a voice, import a manuscript and
+              start rendering. The three steps below get you there.
             </p>
           </div>
 
           {/* Status chips */}
           <div className="welcome-hero__chips">
-            <StatusChip variant="success">Ready to go</StatusChip>
+            {known && !starting && <StatusChip variant="success">Ready to go</StatusChip>}
+            {starting && !failed && (
+              <StatusChip variant="neutral"><FirstStartSpinner size={12} /> Getting voices ready</StatusChip>
+            )}
+            {failed && (
+              <StatusChip variant="warning"><TriangleAlert size={12} aria-hidden="true" /> Voices need attention</StatusChip>
+            )}
             <StatusChip variant="accent">Your engines, your rules</StatusChip>
             <StatusChip variant="neutral">Cloud voices are optional</StatusChip>
           </div>
+
+          {starting && (
+            <div className="welcome-first-start">
+              <p role="status">
+                {failed
+                  ? `${starting.display_name} couldn't get ready. Voices can't speak yet.`
+                  : `${starting.display_name} is getting ready.${size ? ` The first time, it downloads a voice model of ${size}.` : ''} You can add books and text now.`}
+              </p>
+              {failed && <Link to="/engines" className="first-start-link">Open Engines</Link>}
+            </div>
+          )}
         </div>
 
         {/* ── CTAs ── */}

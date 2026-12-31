@@ -26,6 +26,13 @@ function plural(count: number, one: string, many: string): string {
   return `${count.toLocaleString()} ${count === 1 ? one : many}`;
 }
 
+/** The server's own words for a refusal; null when it never answered or said nothing. */
+function serverReason(error: unknown): string | null {
+  const { status, message } = (error ?? {}) as { status?: number; message?: string };
+  const placeholders = ['Request failed', 'Unexpected response from the server', '[object Object]'];
+  return status && message && !placeholders.some((text) => message.includes(text)) ? message : null;
+}
+
 /**
  * Shown above the status bar while the chapter has failed lines, however long
  * ago they failed: says how many and why in plain words, then offers one-click
@@ -81,7 +88,7 @@ export const FailedLinesBanner: React.FC<FailedLinesBannerProps> = ({
       .then(() => setSentAt(refreshKey))
       .catch((e) => {
         console.error('Retry failed lines failed', e);
-        emitToast("Couldn't retry those lines. Check the engine and try again.");
+        emitToast(serverReason(e) ?? "Couldn't retry those lines. Check the engine and try again.");
       })
       .finally(() => setRetrying(false));
   }, [failedLineIds, refreshKey]);

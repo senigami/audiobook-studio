@@ -10,6 +10,7 @@ import { buildPlaybackBlocks } from '@/utils/playbackBlocks';
 import { buildVoiceOptions, getDefaultVoiceProfileName, getVoiceOptionLabel, resolveBookDefaultVoice } from '@/utils/voiceProfiles';
 import { getRawActiveRenderProgress } from '@/utils/chapterRenderProgress';
 import { resolveVoiceEngineStatus, downloadBlob, formatExportFilename } from '@/utils/chapterEditorHelpers';
+import { firstStartEngine, firstStartReason } from '@/utils/firstStart';
 import { useSegmentHandoffQueue, getHandoffTransitions, recordExternalHandoffEvent } from '@/hooks/useSegmentHandoffQueue';
 import { useAnimatedSegmentProgress } from '@/hooks/useAnimatedSegmentProgress';
 import { selectPreparingSegmentIds } from '@/pages/Book/studio/preparingSegmentIds';
@@ -208,7 +209,9 @@ export function useStudioChapter({
   }, [backendActiveSegmentsMap, segmentProgress, isChapterProcessing, chapterId]);
   const chapterRenderActiveSegmentsMap = backendActiveSegmentsMap ?? fallbackActiveSegmentsMap;
 
-  const rawActiveSegmentId = job?.active_segment_id || generatingSegmentJob?.active_segment_id || null;
+  // A finished job keeps its last line's id; holding on to it leaves that line's bar at 100%.
+  const rawActiveSegmentId = job?.status === 'done' ? null
+    : job?.active_segment_id || generatingSegmentJob?.active_segment_id || null;
   const rawActiveSegmentProgress = rawActiveSegmentId && typeof job?.active_segment_progress === 'number'
     ? Math.max(0, Math.min(1, job.active_segment_progress))
     : 0;
@@ -694,7 +697,7 @@ export function useStudioChapter({
       : (shouldWarnBeforeRequeue ? 'Rebuild' : hasPartialSegmentProgress ? 'Complete' : 'Queue');
 
   const queueButtonTitle = !anyEnginesEnabled
-    ? 'All TTS engines are turned off on the Engines page'
+    ? firstStartReason(firstStartEngine(engines)) ?? 'All TTS engines are turned off on the Engines page'
     : (queueVoiceStatus.enabled
       ? (shouldWarnBeforeRequeue ? 'Rebuild Chapter' : hasPartialSegmentProgress ? 'Complete Chapter Audio' : 'Queue Chapter')
       : queueVoiceStatus.message || 'Selected voice is unavailable');

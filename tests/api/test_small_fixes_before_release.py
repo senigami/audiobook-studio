@@ -44,6 +44,35 @@ def test_queueing_before_engines_report_says_they_are_starting():
         assert body["message"] == "Engines are still starting. Try again in a moment."
 
 
+def test_a_restarting_server_with_a_cached_list_says_engines_are_starting():
+    # Right after a crash the list is still cached, then comes back empty.
+    bridge = _bridge([{"engine_id": "xtts", "display_name": "XTTS", "enabled": True}], enabled=False)
+    watchdog = MagicMock()
+    watchdog.is_circuit_open.return_value = False
+    watchdog.is_healthy.return_value = False
+    with patch("app.engines.watchdog.get_watchdog", return_value=watchdog), \
+         patch("app.engines.registry.load_engine_registry", return_value={"xtts": object()}), \
+         patch("app.engines.bridge.create_voice_bridge", return_value=bridge), \
+         patch.object(generation_shared, "create_voice_bridge", return_value=bridge), \
+         patch("app.engines.voice_engines.resolve_profile_engine", return_value="xtts"):
+        error = generation_shared._validate_generation_engines("c", "Voice", [])
+    assert json.loads(error.body)["message"] == "Engines are still starting. Try again in a moment."
+
+
+def test_a_server_that_stops_between_the_two_looks_is_not_called_disabled():
+    bridge = _bridge([{"engine_id": "xtts", "display_name": "XTTS", "enabled": True}], enabled=False)
+    watchdog = MagicMock()
+    watchdog.is_circuit_open.return_value = False
+    watchdog.is_healthy.return_value = True
+    with patch("app.engines.watchdog.get_watchdog", return_value=watchdog), \
+         patch("app.engines.registry.load_engine_registry", side_effect=[{"xtts": object()}, {}, {}]), \
+         patch("app.engines.bridge.create_voice_bridge", return_value=bridge), \
+         patch.object(generation_shared, "create_voice_bridge", return_value=bridge), \
+         patch("app.engines.voice_engines.resolve_profile_engine", return_value="xtts"):
+        error = generation_shared._validate_generation_engines("c", "Voice", [])
+    assert error.status_code == 503
+
+
 def test_a_disabled_engine_keeps_its_own_message():
     bridge = _bridge([{"engine_id": "xtts", "display_name": "XTTS", "enabled": False}], enabled=False)
     with patch("app.engines.bridge.create_voice_bridge", return_value=bridge), \

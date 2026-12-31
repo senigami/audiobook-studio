@@ -10,6 +10,8 @@ import { AddChapterModal } from '@/pages/Book/components/AddChapterModal';
 import { ChapterTable } from '@/pages/Book/components/ChapterTable';
 import { BookmarkList } from '@/components/BookmarkList';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
+import { FirstStartNote } from '@/components/FirstStartNote';
+import { firstStartReason, voiceFirstStartEngine } from '@/utils/firstStart';
 import { setLastChapter } from '@/pages/Book/lib/stages';
 import { setLastChapterTab } from '@/pages/Book/lib/chapterTab';
 import { setQueueDrawerReturnFocus } from '@/app/queueDrawerStore';
@@ -81,6 +83,7 @@ export function ContentsStage() {
     projectVoiceStatus,
     effectiveProjectVoice,
     reload,
+    engines,
   } = useBookDataContext();
   const { bookId } = useParams<{ bookId: string }>();
   const navigate = useNavigate();
@@ -191,9 +194,11 @@ export function ContentsStage() {
     );
   }
 
+  const waitingEngine = voiceFirstStartEngine(projectVoiceStatus, engines);
+
   return (
     <section className="manuscript-stage" aria-label="Contents">
-      {!projectVoiceStatus.enabled && projectVoiceStatus.message && (
+      {waitingEngine ? <FirstStartNote engine={waitingEngine} /> : !projectVoiceStatus.enabled && projectVoiceStatus.message && (
         <div className="manuscript-stage__engine-warning" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <div>
@@ -227,7 +232,7 @@ export function ContentsStage() {
             if (!result?.success) setQueueDrawerReturnFocus(null);
           }}
           disabled={actions.submitting || !projectVoiceStatus.enabled}
-          title={!projectVoiceStatus.enabled ? 'All TTS engines are turned off on the Engines page' : 'Queue all unprocessed chapters'}
+          title={!projectVoiceStatus.enabled ? firstStartReason(waitingEngine) ?? 'All TTS engines are turned off on the Engines page' : 'Queue all unprocessed chapters'}
         >
           Queue Remaining
         </button>

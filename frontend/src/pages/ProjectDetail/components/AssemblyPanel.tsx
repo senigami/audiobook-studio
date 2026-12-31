@@ -2,6 +2,8 @@ import React from 'react';
 import { Download, Trash2, Image as ImageIcon, CheckCircle, Book } from 'lucide-react';
 import { InlineEdit } from '@/components/forms/InlineEdit';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import '@/pages/ProjectDetail/components/AssemblyPanel.css';
 import type { Audiobook } from '@/types';
 
 interface AssemblyPanelProps {
@@ -51,6 +53,37 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
         setLocalAudiobooks(prev => prev.map(a => a.filename === filename ? { ...a, description: newValue } : a));
     }
   };
+  const isPhone = useMediaQuery('(max-width: 768px)');
+
+  const download = (a: Audiobook) => {
+    if (!a.url) return;
+    const link = document.createElement('a');
+    link.href = a.url;
+    link.download = a.download_filename || a.filename;
+    link.click();
+  };
+  const cover = (a: Audiobook) => (
+    <div className="assembly-item__cover">
+      {a.cover_url ? <img src={a.cover_url} alt="" /> : <ImageIcon size={20} aria-hidden="true" />}
+    </div>
+  );
+  const titleAndDescription = (a: Audiobook) => (
+    <>
+      <span className="assembly-item__title">{a.title || a.filename}</span>
+      <InlineEdit
+        value={a.description || ''}
+        onSave={(val) => handleUpdateDescription(a.filename, val)}
+        placeholder="Add description..."
+        style={{
+          fontSize: 'var(--type-caption)',
+          color: a.description ? 'var(--text-primary)' : 'var(--text-muted)',
+          marginTop: '2px',
+          minHeight: '1.1rem'
+        }}
+      />
+    </>
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
@@ -61,105 +94,83 @@ export const AssemblyPanel: React.FC<AssemblyPanelProps> = ({
       </div>
 
       {visibleAudiobooks.length > 0 ? (
-        <div style={{ background: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ background: 'var(--surface-light)', borderBottom: '1px solid var(--border)' }}>
-                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assembly</th>
-                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Created</th>
-                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Stats</th>
-                <th style={{ padding: '1rem', fontSize: 'var(--type-caption)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleAudiobooks.map((a, i) => (
-                <tr key={a.filename} className="hover-bg-subtle" style={{ borderBottom: i === visibleAudiobooks.length - 1 ? 'none' : '1px solid var(--border)', transition: 'background 0.2s' }}>
-                  <td style={{ padding: '1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        <div style={{
-                            width: '40px',
-                            aspectRatio: '2/3',
-                            borderRadius: '4px',
-                            overflow: 'hidden',
-                            background: 'var(--surface-light)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                            border: '1px solid var(--border)',
-                            boxShadow: 'var(--shadow-sm)'
-                        }}>
-                            {a.cover_url ? (
-                                <img src={a.cover_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" />
-                            ) : (
-                                <ImageIcon size={20} style={{ opacity: 0.3 }} />
-                            )}
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-                            <span style={{ fontSize: 'var(--type-callout)', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {a.title || a.filename}
-                            </span>
-                            <InlineEdit
-                                value={a.description || ''}
-                                onSave={(val) => handleUpdateDescription(a.filename, val)}
-                                placeholder="Add description..."
-                                style={{
-                                    fontSize: 'var(--type-caption)',
-                                    color: a.description ? 'var(--text-primary)' : 'var(--text-muted)',
-                                    marginTop: '2px',
-                                    minHeight: '1.1rem'
-                                }}
-                            />
-                            <span style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
-                                {a.filename}
-                            </span>
-                        </div>
-                    </div>
-                  </td>
-                  <td style={{ padding: '1rem', fontSize: 'var(--type-callout)', color: 'var(--text-primary)' }}>
-                    {formatRelativeTime(a.created_at)}
-                  </td>
-                  <td style={{ padding: '1rem', fontSize: 'var(--type-callout)', color: 'var(--text-secondary)' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                        {a.duration_seconds && <span>{formatLength(a.duration_seconds)}</span>}
-                        {a.size_bytes && <span style={{ fontSize: 'var(--type-caption)', opacity: 0.8 }}>{formatFileSize(a.size_bytes)}</span>}
-                    </div>
-                  </td>
-                  <td style={{ padding: '1rem', textAlign: 'right' }}>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                        <button
-                            onClick={() => {
-                                if (!a.url) {
-                                    return;
-                                }
-                                const link = document.createElement('a');
-                                link.href = a.url;
-                                link.download = a.download_filename || a.filename;
-                                link.click();
-                            }}
-                            className="btn-ghost"
-                            style={{ padding: '0.5rem', color: 'var(--action-primary)' }}
-                            title="Download"
-                            aria-label={`Download ${a.title || a.filename}`}
-                        >
-                            <Download size={18} aria-hidden="true" />
-                        </button>
-                        <button
-                            onClick={() => handleDelete(a.filename)}
-                            className="btn-ghost"
-                            style={{ padding: '0.5rem', color: 'var(--text-error)' }}
-                            title="Delete"
-                            aria-label={`Delete ${a.title || a.filename}`}
-                        >
-                            <Trash2 size={18} aria-hidden="true" />
-                        </button>
-                    </div>
-                  </td>
+        // A table's columns do not fit a phone, and restyling one into blocks loses
+        // its meaning to a screen reader, so the narrow layout is a list.
+        isPhone ? (
+          <ul className="assembly-list" aria-label="Assemblies">
+            {visibleAudiobooks.map((a) => (
+              <li key={a.filename} className="assembly-card">
+                <div className="assembly-item">
+                  {cover(a)}
+                  <div className="assembly-item__text">
+                    {titleAndDescription(a)}
+                    <span className="assembly-item__stats">
+                      {[
+                        a.duration_seconds ? formatLength(a.duration_seconds) : null,
+                        a.size_bytes ? formatFileSize(a.size_bytes) : null,
+                        formatRelativeTime(a.created_at),
+                      ].filter(Boolean).join(' · ')}
+                    </span>
+                    <span className="assembly-item__file">{a.filename}</span>
+                  </div>
+                </div>
+                <div className="assembly-card__actions">
+                  <button type="button" onClick={() => download(a)} className="btn-ghost assembly-action assembly-action--download" aria-label={`Download ${a.title || a.filename}`}>
+                    <Download size={18} aria-hidden="true" /> Download
+                  </button>
+                  <button type="button" onClick={() => handleDelete(a.filename)} className="btn-ghost assembly-action assembly-action--delete" aria-label={`Delete ${a.title || a.filename}`}>
+                    <Trash2 size={18} aria-hidden="true" /> Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="assembly-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Assembly</th>
+                  <th>Created</th>
+                  <th>Stats</th>
+                  <th className="assembly-table__end">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {visibleAudiobooks.map((a) => (
+                  <tr key={a.filename} className="hover-bg-subtle">
+                    <td>
+                      <div className="assembly-item">
+                        {cover(a)}
+                        <div className="assembly-item__text">
+                          {titleAndDescription(a)}
+                          <span className="assembly-item__file">{a.filename}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>{formatRelativeTime(a.created_at)}</td>
+                    <td className="assembly-table__stats">
+                      <div>
+                        {a.duration_seconds && <span>{formatLength(a.duration_seconds)}</span>}
+                        {a.size_bytes && <span>{formatFileSize(a.size_bytes)}</span>}
+                      </div>
+                    </td>
+                    <td className="assembly-table__end">
+                      <div>
+                        <button type="button" onClick={() => download(a)} className="btn-ghost assembly-action assembly-action--download" title="Download" aria-label={`Download ${a.title || a.filename}`}>
+                          <Download size={18} aria-hidden="true" />
+                        </button>
+                        <button type="button" onClick={() => handleDelete(a.filename)} className="btn-ghost assembly-action assembly-action--delete" title="Delete" aria-label={`Delete ${a.title || a.filename}`}>
+                          <Trash2 size={18} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       ) : (
         <div style={{
             display: 'flex',

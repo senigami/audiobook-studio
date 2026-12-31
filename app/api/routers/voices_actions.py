@@ -136,7 +136,7 @@ def update_speaker_engine(name: str, engine: str = Form(...)):
         return JSONResponse({"status": "error", "message": "Invalid profile engine"}, status_code=400)
 
     if not voices_helpers._is_engine_active(normalized_engine):
-        return JSONResponse({"status": "error", "message": f"Engine {normalized_engine} is not enabled. Turn it on from the Engines page."}, status_code=400)
+        return JSONResponse({"status": "error", "message": voices_helpers._engine_off_message(normalized_engine)}, status_code=400)
 
     if not update_speaker_settings(name, engine=normalized_engine):
         return JSONResponse({"status": "error", "message": "Profile not found"}, status_code=404)

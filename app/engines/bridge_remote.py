@@ -143,9 +143,9 @@ class RemoteBridgeHandler:
         """Refresh plugins via TTS Server."""
         return self._get_tts_client().refresh_plugins()
 
-    def verify_engine(self, engine_id: str) -> dict[str, Any]:
+    def verify_engine(self, engine_id: str, timeout: float | None = None) -> dict[str, Any]:
         """Verify engine via TTS Server."""
-        return self._get_tts_client().verify_engine(engine_id)
+        return self._get_tts_client().verify_engine(engine_id, timeout=timeout)
 
     def run_test(self, engine_id: str) -> dict[str, Any]:
         """Run self-contained test via TTS Server."""

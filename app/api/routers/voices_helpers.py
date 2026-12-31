@@ -78,6 +78,19 @@ def _normalize_profile_engine(engine: Optional[str]) -> str:
     return normalized
 
 
+def _engine_off_message(engine_id: str) -> str:
+    """Why a voice route refuses this engine; a first check has its own words."""
+    from ...engines.errors import EngineUnavailableError
+    from ...engines.first_start import not_ready_message
+    try:
+        entries = create_voice_bridge().describe_registry()
+    except EngineUnavailableError:
+        entries = []
+    entry = next((e for e in entries if e.get("engine_id") == engine_id), None)
+    waiting = not_ready_message(entry) if entry else None
+    return waiting or f"Engine {engine_id} is not enabled. Turn it on from the Engines page."
+
+
 def _is_engine_active(engine_id: str) -> bool:
     if not engine_id:
         return False
@@ -332,7 +345,7 @@ def submit_sample_test_job(name: str, background_tasks) -> dict:
     if not engine:
         return {"ok": False, "status_code": 400, "message": "No TTS engine is configured for this profile."}
     if not _is_engine_active(engine):
-        return {"ok": False, "status_code": 400, "message": f"Engine {engine} is not enabled. Turn it on from the Engines page."}
+        return {"ok": False, "status_code": 400, "message": _engine_off_message(engine)}
     if not _voice_has_generation_material(name):
         return {
             "ok": False,

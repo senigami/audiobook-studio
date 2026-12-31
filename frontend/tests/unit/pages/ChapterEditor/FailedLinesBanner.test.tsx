@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+vi.mock('@/utils/toast', () => ({ emitToast: vi.fn() }));
+
 vi.mock('@/api', () => ({
   api: {
     fetchScriptView: vi.fn(),
@@ -11,6 +13,7 @@ vi.mock('@/api', () => ({
 }));
 
 import { api } from '@/api';
+import { emitToast } from '@/utils/toast';
 import { FailedLinesBanner } from '@/pages/ChapterEditor/components/DirectorsConsole/FailedLinesBanner';
 import { explainFailure, dominantCode, failureReasons } from '@/pages/ChapterEditor/components/DirectorsConsole/failureRecovery';
 
@@ -186,5 +189,29 @@ describe('failureReasons', () => {
       { id: 'new', status: 'done', created_at: 200, active_segments_map: { s2: { phase: 'done', progress: 1 } } },
       { id: 'old', status: 'failed', created_at: 100, active_segments_map: { s1: failed('timeout') } },
     ] as any)).toEqual({ s1: 'timeout' });
+  });
+});
+
+describe('FailedLinesBanner: what a refused retry says', () => {
+  const retry = async (error: Error) => {
+    vi.mocked(api.generateSegments).mockRejectedValueOnce(error);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderBanner({ s0: 'timeout' });
+    await userEvent.click(await screen.findByTestId('failed-lines-retry'));
+  };
+
+  beforeEach(() => vi.mocked(emitToast).mockClear());
+
+  it("shows the server's own message", async () => {
+    await retry(Object.assign(new Error('Engines are still starting. Try again in a moment.'), { status: 503 }));
+    await waitFor(() => expect(emitToast).toHaveBeenCalledWith('Engines are still starting. Try again in a moment.'));
+  });
+
+  it.each([
+    ['the server cannot be reached', new TypeError('Failed to fetch')],
+    ['the server sent no message', Object.assign(new Error('Request failed'), { status: 500 })],
+  ])("keeps today's text when %s", async (_label, error) => {
+    await retry(error);
+    await waitFor(() => expect(emitToast).toHaveBeenCalledWith("Couldn't retry those lines. Check the engine and try again."));
   });
 });

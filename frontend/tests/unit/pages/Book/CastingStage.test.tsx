@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CastingStage } from '@/pages/Book/stages/CastingStage';
@@ -115,5 +116,19 @@ describe('CastingStage', () => {
     expect(within(narratorRow).getByRole('combobox')).toHaveTextContent('Alternate');
     // Characters without a voice of their own inherit the book's.
     expect(screen.getByText('Inherited voice: Alternate')).toBeInTheDocument();
+  });
+
+  it('shows the note with Open Engines, not the Turn it on alert, after a failed first check', () => {
+    const context = vi.mocked(useBookDataContext)();
+    vi.mocked(useBookDataContext).mockReturnValue({
+      ...context,
+      engines: [{ ...engines[0], enabled: false, status: 'unverified', first_start: { version: 1, state: 'failed', error: null } }],
+      projectVoiceStatus: { profileName: 'Narrator', engineId: 'xtts', engineLabel: 'XTTS', enabled: false, message: 'XTTS is disabled. Turn it on.' },
+    });
+    render(<MemoryRouter><CastingStage /></MemoryRouter>);
+
+    expect(screen.getByRole('link', { name: 'Open Engines' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/Turn it on/)).toBeNull();
   });
 });

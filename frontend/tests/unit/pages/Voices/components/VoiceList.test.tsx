@@ -50,7 +50,7 @@ describe('voiceRowSubtitle', () => {
 
 describe('VoiceList', () => {
     it('a row reads name, subtitle and state; the app default carries a star and a voice that cannot speak an "Engine off" capsule', () => {
-        renderList();
+        renderList({ engines: [{ ...engines[0], enabled: false }] });
         const ariaRow = screen.getByRole('button', { name: 'Aria, Human · XTTS · 2 variants, app default' });
         expect(ariaRow).toHaveAttribute('aria-current', 'true');
         const bramRow = screen.getByRole('button', { name: 'Bram, XTTS, Engine off' });

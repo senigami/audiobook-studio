@@ -83,7 +83,7 @@ describe('voiceProfiles - buildVoiceOptions grouping', () => {
     expect(options.find(o => o.id === 'separator-line')).toBeUndefined();
   });
 
-  it('appends 🚫 to assigned voices if they are disabled', () => {
+  it('keeps an unusable assigned voice name clean and says why beside it', () => {
     const characters: Character[] = [
       { name: 'Wizard', speaker_profile_name: 'V1' } as any,
     ];
@@ -94,7 +94,8 @@ describe('voiceProfiles - buildVoiceOptions grouping', () => {
     
     const options = buildVoiceOptions(mockProfiles, mockSpeakers, disabledEngines, characters);
     
-    expect(options[0].name).toBe('Wizard 🚫');
+    expect(options[0].name).toBe('Wizard');
+    expect(options[0].disabled_label).toBe('Engine off');
     expect(options[0].disabled).toBe(true);
   });
 });
@@ -196,4 +197,43 @@ describe('getVoiceDefaultProfile', () => {
         expect(getVoiceDefaultProfile([p('A - Warm', { variant_name: 'Warm' }), p('A - Loud', { variant_name: 'Loud' })])?.name).toBe('A - Warm');
         expect(getVoiceDefaultProfile([])).toBeUndefined();
     });
+});
+
+describe('voiceProfiles - why a voice cannot be used', () => {
+  const profiles = [{ name: 'V1', speaker_id: 's1' } as any, { name: 'Lone' } as any];
+  const speakers = [{ id: 's1', name: 'Speaker 1' } as any];
+  const engine = (over: Partial<TtsEngine>) => ({
+    engine_id: 'alpha', display_name: 'Alpha', enabled: true, status: 'ready',
+    settings_schema: { properties: { api_key: { type: 'string', secret: true } } },
+    behavior: { required_settings: [{ name: 'api_key' }] }, current_settings: { api_key: '***' },
+    ...over,
+  }) as unknown as TtsEngine;
+  const named = profiles.map((p) => ({ ...p, engine: 'alpha' }));
+
+  it.each([
+    ['Engine off', { enabled: false }],
+    ['Needs a key', { status: 'needs_setup', current_settings: { api_key: '' } }],
+    ['Needs setup', { status: 'needs_setup' }],
+    ['Check failed', { enabled: false, first_start: { version: 1, state: 'failed', error: null } }],
+  ] as const)('says %s', (word, over) => {
+    const options = buildVoiceOptions(named, speakers, [engine(over as any)]);
+    expect(options.map((o) => o.disabled_label)).toEqual([word, word]);
+  });
+
+  it('says Not installed when the engine is gone', () => {
+    const options = buildVoiceOptions(named, speakers, [engine({ engine_id: 'beta' })]);
+    expect(options[0].disabled_label).toBe('Not installed');
+  });
+
+  it('says nothing per voice while the first check runs, and names the engine once for the list', () => {
+    const waiting = engine({ enabled: false, first_start: { version: 1, state: 'checking', error: null } });
+    const options = buildVoiceOptions(named, speakers, [waiting]);
+    expect(options.map((o) => [o.disabled_label, o.waiting_on])).toEqual([[undefined, 'Alpha'], [undefined, 'Alpha']]);
+  });
+
+  it('never puts the no-entry sign in a voice name', () => {
+    const characters = [{ name: 'Wizard', speaker_profile_name: 'V1' } as any];
+    const options = buildVoiceOptions(named, speakers, [engine({ enabled: false })], characters);
+    expect(options.map((o) => o.name).join(' ')).not.toContain('\u{1F6AB}');
+  });
 });

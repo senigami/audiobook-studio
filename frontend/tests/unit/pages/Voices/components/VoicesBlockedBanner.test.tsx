@@ -3,6 +3,7 @@
  * and the one fix, worded from each engine's own name and state.
  */
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 import { VoicesBlockedBanner, summarizeBlockedVoices } from '@/pages/Voices/components/VoicesBlockedBanner';
 import type { VoiceGroup } from '@/hooks/useVoicesData';
@@ -95,5 +96,59 @@ describe('VoicesBlockedBanner', () => {
     it('renders nothing when no voice is blocked', () => {
         const { container } = render(<VoicesBlockedBanner blockedVoices={[]} engines={[]} onTurnOnEngine={vi.fn()} onOpenEngines={vi.fn()} />);
         expect(container).toBeEmptyDOMElement();
+    });
+});
+
+describe('VoicesBlockedBanner during first start', () => {
+    const banner = (state: 'checking' | 'failed') => render(
+        <MemoryRouter>
+            <VoicesBlockedBanner
+                blockedVoices={[voice('A', 'local')]}
+                engines={[engine('local', { first_start: { version: 1, state, error: null } })]}
+                onTurnOnEngine={vi.fn()}
+                onOpenEngines={vi.fn()}
+            />
+        </MemoryRouter>,
+    );
+
+    it('shows the calm note with no button while the engine gets ready', () => {
+        banner('checking');
+        expect(screen.getByRole('status').textContent).toContain('LOCAL is getting ready');
+        expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('still shows the note when another voice is blocked by a different engine', () => {
+        render(
+            <MemoryRouter>
+                <VoicesBlockedBanner
+                    blockedVoices={[voice('A', 'local'), voice('B', 'cloud')]}
+                    engines={[engine('local', { first_start: { version: 1, state: 'checking', error: null } }), engine('cloud')]}
+                    onTurnOnEngine={vi.fn()}
+                    onOpenEngines={vi.fn()}
+                />
+            </MemoryRouter>,
+        );
+        expect(screen.getByRole('status').textContent).toContain('LOCAL is getting ready');
+        expect(screen.queryByText(/Turn them on/)).toBeNull();
+    });
+
+    it('names only that engine\'s voices when another engine can speak', () => {
+        render(
+            <MemoryRouter>
+                <VoicesBlockedBanner
+                    blockedVoices={[voice('A', 'local')]}
+                    engines={[engine('local', { first_start: { version: 1, state: 'failed', error: null } }), engine('cloud', { enabled: true, verified: true })]}
+                    onTurnOnEngine={vi.fn()}
+                    onOpenEngines={vi.fn()}
+                />
+            </MemoryRouter>,
+        );
+        expect(screen.getByText("LOCAL voices can't speak yet.")).toBeTruthy();
+    });
+
+    it('shows Open Engines after a failed check', () => {
+        banner('failed');
+        expect(screen.getByRole('link', { name: 'Open Engines' })).toBeTruthy();
+        expect(screen.queryByText(/Turn it on/)).toBeNull();
     });
 });

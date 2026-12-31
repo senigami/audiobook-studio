@@ -252,3 +252,13 @@ body:has([data-toasts='top']) .toast-stack {
 @media (max-width: 640px), (pointer: coarse) {
   .toast-stack__action { min-height: 44px; }
 }
+
+.color-swatch-picker__square--md {
+  width: 24px;
+  height: 24px;
+}
+
+.color-swatch-picker__square--sm {
+  width: 18px;
+  height: 18px;
+}

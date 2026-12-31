@@ -33,6 +33,7 @@ sources:
 | Version | Date       | Change |
 |---------|------------|--------|
 | 1.29.18 | 2026-12-30 | A chapter opened while Studio restarts loads by itself once Studio answers, so it can be saved without a reload. |
+| 1.29.17 | 2026-12-30 | Welcome shows no status chip while engines load and follows the first engine check. At 768px and below, Publish lists each assembly as a card in a list with 44px Download and Delete, and the Cast add-character form stacks. |
 | 1.29.16 | 2026-12-30 | **The status orb is back on the Contents row,** between the number and the title, with its segment ring. 1.28.0 had removed it. |
 | 1.29.15 | 2026-12-30 | Removed pointers to the deleted planning folder; no contract change. |
 | 1.29.14 | 2026-12-30 | **Leaving Cast renders only lines a saved paint changed**, kept from each save's reply, so an edit or paste in Write renders nothing extra. **A chapter that is blank on the server shows blank:** the box outlasts it only with what was typed in this visit or held from the new-chapter draft. |

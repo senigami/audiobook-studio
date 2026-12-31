@@ -144,6 +144,32 @@ describe('ScriptEditor', () => {
         expect(screen.getByText(/assigned to Cloud Engine, but it is currently turned off on the Engines page/i)).toBeInTheDocument();
     });
 
+    it('says a first check is running instead of calling the engine turned off', () => {
+        render(
+            <ScriptEditor
+                variantName="Voice"
+                onVariantNameChange={vi.fn()}
+                engine="alpha"
+                onEngineChange={vi.fn()}
+                engines={[{ engine_id: 'alpha', display_name: 'Alpha', enabled: false, first_start: { version: 1, state: 'checking', error: null } } as any]}
+                testText="Preview"
+                onTestTextChange={vi.fn()}
+                referenceSample=""
+                onReferenceSampleChange={vi.fn()}
+                availableSamples={[]}
+                engineVoiceId=""
+                onEngineVoiceIdChange={vi.fn()}
+                onResetTestText={vi.fn()}
+                onSave={vi.fn()}
+                isSaving={false}
+            />
+        );
+
+        expect(screen.getByRole('option', { name: 'Alpha (Getting ready)' })).toBeInTheDocument();
+        expect(screen.getByText('Alpha is getting ready. Voices turn on by themselves. New generation is blocked until then.')).toBeInTheDocument();
+        expect(screen.queryByText(/turned off/)).not.toBeInTheDocument();
+    });
+
     it('keeps the assignment and points to the Engines page when the engine is not installed', () => {
         render(
             <ScriptEditor

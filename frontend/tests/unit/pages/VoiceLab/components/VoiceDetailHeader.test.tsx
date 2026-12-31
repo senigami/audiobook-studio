@@ -133,6 +133,15 @@ describe('VoiceDetailHeader', () => {
         expect(play).toHaveAttribute('title', "This voice's engine is off");
     });
 
+    it('with a missing key, Play is disabled and names the key', () => {
+        const cloud = [{
+            engine_id: 'xtts', display_name: 'Cloud', enabled: false, status: 'needs_setup', current_settings: {},
+            settings_schema: { required: ['api_key'], properties: { api_key: { secret: true } } },
+        }] as any;
+        render(<VoiceDetailHeader {...baseProps({ engines: cloud, profiles: [{ ...readyProfile, preview_url: null }] })} />);
+        expect(screen.getByRole('button', { name: 'Play sample' })).toHaveAttribute('title', 'Cloud needs a key. Add it on the Engines page.');
+    });
+
     it('More holds rename, export, publish and delete, each wired to its handler', async () => {
         const props = baseProps();
         render(<VoiceDetailHeader {...props} />);

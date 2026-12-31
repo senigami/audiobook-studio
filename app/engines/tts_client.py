@@ -320,11 +320,12 @@ class TtsClient:
         """POST /plugins/refresh — re-scan the plugins directory."""
         return self._post("/plugins/refresh", payload={})
 
-    def verify_engine(self, engine_id: str) -> dict[str, Any]:
+    def verify_engine(self, engine_id: str, timeout: float | None = None) -> dict[str, Any]:
         """POST /engines/{engine_id}/verify — re-run verification synthesis."""
         return self._post(
             f"/engines/{_safe_id(engine_id)}/verify",
             payload={},
+            timeout=timeout or _READ_TIMEOUT,
         )
 
     def run_test(self, engine_id: str) -> dict[str, Any]:
