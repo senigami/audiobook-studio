@@ -17,15 +17,23 @@ for (const [address, topic] of [
   });
 }
 
-for (const [from, link, topic] of [
-  ['/docs/index.html', 'handbook/index.html', 'Library'],
-  ['/docs/coming-soon-developers.html', 'handbook/index.html#plugin-sdk/overview', 'Plugin Architecture'],
-  ['/docs/coming-soon-hobbyists.html', 'handbook/index.html#getting-started/quick-tour', '5-Minute Workflow Tour'],
+const home = 'https://brightodditypress.com/audiobook-studio/';
+
+test('the home page sends people to the demo and the full site', async ({ page }) => {
+  await page.goto('/docs/index.html');
+  await expect(page.getByRole('link', { name: 'See everything' })).toHaveAttribute('href', home);
+  await page.getByRole('link', { name: 'Try the demo' }).click();
+  await expect(page.getByText('Audiobook Studio demo with sample data')).toBeVisible();
+});
+
+for (const [from, to] of [
+  ['/docs/coming-soon-developers.html', `${home}developers/`],
+  ['/docs/coming-soon-hobbyists.html', `${home}writers/`],
 ]) {
-  test(`the link to ${link} on ${from} lands on ${topic}`, async ({ page }) => {
+  test(`${from} forwards to ${to}`, async ({ page }) => {
+    await page.route(`${home}**`, route => route.fulfill({ contentType: 'text/html', body: '<h1>Moved</h1>' }));
     await page.goto(from);
-    await page.locator(`a[href="${link}"]`).first().click();
-    await expect(title(page)).toHaveText(topic);
+    await expect(page).toHaveURL(to);
   });
 }
 
