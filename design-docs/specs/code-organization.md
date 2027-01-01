@@ -1,7 +1,7 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.8.3
+spec_version: 1.8.4
 status: active
 created: 2026-06-10
 updated: 2027-01-01
@@ -21,6 +21,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.8.4 | 2027-01-01 | Section 3.8: `app/jobs/worker_voice.py` and `worker_helpers.py` are deleted; nothing in `app/` or the tests called them (#752). |
 | 1.8.3 | 2027-01-01 | **The demo keeps text typed in Write (#687).** §5.1: the sample server answers a chapter text save and cuts the chapter's lines again in memory. |
 | 1.8.2 | 2027-01-01 | **A Help topic's own address is a build seam (#690).** `@/help/topicHref` is `/help/<topic>` in the app and `#/handbook/<topic>` in the public build, where a topic opened in a new tab has no `/help` page. |
 | 1.8.1 | 2027-01-01 | Section 3.8: `handle_voice_job` has no caller now that the SDK's `run_voice_job` and the `tts_xtts` `voice_adapter` are removed (#752). |
@@ -178,13 +179,11 @@ untrusted and routed through a helper from this module.
 
 ### 3.8 `app/jobs/` (job-handler registry)
 
-`app/jobs/` holds the job-handler registry (`registry.py`) and
-`worker_voice.handle_voice_job`. The registry is filled only from plugin
+`app/jobs/` holds the job-handler registry (`registry.py`). The registry is filled only from plugin
 manifests (`worker_logic`): it maps an engine id, then a job kind, to a
 handler, with the `voice_task` and `standard` kind fallbacks after that. The
 host registers no handlers of its own, so a task whose engine has none runs its
-own `run()`. Nothing calls `handle_voice_job` since the SDK's `run_voice_job` and the
-`tts_xtts` `voice_adapter` were removed (#752); it is left for a later cleanup. The v1 worker loop is gone. Studio 2.0 routes all
+own `run()`. The v1 worker loop and its voice worker are gone. Studio 2.0 routes all
 background work through `app/orchestration/`, which calls the registry from its
 dispatch step.
 
@@ -337,7 +336,7 @@ New Studio 2.0 modules MUST NOT import:
 
 **Carve-out:** `app.jobs.registry` (the handler registry) MAY be imported
 for re-export as patch targets (as in `app/orchestration/scheduler/orchestrator_helpers.py`).
-The other `app.jobs` modules (`worker_voice`, `worker_helpers`) remain banned.
+No other `app.jobs` module exists; a new one is banned the same way.
 
 ### 8.2 Engine-ID branching prohibition
 
