@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.25
+spec_version: 1.29.26
 status: active
 created: 2026-06-13
 updated: 2027-01-01
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.26 | 2027-01-01 | **The production tally leaves out engine checks (#755).** `get_render_stats` skips samples of type `verification`, so a new install shows no words before anything is rendered. Calibration still reads them. |
 | 1.29.25 | 2027-01-01 | **An unanswered offer has its own slot (#802).** Unsaved words that are only offered ("Bring them back") are kept apart from the current draft, so typing something else and leaving keeps both. Accepting the offer makes it the draft. |
 | 1.29.24 | 2026-12-31 | **One message at a time (#737).** On a phone, and while a cue editor is open, only the newest message shows; the editor keeps the place it opened in. The bottom player names a single line by its number (#761). Side panels inside a page are named sections and headings run in order (#719). |
 | 1.29.23 | 2026-12-31 | **A play message never moves the text.** Write shows it in the header row, Revise under the line over the gap (the mouse passes through it), and Revise's editor in the status's place. A server that refuses a line's audio with a `message` has that message shown. |
@@ -204,7 +205,7 @@ Every pane is one centred column (`settings-pane`, at most 680 px) of inset grou
   - When the engine list fails to load, the pane shows the error and "Couldn't load your engines" in Installed, and no "No engine is on" callout.
 - **Engine verification notice:** `EngineVerifyBanner` (`frontend/src/app/EngineVerifyBanner.tsx`) renders in the shell above the routed page whenever an engine is `enabled` and `status === 'unverified'`; copy names the engine and the `health_message` reason, with **Verify now**, an "Open the Engines page" link and a dismiss button (dismissal lasts until the page is reloaded). The shell copy is hidden on `/engines`; the Engines pane renders the same notice (`EngineVerifyNotice`, same rule `needsVerification`, reason `health_message` else `verification_error`) from its own engine list, without the link, and each unverified engine row says "Needs verification" with the reason. Engine *backend* mechanics (discovery, manifests, the engine registry and voice bridge) are specified in [engines-and-plugins.md](engines-and-plugins.md).
 - **Outside apps** (the external `/api/v1/tts` gateway): an Access group (Allow outside apps switch; when on, Access key with Show, Copy key and Reset key, which asks first; Status, the keyless answer described in design-system.md) and a Documentation group linking the Developer guide on the docs site and the API reference served by this Studio, both opening in a new tab.
-- **About**: Audiobook Studio (Version; Engines, how many are loaded and their names); Production tally (Audio, Words, Characters, Reset tally, and a footnote with the start date); Diagnostics (Local and Network access, the TTS Server with its status and Restart, and in developer mode Frontend client, Backend runtime and Orchestrator); then Credits.
+- **About**: Audiobook Studio (Version; Engines, how many are loaded and their names); Production tally (Audio, Words, Characters, Reset tally, and a footnote with the start date; an engine's self-check is not counted); Diagnostics (Local and Network access, the TTS Server with its status and Restart, and in developer mode Frontend client, Backend runtime and Orchestrator); then Credits.
 
 Legacy deep links MUST keep working by redirecting: `/settings/engines` → `/engines` and `/settings/api` → `/integrations`. Redirect, never 404.
 

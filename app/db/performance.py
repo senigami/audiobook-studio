@@ -343,6 +343,10 @@ def get_render_history(
         return []
 
 
+# An engine's self-check is timed for calibration, but it is not audio the
+# person made, so the production tally leaves it out.
+_PRODUCTION_SAMPLE = "COALESCE(sample_type, '') != 'verification'"
+
 def get_render_stats() -> Dict[str, Any]:
     """Summarize render history for the About page and diagnostics."""
     try:
@@ -351,12 +355,12 @@ def get_render_stats() -> Dict[str, Any]:
                 cursor = conn.cursor()
                 reset_at = _read_stats_reset_at(cursor)
                 if reset_at is None:
-                    cursor.execute("SELECT MIN(completed_at) AS earliest_completed_at FROM render_performance_samples")
+                    cursor.execute("SELECT MIN(completed_at) AS earliest_completed_at FROM render_performance_samples WHERE " + _PRODUCTION_SAMPLE)
                     reset_row = dict(cursor.fetchone() or {})
                     reset_at = float(reset_row.get("earliest_completed_at") or time.time())
 
                 cursor.execute(
-                    """
+                    f"""
                     SELECT
                         COUNT(*) AS sample_count,
                         COALESCE(SUM(COALESCE(audio_duration_seconds, duration_seconds, 0)), 0) AS audio_duration_seconds,
@@ -364,21 +368,21 @@ def get_render_stats() -> Dict[str, Any]:
                         COALESCE(SUM(chars), 0) AS chars,
                         COALESCE(SUM(COALESCE(word_count, 0)), 0) AS word_count
                     FROM render_performance_samples
-                    WHERE completed_at >= ?
+                    WHERE completed_at >= ? AND {_PRODUCTION_SAMPLE}
                     """
                     ,
                     (reset_at,)
                 )
                 summary = dict(cursor.fetchone() or {})
                 cursor.execute(
-                    """
+                    f"""
                     SELECT
                         engine,
                         COUNT(*) AS sample_count,
                         COALESCE(SUM(COALESCE(audio_duration_seconds, duration_seconds, 0)), 0) AS audio_duration_seconds,
                         COALESCE(SUM(duration_seconds), 0) AS render_duration_seconds
                     FROM render_performance_samples
-                    WHERE completed_at >= ?
+                    WHERE completed_at >= ? AND {_PRODUCTION_SAMPLE}
                     GROUP BY engine
                     ORDER BY sample_count DESC, engine ASC
                     """
