@@ -27,6 +27,7 @@ const PAGE_TITLES: Record<string, string> = {
   general: 'General',
   engines: 'Engines',
   integrations: 'Outside apps',
+  insights: 'Insights',
   about: 'About',
   'developer-settings': 'Developer',
   help: 'Help',

@@ -12,6 +12,7 @@ describe('navData', () => {
       ['General', '/settings'],
       ['Engines', '/engines'],
       ['Outside apps', '/integrations'],
+      ['Insights', '/settings/insights'],
       ['About', '/settings/about'],
       ['Help', '/help'],
     ]);
@@ -29,7 +30,7 @@ describe('navData', () => {
     expect(buildNavModel(false).bottom.map((group) => group.id)).toEqual(['settings']);
     expect(buildNavModel(true).bottom.map((group) => group.id)).toEqual(['developer', 'settings']);
     const devSettings = buildNavModel(true).bottom[1].items.map((item) => item.label);
-    expect(devSettings).toEqual(['General', 'Engines', 'Outside apps', 'About', 'Developer', 'Help']);
+    expect(devSettings).toEqual(['General', 'Engines', 'Outside apps', 'Insights', 'About', 'Developer', 'Help']);
     expect(buildNavModel(false).bottom[0].items.map((item) => item.label)).not.toContain('Developer');
   });
 
@@ -49,6 +50,7 @@ describe('navData', () => {
     ['/integrations', 'integrations'],
     ['/settings', 'general'],
     ['/settings/general', 'general'],
+    ['/settings/insights', 'insights'],
     ['/settings/about', 'about'],
     ['/settings/developer', 'developer-settings'],
     ['/help', 'help'],

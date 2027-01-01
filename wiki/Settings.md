@@ -1,6 +1,6 @@
 # Settings
 
-Studio's settings live in the **Settings** group at the bottom of the sidebar, laid out like System Settings on a Mac: **General** for the app, **Engines** for voice engines, **Outside apps** for the outside API, and **About**. Each one is a single column of grouped rows.
+Studio's settings live in the **Settings** group at the bottom of the sidebar, laid out like System Settings on a Mac: **General** for the app, **Engines** for voice engines, **Outside apps** for the outside API, **Insights** and **About**. Each one is a single column of grouped rows.
 
 ## General
 
@@ -32,6 +32,10 @@ How it behaves:
 - If Studio can't check free memory, it holds every engine to one at a time and keeps the number you saved.
 - Studio never changes a number you saved. If free memory drops below what that number needs, new renders start at the most your computer can take right now, and the setting says so. Renders already going are not stopped.
 - The controls stop at the highest number that can ever apply: 8 overall, or an engine's own limit.
+
+## Insights
+
+What this install has made: the audio, words and chapters in your library, how fast each engine renders (seconds of audio per second of rendering), and how much each voice has been used. Speed and voice figures cover renders from the last 180 days. Everything is worked out on your computer from what Studio already stores; nothing is sent anywhere.
 
 ## About
 

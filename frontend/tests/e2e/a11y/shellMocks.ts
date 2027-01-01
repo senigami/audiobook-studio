@@ -95,6 +95,12 @@ export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?
     project(PROJECT_ID, BOOK_TITLE),
     project('overflow-project-2', 'A Second Book With an Equally Generous Title for the Library Grid'),
   ]));
+  await page.route('**/api/system/insights', route => fulfillJson(route, {
+    insights_version: 1, sample_window_days: 180,
+    library: { books: 1, chapters: 1, chapters_rendered: 1, words_rendered: 1234, audio_seconds: 3600 },
+    render_speed: [{ engine: 'xtts', renders: 3, audio_seconds: 3600, render_seconds: 1800, speed_ratio: 2, chars_per_second: 30 }],
+    voices: [{ voice: 'Aria', renders: 3, words: 1234, audio_seconds: 3600 }],
+  }));
   await page.route('**/api/system/resources', route => fulfillJson(route, {
     cpu_pct: 42, ram_used_gb: 12.5, ram_total_gb: 32, ram_available_gb: 19.5, vram_used_gb: 6.2, vram_total_gb: 24,
   }));

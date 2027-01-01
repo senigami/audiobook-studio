@@ -19,6 +19,7 @@ from ...db.state_settings import ensure_tts_api_key
 from ...orchestration.scheduler.resources import is_paused, set_paused
 from ...db import list_speakers
 from ...db.performance import get_render_stats, reset_render_stats
+from ...db.insights import get_local_insights
 from ...db.models import Job
 from ...engines.system_resources import sample_resources
 from ...engines.system_hardware import detect_hardware
@@ -464,6 +465,11 @@ def regenerate_tts_api_key(request: Request):
 def api_reset_render_stats():
     stats = reset_render_stats()
     return JSONResponse({"status": "ok", "render_stats": stats})
+
+
+@router.get("/system/insights")
+def api_local_insights():
+    return JSONResponse(get_local_insights())
 
 
 @router.post("/system/tts-server/restart")

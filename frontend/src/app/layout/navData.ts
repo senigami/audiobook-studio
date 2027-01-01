@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { topicForScreen } from '@/help/topicForScreen';
 import {
+  ChartNoAxesColumn,
   CircleHelp,
   Code2,
   FlaskConical,
@@ -58,6 +59,7 @@ const SETTINGS_ITEMS: NavItem[] = [
   { id: 'general', label: 'General', path: '/settings', icon: SlidersHorizontal },
   { id: 'engines', label: 'Engines', path: '/engines', icon: Puzzle },
   { id: 'integrations', label: 'Outside apps', path: '/integrations', icon: Plug },
+  { id: 'insights', label: 'Insights', path: '/settings/insights', icon: ChartNoAxesColumn },
   { id: 'about', label: 'About', path: '/settings/about', icon: Info },
 ];
 
@@ -122,6 +124,10 @@ export function getActiveNavId(pathname: string): string {
 
   if (path.startsWith('/integrations')) {
     return 'integrations';
+  }
+
+  if (path === '/settings/insights' || path.startsWith('/settings/insights/')) {
+    return 'insights';
   }
 
   if (path === '/settings/about' || path.startsWith('/settings/about/')) {

@@ -625,6 +625,28 @@ export interface GlobalState {
   };
 }
 
+/** Totals read from this install's own databases (GET /api/system/insights). */
+export interface LocalInsights {
+  insights_version: number;
+  library: {
+    books: number;
+    chapters: number;
+    chapters_rendered: number;
+    words_rendered: number;
+    audio_seconds: number;
+  };
+  render_speed: Array<{
+    engine: string;
+    renders: number;
+    audio_seconds: number;
+    render_seconds: number;
+    speed_ratio: number | null;
+    chars_per_second: number | null;
+  }>;
+  voices: Array<{ voice: string; renders: number; words: number; audio_seconds: number }>;
+  sample_window_days: number;
+}
+
 export interface RenderStats {
   sample_count: number;
   word_count: number;

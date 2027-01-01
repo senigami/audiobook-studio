@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (insights)
+
+- **Insights.** A new pane in Settings shows how much audio and how many words your library holds, how fast each engine renders, and which voices you use most. It is worked out on your computer from what Studio already stores; nothing is sent anywhere.
+
 ### [Added] - 2027-01-01 (EPUB import)
 
 - **Import an EPUB.** Drop an `.epub` on the New chapter sheet's Upload tab. Studio splits it into chapters from the book's own contents list and shows them for review before anything is added. Every row in that list now has a Remove button.

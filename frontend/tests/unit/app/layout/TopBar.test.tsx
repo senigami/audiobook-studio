@@ -69,6 +69,7 @@ describe('TopBar', () => {
     ['/engines', 'Engines'],
     ['/integrations', 'Outside apps'],
     ['/help/user-guide/voice-lab', 'Help'],
+    ['/settings/insights', 'Insights'],
     ['/settings/about', 'About'],
   ])('titles %s as %s, with no breadcrumb', (path, title) => {
     render(

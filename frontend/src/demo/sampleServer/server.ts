@@ -43,6 +43,16 @@ export const createSampleServer = () => {
     if (path === '/api/engines/elevenlabs/voices') {
       return { status: 200, body: { voices: STOCK_VOICES } };
     }
+    // The sample library has no render history to add up.
+    if (path === '/api/system/insights') {
+      return {
+        status: 200,
+        body: {
+          insights_version: 1, render_speed: [], voices: [], sample_window_days: 180,
+          library: { books: 0, chapters: 0, chapters_rendered: 0, words_rendered: 0, audio_seconds: 0 },
+        },
+      };
+    }
     if (path === '/api/engines/updates') return { status: 200, body: NO_PLUGIN_UPDATES };
     // Recorded as the real server answers while outside access is off.
     if (path === '/api/v1/tts/engines') return { status: 403, body: answers[path] };

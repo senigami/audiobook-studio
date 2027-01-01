@@ -1,4 +1,4 @@
-import type { InterruptedJob, Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
+import type { InterruptedJob, LocalInsights, Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
 import type { ChapterLoudness, FinishingSettings, ProjectFinishing } from '@/types/finishing';
 import { DEFAULT_VOICE_SENTINEL } from '@/constants/api';
 import { ParallelCapRefusedError, readCapRefusal } from '@/api/capRefusal';
@@ -120,6 +120,10 @@ const failCapSave = async (res: Response): Promise<never> => {
 export const api = {
   fetchHome: async (): Promise<any> => {
     const res = await fetch('/api/home');
+    return parseApiResponse(res);
+  },
+  fetchInsights: async (): Promise<LocalInsights> => {
+    const res = await fetch('/api/system/insights');
     return parseApiResponse(res);
   },
   resetRenderStats: async (): Promise<any> => {
