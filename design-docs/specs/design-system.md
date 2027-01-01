@@ -1,10 +1,10 @@
 # Design System
 
 ```
-spec_version: 1.42.2
+spec_version: 1.42.3
 status: active
 created: 2026-06-13
-updated: 2026-12-30
+updated: 2027-01-01
 sources:
   - frontend/src/theme/tokens.css
   - frontend/src/theme/base.css
@@ -39,6 +39,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.42.3 | 2027-01-01 | **The page fade always ends on the newest address (#769).** §8.6: `app/RouteTransition.tsx` replaces `AnimatePresence`. The leaving page keeps its own address while it fades, the swap runs on a timer, and a routed redirect (`RouteRedirect`) does nothing once its page is leaving. Same fade, rise and timing. |
 | 1.42.2 | 2026-12-30 | A missing key is named in voice details and tooltips too; the Voices page shows the waiting or failed note as soon as one voice waits on that engine. |
 | 1.42.1 | 2026-12-30 | One helper (`utils/firstStart.ts`) words why a voice cannot be used; the chapter editor shows the waiting or failed note where the blocked banner sits. |
 | 1.42.0 | 2026-12-30 | Calm waiting note and amber failed note; voice pickers say why a voice is unusable in words; phone play buttons are 44px around the 28px circle; the voice search row shows the accent focus mark instead of the field shadow. |
@@ -463,7 +464,11 @@ This resolves the prior coverage gap (was demo-only). The `--pulse-duration` tok
 ### 8.6 Page entry motion (binding)
 
 A page or route gets exactly one entry animation: the shared route transition in `app/App.tsx`
-(`AnimatePresence` around a `.route-transition` wrapper keyed by `routeTransitionKey`). Its
+(`app/RouteTransition.tsx`: a `.route-transition` wrapper keyed by `routeTransitionKey`). The
+leaving page keeps the address it was opened with while it fades out; after 0.16s the page for
+the newest address mounts, whatever was asked for in between. A routed page redirects with
+`RouteRedirect`, never a bare `Navigate`: a page can first be drawn after the person has moved
+on, and its redirect must not take them back. Its
 reduced-motion handling lives in `App.tsx` and `base.css`. A page root never adds `.animate-in`
 (utilities.css) on top, which would play a second, longer fade on every navigation.
 `.animate-in` stays for in-page reveals: a card expanding, a selected profile switching, a create

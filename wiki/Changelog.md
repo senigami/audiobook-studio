@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2027-01-01 (small fixes after 2.0.1)
+
+- **Switching books quickly always lands on the book you clicked.** Clicking another book in the sidebar and then the first one again could leave an empty page.
+- **Progress reaches the end when a line is only punctuation,** a failed line you turn into a stage direction no longer keeps its chapter on Error, and XTTS goes back to retrying made-up words once a slow voice reads a line at normal length.
+- **Words you were offered back in Write stay on offer** when you type something else and leave before answering.
+
 ### [Changed] - 2027-01-01 (engines and plugins)
 
 - **Engine updates.** The Engines page now shows each engine's version before you add it, lists the engines that have a newer version, and updates them all with one button. Studio checks once a day when you open the page, or when you press **Check now**.
