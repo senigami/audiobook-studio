@@ -23,8 +23,9 @@ sources:
 
 ## 1. Per-book finishing settings
 
-- Stored as JSON in `projects.finishing_settings` (nullable; see `data-model.md`). The JSON carries
-  `version` (`FINISHING_SETTINGS_VERSION`, now 1). NULL, unreadable JSON, a value that fails
+- Stored as JSON in `finishing.json` in the book's folder (`projects/<id>/`), written whole under a
+  temporary name and renamed. No database column and no schema migration. The JSON carries
+  `version` (`FINISHING_SETTINGS_VERSION`, now 1). A missing file, unreadable JSON, a value that fails
   validation, or another version all read as the defaults; a warning is logged and nothing is
   rewritten until the next save.
 - `GET /api/projects/{id}/finishing` answers `{settings, presets}`. `PUT` takes a JSON body with

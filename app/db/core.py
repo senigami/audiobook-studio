@@ -166,8 +166,7 @@ def init_db():
                     cover_image_path TEXT,
                     description TEXT,
                     created_at REAL,
-                    updated_at REAL,
-                    finishing_settings TEXT
+                    updated_at REAL
                 )
             """)
             cursor.execute("PRAGMA table_info(projects)")

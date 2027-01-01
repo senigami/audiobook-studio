@@ -161,7 +161,7 @@ def api_get_project_finishing(project_id: str):
     project = get_project(project_id)
     if not project:
         return JSONResponse({"status": "error", "message": "Project not found"}, status_code=404)
-    return JSONResponse({"settings": get_project_finishing(project), "presets": list_export_presets()})
+    return JSONResponse({"settings": get_project_finishing(project_id), "presets": list_export_presets()})
 
 
 @router.put("/{project_id}/finishing")
@@ -171,7 +171,7 @@ async def api_update_project_finishing(project_id: str, request: Request):
     if not project:
         return JSONResponse({"status": "error", "message": "Project not found"}, status_code=404)
     try:
-        settings = save_project_finishing(project_id, {**get_project_finishing(project), **body})
+        settings = save_project_finishing(project_id, {**get_project_finishing(project_id), **body})
     except ValueError as exc:
         return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
     return JSONResponse({"status": "ok", "settings": settings})
@@ -321,7 +321,7 @@ def assemble_project(
     )
     update_job(jid, force_broadcast=True, status="queued", project_id=project_id, custom_title=book_title)
 
-    finishing = get_project_finishing(project)
+    finishing = get_project_finishing(project_id)
     preset = resolve_export_preset(finishing["export_preset"], finishing["custom"])
     # The default preset stays off the task, so a book with no settings runs as before.
     export_preset = None if preset["id"] == "m4b" else preset

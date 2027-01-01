@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from app.api.web import app
 from app.core.config import get_chapter_dir
 from app.db.chapters import create_chapter, update_chapter
-from app.db.projects import create_project, update_project
+from app.db.projects import create_project
+from app.storage.manager import get_storage_manager
 from app.orchestration.scheduler.orchestrator import TaskOrchestrator
 
 client = TestClient(app)
@@ -62,8 +63,17 @@ def test_settings_for_a_missing_book_are_not_found(clean_db):
 
 def test_stored_settings_from_another_version_read_as_the_defaults(clean_db):
     pid = create_project("Book")
-    update_project(pid, finishing_settings='{"version": 99, "export_preset": "acx"}')
+    root = get_storage_manager().get_project_context(pid).root
+    (root / "finishing.json").write_text('{"version": 99, "export_preset": "acx"}', encoding="utf-8")
     assert client.get(f"/api/projects/{pid}/finishing").json()["settings"]["export_preset"] == "m4b"
+
+
+def test_settings_are_kept_in_the_books_own_folder(clean_db):
+    pid = create_project("Book")
+    client.put(f"/api/projects/{pid}/finishing", json={"export_preset": "podcast"})
+    root = get_storage_manager().get_project_context(pid).root
+    assert '"version": 1' in (root / "finishing.json").read_text(encoding="utf-8")
+    assert [p.name for p in root.iterdir() if p.name.endswith(".tmp")] == []
 
 
 def test_a_book_with_no_settings_assembles_an_m4b_with_no_preset(clean_db, monkeypatch):

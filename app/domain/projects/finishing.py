@@ -1,13 +1,16 @@
 """Per-book audio finishing and export settings.
 
-Stored as versioned JSON in ``projects.finishing_settings``; a book that has
-none assembles exactly as it always did.
+Stored as versioned JSON in ``finishing.json`` in the book's folder; a book
+that has none assembles exactly as it always did.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
+import tempfile
+from pathlib import Path
 from typing import Any
 
 from app.engines.export_presets import (
@@ -20,6 +23,7 @@ from app.engines.export_presets import (
 logger = logging.getLogger(__name__)
 
 FINISHING_SETTINGS_VERSION = 1
+FINISHING_FILENAME = "finishing.json"
 
 
 def default_finishing_settings() -> dict[str, Any]:
@@ -47,7 +51,7 @@ def validate_finishing_settings(data: Any) -> dict[str, Any]:
 
 
 def parse_finishing_settings(raw: str | None) -> dict[str, Any]:
-    """Settings stored on a project row; defaults when absent, unreadable or from another version."""
+    """Stored settings as clean settings; defaults when absent, unreadable or from another version."""
     if not raw:
         return default_finishing_settings()
     try:
@@ -60,13 +64,32 @@ def parse_finishing_settings(raw: str | None) -> dict[str, Any]:
         return default_finishing_settings()
 
 
-def get_project_finishing(project: dict[str, Any]) -> dict[str, Any]:
-    return parse_finishing_settings(project.get("finishing_settings"))
+def _finishing_path(project_id: str) -> Path:
+    from app.storage.manager import get_storage_manager  # noqa: PLC0415
+    from app.utils.pathing import secure_join_flat  # noqa: PLC0415
+
+    return secure_join_flat(get_storage_manager().get_project_context(project_id).root, FINISHING_FILENAME)
+
+
+def get_project_finishing(project_id: str) -> dict[str, Any]:
+    try:
+        raw = _finishing_path(project_id).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        raw = None
+    return parse_finishing_settings(raw)
 
 
 def save_project_finishing(project_id: str, data: Any) -> dict[str, Any]:
-    from app.db.projects import update_project  # noqa: PLC0415
-
     settings = validate_finishing_settings(data)
-    update_project(project_id, finishing_settings=json.dumps(settings))
+    path = _finishing_path(project_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Written whole under another name, so a crash never leaves half a file.
+    fd, tmp = tempfile.mkstemp(prefix=".finishing_", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(settings, handle)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
     return settings
