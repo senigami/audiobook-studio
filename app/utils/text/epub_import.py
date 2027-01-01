@@ -184,6 +184,9 @@ def _read_book(archive: _Archive) -> EpubBook:
         entries = _ncx_entries(archive, ncx_path)
     in_spine = set(spine)
     entries = [entry for entry in entries if entry[1] in in_spine]
+    # Checked before any text is read or cut, so a hostile list costs nothing.
+    if len(entries) > MAX_EPUB_CHAPTERS:
+        raise UnreadableManuscriptError(_TOO_LARGE)
 
     documents = {
         path: _parse_document(archive.read(path, MAX_EPUB_DOCUMENT_BYTES, counts_as_text=True))
@@ -391,11 +394,13 @@ def _split_by_entries(
     """
     order = {path: index for index, path in enumerate(spine)}
     points: list[tuple[int, int, str]] = []
+    seen: set[tuple[int, int]] = set()
     for label, path, fragment in entries:
         offset = documents[path].anchors.get(fragment, 0) if fragment else 0
         point = (order[path], offset)
-        if any(existing[:2] == point for existing in points):
+        if point in seen:
             continue
+        seen.add(point)
         points.append((order[path], offset, label))
     points.sort(key=lambda point: point[:2])
 

@@ -209,6 +209,33 @@ def test_an_upload_over_the_limit_is_refused_before_it_is_opened(monkeypatch):
         epub_to_chapters(three_file_book())
 
 
+def _book_with_entries(count: int, *, distinct: bool) -> bytes:
+    body = "".join(f'<h2 id="c{i}">H{i}</h2><p>Body {i}.</p>' for i in range(count))
+    links = [(f"Entry {i}", f"book.xhtml#c{i if distinct else 0}") for i in range(count)]
+    return make_epub({
+        "OEBPS/book.xhtml": xhtml(body),
+        "OEBPS/content.opf": opf({"book.xhtml": ""}, nav="nav.xhtml"),
+        "OEBPS/nav.xhtml": nav_doc(links),
+    })
+
+
+def test_a_contents_list_over_the_limit_is_refused_before_the_book_is_cut(monkeypatch):
+    # Three entries for one place would cut into a single chapter, under the limit;
+    # the list itself is what is counted.
+    monkeypatch.setattr(epub_import, "MAX_EPUB_CHAPTERS", 2)
+    monkeypatch.setattr(epub_import, "_split_by_entries", lambda *a, **k: pytest.fail("the book was cut"))
+    with pytest.raises(UnreadableManuscriptError, match="too large"):
+        epub_to_chapters(_book_with_entries(3, distinct=False))
+
+
+def test_a_long_contents_list_keeps_every_distinct_entry_in_order():
+    book = epub_to_chapters(_book_with_entries(300, distinct=True))
+
+    assert len(book.chapters) == 300
+    assert book.chapters[299].title == "Entry 299"
+    assert book.chapters[299].text == "H299\n\nBody 299."
+
+
 def test_a_copy_protected_book_says_so():
     encryption = (
         '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">'
