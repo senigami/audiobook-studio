@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - **Switching books quickly always lands on the book you clicked.** Clicking another book in the sidebar and then the first one again could leave an empty page.
 - **Progress reaches the end when a line is only punctuation,** a failed line you turn into a stage direction no longer keeps its chapter on Error, and XTTS goes back to retrying made-up words once a slow voice reads a line at normal length.
 - **The production tally starts at zero.** An engine's own check no longer counts as words you rendered.
+- **Cast with a chapter open in two tabs:** a change to a repeated word can no longer land on another copy of it, and Undo says "Nothing to undo" when the other tab already removed the cue.
 - **Words you were offered back in Write stay on offer** when you type something else and leave before answering.
 
 ### [Changed] - 2027-01-01 (engines and plugins)

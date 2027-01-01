@@ -14,10 +14,18 @@ export interface PaintedAt {
   endText: string;
   /** The lines and offsets as the person saw them. */
   range: ScriptRangeAssignment;
+  /** Every letter of the chapter before the painted words, as one number. */
+  lead: number;
 }
 
 const letters = (text: string) => Array.from(text).filter((c) => !/\s/.test(c));
 const inOrder = (spans: ScriptSpan[]) => [...spans].sort((a, b) => a.order_index - b.order_index);
+
+function hashOf(chars: string[]): number {
+  let hash = 0;
+  for (const char of chars) hash = (Math.imul(hash, 31) + (char.codePointAt(0) ?? 0)) | 0;
+  return hash;
+}
 
 export function paintedAt(range: ScriptRangeAssignment, spans: ScriptSpan[]): PaintedAt | null {
   const all: string[] = [];
@@ -48,6 +56,7 @@ export function paintedAt(range: ScriptRangeAssignment, spans: ScriptSpan[]): Pa
   return {
     start, end, words: all.slice(start, end).join(''), text: text.trim(), startText, endText,
     range: { start_span_id, start_offset, end_span_id, end_offset },
+    lead: hashOf(all.slice(0, start)),
   };
 }
 
@@ -84,7 +93,14 @@ export function locate(painted: PaintedAt, spans: ScriptSpan[]): PaintedAt | nul
   }
   const range = rangeAt(painted.start, painted.end, spans);
   const moved = range && paintedAt(range, spans);
-  return moved && moved.words === painted.words ? moved : null;
+  if (!moved || moved.words !== painted.words) return null;
+  // Text added or removed earlier shifts every position after it. The same
+  // words at the old position are then another copy, unless there is only one.
+  if (moved.lead !== painted.lead) {
+    const chapter = inOrder(spans).flatMap((span) => letters(span.text)).join('');
+    if (chapter.indexOf(painted.words) !== chapter.lastIndexOf(painted.words)) return null;
+  }
+  return moved;
 }
 
 /**

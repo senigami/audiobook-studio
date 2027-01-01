@@ -65,6 +65,41 @@ describe('a change to a repeated line, after text was added earlier', () => {
     expect(written()).toEqual(['l4']);
   });
 
+  /** The other tab split the clicked line as well, so its id and text no longer say where it is. */
+  const split = (now: ScriptSpan[], id: string, at: number) => now.flatMap((span) => (span.id === id ? [
+    { ...span, text: span.text.slice(0, at) },
+    { ...span, id: `${id}b`, text: span.text.slice(at), order_index: span.order_index + 0.5 },
+  ] : [span]));
+
+  it('words on a line that changed as well are refused, never put on another copy', async () => {
+    const seen = seenLines();
+    const { collector, callbacks } = setup(split(added(seen), 'l4', 1));
+    collector.enqueueRangeAssign({ ...word, ...none, character_id: 'anna' }, seen);
+    await collector.flush();
+
+    expect(written()).toEqual([]);
+    expect(callbacks.onError).toHaveBeenCalledWith(null, [expect.objectContaining({ words: 'No.' })]);
+  });
+
+  it('words that appear once are still found when earlier text changed without moving them', async () => {
+    const seen = seenLines();
+    const retyped = seen.map((span) => (span.id === 'l1' ? { ...span, text: 'Yep.' } : span));
+    const { collector } = setup(split(retyped, 'l5', 1));
+    collector.enqueueRangeAssign({ ...word, start_span_id: 'l5', end_span_id: 'l5', ...none, character_id: 'anna' }, seen);
+    await collector.flush();
+
+    expect(written()).toEqual(['l5']);
+  });
+
+  it('repeated words on a line split by an earlier paint are still found by position', async () => {
+    const seen = lines([['l1', 'No.'], ['l2', 'Hm. No. No.']]);
+    const { collector } = setup(split(seen, 'l2', 4));
+    collector.enqueueRangeAssign({ start_span_id: 'l2', start_offset: 8, end_span_id: 'l2', end_offset: 11, ...none, character_id: 'anna' }, seen);
+    await collector.flush();
+
+    expect(written()).toEqual(['l2b']);
+  });
+
   it('a cue still turns the stage direction clicked back into speech', async () => {
     const seen = seenLines(stageDirectionData());
     const { collector } = setup(added(seen));

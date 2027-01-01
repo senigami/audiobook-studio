@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.26
+spec_version: 1.29.27
 status: active
 created: 2026-06-13
 updated: 2027-01-01
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.27 | 2027-01-01 | **Repeated words and an empty Undo in Cast (#749).** When the clicked line has changed and the text before it has changed too, a paint on words that appear more than once in the chapter is refused with the usual message, because position alone could pick another copy. Undo of a removal that took no cue away (another tab removed it first) says "Nothing to undo". |
 | 1.29.26 | 2027-01-01 | **The production tally leaves out engine checks (#755).** `get_render_stats` skips samples of type `verification`, so a new install shows no words before anything is rendered. Calibration still reads them. |
 | 1.29.25 | 2027-01-01 | **An unanswered offer has its own slot (#802).** Unsaved words that are only offered ("Bring them back") are kept apart from the current draft, so typing something else and leaving keeps both. Accepting the offer makes it the draft. |
 | 1.29.24 | 2026-12-31 | **One message at a time (#737).** On a phone, and while a cue editor is open, only the newest message shows; the editor keeps the place it opened in. The bottom player names a single line by its number (#761). Side panels inside a page are named sections and headings run in order (#719). |

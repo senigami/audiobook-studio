@@ -425,6 +425,11 @@ const CastToolBody: React.FC = () => {
         await removal;
         // Paints made since are sent first, so this cannot cross them.
         await flushAssignments?.();
+        // The cue was already gone when the removal saved (taken off somewhere else).
+        if (saved && removed.length === 0) {
+          emitToast('Nothing to undo');
+          return;
+        }
         const { restored, refusal } = await restoreCues(chapter as string, removed, (saved) => markSavedOutside(chapter as string, saved));
         if (restored > 0) await loadChapter('undo-cue-removal');
         if (refusal) emitToast(restored > 0 ? 'Some words were left as they are.' : refusal, undefined, { tone: 'error' });
