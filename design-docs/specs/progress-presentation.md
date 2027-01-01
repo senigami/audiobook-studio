@@ -1,8 +1,8 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.6
-updated: 2026-12-31
+spec_version: 1.17.7
+updated: 2027-01-01
 status: active
 sources:
   - app/api/ws.py
@@ -43,6 +43,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.7 | 2027-01-01 | **A line with nothing to say counts as done (#802).** In a job for chosen lines, a line that is only punctuation is saved as silence with no `[START_SEGMENT]`. Its `[SEGMENT_SAVED]` is credited by its file name (the line id), once, so the job's progress reaches its total. |
 | 1.17.6 | 2026-12-31 | **Progress of a job for chosen lines (#762).** The server weighs the job's own lines by length and credits each at `[SEGMENT_SAVED]`; one line's percent is never published as the job's. That progress reaches the page on `chapters.progress`, which a segment-scoped job sends only when it carries `total_render_weight`. It never sends a render group count, so the page does not take it for a chapter render. |
 | 1.17.5 | 2026-12-31 | **What counts as already done, and as speed (#657, #698, #782, #783).** The dispatch estimate leaves out only the lines the task's own reuse check keeps, so a forced re-render has a countdown; a chapter line sent to render starts at 0 whatever its row says. XTTS render time starts at `[START_SYNTHESIS]`, so a model load or a wait for another line is never recorded as speed, and a check that loads the model records none. A finished row stays under Processing Now for at most 2 seconds, with no cancel button, and the heading counts its cards. |
 | 1.17.4 | 2026-12-30 | A bar with no end time (queued, or running before any estimate) starts its lane clock when the first estimate arrives, so time spent waiting never counts as progress (#781). |

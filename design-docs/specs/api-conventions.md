@@ -1,9 +1,9 @@
 # API Conventions
 
 ```
-spec_version: 1.9.0
+spec_version: 1.9.1
 status: active
-updated: 2026-12-27
+updated: 2027-01-01
 sources:
   - app/api/web.py
   - app/api/tts_api.py
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.9.1 | 2027-01-01 | **Failed lines count only spoken lines (#802).** `failed_segments_count` on a chapter and `failed_lines` in `needs_attention` leave out a failed line that is now a stage direction; a chapter whose only failure was such a line is not listed. |
 | 1.9.0 | 2026-12-29 | **`GET /api/projects` adds `needs_attention`** to each project: `[{chapter_id, title, failed_lines, total_lines, failed_at}]`. Generation routes answer 503 while engines are still starting. |
 | 1.8.0 | 2026-12-27 | **`POST /api/projects/{id}/assemble` takes `allow_stale_ids` (#575).** See §2. |
 | 1.7.1 | 2026-12-27 | Corrections: `artifact.mp3`, path helper behavior, `jobs_snapshot` wire shape, source references. |

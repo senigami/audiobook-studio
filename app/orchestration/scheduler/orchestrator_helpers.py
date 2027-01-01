@@ -1128,6 +1128,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         active_seg_id = [None]
         active_seg_progress = [0.0]
         active_render_group_index = [0]
+        unannounced_saved_ids: set[str] = set()
         max_progress = [0.0]
         group_index_by_leader: dict[str, int] = {}
 
@@ -1882,8 +1883,19 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                                 sids = i
                                 break
 
-                    if not script and active_seg_id[0] in id_to_weight:
-                        completed_weight[0] += id_to_weight[active_seg_id[0]]
+                    # A line with nothing to say is saved as silence with no
+                    # start marker, so it is known only by its file name.
+                    line_job_saved_id = None
+                    if not script:
+                        saved_stem = Path(saved_path).stem
+                        if active_seg_id[0] in id_to_weight:
+                            line_job_saved_id = active_seg_id[0]
+                        elif active_seg_id[0] is None and saved_stem in id_to_weight and saved_stem not in unannounced_saved_ids:
+                            unannounced_saved_ids.add(saved_stem)
+                            line_job_saved_id = saved_stem
+
+                    if line_job_saved_id is not None:
+                        completed_weight[0] += id_to_weight[line_job_saved_id]
                         active_seg_id[0] = None
                         active_seg_progress[0] = 0.0
                         self._publish(

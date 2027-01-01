@@ -1,10 +1,10 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.24
+spec_version: 1.29.25
 status: active
 created: 2026-06-13
-updated: 2026-12-30
+updated: 2027-01-01
 sources:
   - frontend/src/app/App.tsx
   - frontend/src/app/layout/AppShell.tsx
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.25 | 2027-01-01 | **An unanswered offer has its own slot (#802).** Unsaved words that are only offered ("Bring them back") are kept apart from the current draft, so typing something else and leaving keeps both. Accepting the offer makes it the draft. |
 | 1.29.24 | 2026-12-31 | **One message at a time (#737).** On a phone, and while a cue editor is open, only the newest message shows; the editor keeps the place it opened in. The bottom player names a single line by its number (#761). Side panels inside a page are named sections and headings run in order (#719). |
 | 1.29.23 | 2026-12-31 | **A play message never moves the text.** Write shows it in the header row, Revise under the line over the gap (the mouse passes through it), and Revise's editor in the status's place. A server that refuses a line's audio with a `message` has that message shown. |
 | 1.29.22 | 2026-12-31 | **Unsaved Write text is kept (#732, #733, #774, #777).** Text not known to be saved stays in the browser until it is. Opening the chapter shows it when the stored text has not moved on, and offers it when it has. A left chapter's text is sent every 2 seconds until Studio answers. After Cancel in the Play dialog nothing is sent on leaving. The browser asks before closing while an edit cannot save by itself. The status bar reports Write's real save state. |
@@ -319,7 +320,7 @@ Studio is the chapter editing and per-line voice assignment workspace.
 - A failed render shows an error on that line and plays nothing. Leaving the mode or the chapter starts no audio later.
 - Option+Space (matched on `event.code`) plays the line being edited or focused, or the paragraph with the caret, and types nothing.
 - The editor's status reads "Changed. Play renders it first.", "Rendering this line…", "Playing", "Ready to play", or "Not rendered. Play renders it first." Play saves a changed line first and keeps the editor open, with the focus and typing still in the line; a line that has to be split closes the editor and plays its pieces.
-- **Unsaved text** (`lib/unsentText.ts`): on leaving the chapter or closing the page, text that differs from the last known saved text is written to `localStorage` with the revision it started from and any texts sent without an answer. Any later save of that chapter removes it. On opening, equal text is dropped; an unmoved revision (or a stored text that is one of the sent ones) puts it in the box with "Use saved text"; otherwise it is only offered. A person who confirms "Switch anyway" loses the edit, as the dialog says.
+- **Unsaved text** (`lib/unsentText.ts`): on leaving the chapter or closing the page, text that differs from the last known saved text is written to `localStorage` with the revision it started from and any texts sent without an answer. Any later save of that chapter removes it. On opening, equal text is dropped; an unmoved revision (or a stored text that is one of the sent ones) puts it in the box with "Use saved text"; otherwise it is only offered, and moves to its own `localStorage` slot (`studio-unsent-offer:<chapter id>`) so a later draft or save of other text never replaces it; it goes when the person takes it or the chapter's saved text equals it. A person who confirms "Switch anyway" loses the edit, as the dialog says.
 - In Write, Play saves a changed draft first. It opens the preview ("Commit and Play") only when voice assignments would be lost, and a refused save (409) keeps the draft and plays nothing. Text typed during the check is checked too. Until that save lands, leaving the chapter or closing the tab still saves the draft, in a chapter that has audio as well, unless the person pressed Cancel; if that drops a line's character, a message names the line, at once or when Write next opens that chapter after a closed tab (best effort), and autosave waits for a save in flight before sending newer text.
 - A message about a line that did not render or play never changes where any line sits: Write puts it in the header row, Revise over the gap under the line with the mouse passing through, and Revise's editor where its status goes. When the server refuses the audio and gives a `message`, that is the text shown.
 - A line is asked to render once: another press before the job shows in the queue waits on the same request, and a held Option+Space counts as one press. If the job then leaves the queue with no result, Play reads the lines again and plays the line if it has audio, else shows the render error. If a line's audio file is gone (older books shared one file between lines), Play says so, the editor reads "Not rendered", and the next press renders it.

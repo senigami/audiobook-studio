@@ -42,7 +42,7 @@ class _Orchestrator(OrchestratorHelpersMixin):
         self.published.append(kwargs)
 
 
-def _lines(*lengths: int) -> tuple[str, list[str]]:
+def _lines(*lengths: int, texts: dict[int, str] | None = None) -> tuple[str, list[str]]:
     run_schema_migrations()
     token = uuid.uuid4().hex[:8]
     chapter_id = create_chapter(create_project("P-762", "/tmp"), "C-762")
@@ -53,15 +53,19 @@ def _lines(*lengths: int) -> tuple[str, list[str]]:
                 "INSERT INTO chapter_segments (id, chapter_id, segment_order, text_content, text_hash,"
                 " start_offset, end_offset, speaker_profile_name, audio_status)"
                 " VALUES (?, ?, ?, ?, 'x', ?, ?, 'narrator', 'done')",
-                (line_id, chapter_id, order, "a" * length, order * 1000, order * 1000 + length),
+                (line_id, chapter_id, order, (texts or {}).get(order, "a" * length), order * 1000, order * 1000 + length),
             )
         conn.commit()
     return chapter_id, ids
 
 
-def _progress_of_a_job(chapter_id: str, chosen: list[str]) -> list[float]:
+def _progress_of_a_job(chapter_id: str, chosen: list[str], silent: tuple[str, ...] = ()) -> list[float]:
     stream = []
     for line_id in chosen:
+        if line_id in silent:
+            # What the handler sends for a line with nothing to say: the saved file only.
+            stream += [f"[SEGMENT_SAVED] /tmp/{line_id}.wav\n"]
+            continue
         stream += [f"[START_SEGMENT] {line_id}\n", "[PROGRESS] 50%\n", "[PROGRESS] 100%\n",
                    f"[SEGMENT_SAVED] /tmp/{line_id}.wav\n"]
 
@@ -92,6 +96,12 @@ def test_progress_counts_the_jobs_own_lines_by_length():
 
     # The long first line is not in the job, and the rows' old "done" is not progress.
     assert _progress_of_a_job(chapter_id, ids[1:]) == [0.0, 0.1, 0.2, 0.3, 0.4, 0.7, 0.99]
+
+
+def test_a_line_with_nothing_to_say_counts_as_done_when_its_silence_is_saved():
+    chapter_id, ids = _lines(20, 5, 75, texts={1: "\u2026 \u2026 \u2026"})
+
+    assert _progress_of_a_job(chapter_id, ids, silent=(ids[1],)) == [0.0, 0.1, 0.2, 0.25, 0.625, 0.99]
 
 
 def test_a_job_whose_lines_are_unknown_never_shows_one_lines_percent():

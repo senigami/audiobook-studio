@@ -242,11 +242,14 @@ def _without_made_up_speech(synthesize, text: str, speed: float, voice_key: str)
     like an extra word can be the line's real ending.
     """
     take = synthesize()
-    if len(text) > _LONG_TAKE_MAX_CHARS or _slow_voice_lines.get(voice_key, 0) >= _SLOW_VOICE_AFTER:
+    if len(text) > _LONG_TAKE_MAX_CHARS:
         return take
     limit = _longest_plausible_seconds(text, speed) * SAMPLE_RATE
     if len(take) <= limit:
+        # A normal take clears the slow mark too: the voice may have new samples.
         _slow_voice_lines.pop(voice_key, None)
+        return take
+    if _slow_voice_lines.get(voice_key, 0) >= _SLOW_VOICE_AFTER:
         return take
     # A take cut off early is no better than a long one that says the whole line.
     shortest = min(limit, len(text) / 30 / max(speed, 0.1) * SAMPLE_RATE)
