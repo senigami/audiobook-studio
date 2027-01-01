@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.24.0
+spec_version: 1.25.0
 updated: 2027-01-01
 status: active
 sources:
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.25.0 | 2027-01-01 | **Plugin updates (#741).** The Engines page lists installed plugins whose reviewed version is newer, with **Update** per row and **Update All**; "Available to add" rows show their version. New section "Plugin updates"; new TTS Server route `POST /plugins/update`; new Studio routes `GET /api/engines/updates`, `POST /api/engines/updates/check`, `POST /api/engines/{id}/update`. Registry entries may carry an optional `whats_new` text (additive, `registry_version` stays `"1.0"`). Tests: `tests/engines/test_plugin_updates.py`, `tests/tts_server/test_plugin_update_e2e.py`, `frontend/tests/unit/pages/Engines/PluginUpdates.test.tsx`. |
 | 1.24.0 | 2027-01-01 | **A failed first check can be dismissed (#764).** The "couldn't get ready" callout on the Engines page has **Leave it off** beside **Try again**. It sends `PUT /api/engines/{id}/settings` with `{"enabled": false}`, the same saved choice as the switch, so the callout goes away, stays away after a restart, and first start no longer checks that engine; switching it on later works as before. UI only, no route change. Tests: `frontend/tests/unit/pages/Engines/EnginesPanelFirstStart.test.tsx`, `tests/engines/test_first_start.py::test_leaving_a_failed_engine_off_hides_its_failed_check_across_restarts`. |
 | 1.23.0 | 2027-01-01 | **The engine test audio lives in plugin data (#647).** The SDK (1.7) writes `run_test` audio to `PLUGIN_DATA_DIR/<engine_id>/test_output.wav`, beside `last_test.json`, and leaves the plugin folder untouched. `POST /api/engines/{id}/test` and `GET /api/engines/{id}/test/audio` read it there (`app/engines/test_metadata.py`, `engine_test_audio_path`) and fall back to the plugin folder's `assets/test_output.wav` only when plugin data has none (an engine on an older SDK). Uninstall deletes it with `last_test.json`. Still to do outside this repo: ElevenLabs and Voxtral switch to `test_output_path()` and their registry pins move. |
 | 1.22.2 | 2026-12-31 | First start also checks an engine that is on but lost its verification (an update brings a new version), and leaves its switch alone. XTTS 1.0.2: a line of 120 characters or fewer that runs longer than `1.5 + characters / 10` seconds is said again, at most twice, keeping the first plausible or else the shortest take; a voice whose takes all run equally long is slow and is left alone (#790). |
@@ -116,6 +117,7 @@ Ownership split — these boundaries MUST NOT bleed into each other:
 | POST | `/plugins/preview` | Inspect a staged plugin before confirming |
 | POST | `/plugins/preview_github` | Clone and inspect a GitHub plugin repository before confirming |
 | POST | `/plugins/confirm/{token}` | Promote staged plugin to active |
+| POST | `/plugins/update` | Replace an installed plugin with a pinned commit (`engine_id`, `git_url`, `commit`); see "Plugin updates" |
 | DELETE | `/plugins/staging/{token}` | Discard a staged import |
 | GET | `/engines/{id}/requirements` | List missing pip deps for an engine |
 | GET | `/engines/{id}/voices` | An engine's own voices (engines declaring `stock_voices`); 404 otherwise |
@@ -324,9 +326,12 @@ previous crash are deleted during boot before plugin discovery runs.
 **MUST NOT:** The staging directory path MUST NOT be exposed to the plugin's own code
 during the validation phase.
 
-Open GitHub topic search/browse and richer installed-plugin update/pull UX are post-v2
-unless explicitly promoted. They MUST NOT be treated as prerequisites for the release
-registry or pasted-URL install path.
+Open GitHub topic search/browse is post-v2 unless explicitly promoted. It MUST NOT be
+treated as a prerequisite for the release registry or pasted-URL install path.
+
+An `.update_backup_<folder>` directory left by an interrupted update is resolved in the
+same sweep: when the plugin folder has no `manifest.json` the backup is renamed back,
+otherwise the backup is deleted.
 
 ### Official registry file
 
@@ -336,6 +341,47 @@ project, and the entry pins an exact commit. An entry that fails either makes th
 whole file invalid; the route then answers 500 and a pasted official URL falls back to
 the community install path (consent dialog, no pin). See the 1.7.0 changelog row for
 the entry fields and the pinned-staging behaviour.
+
+### Plugin updates
+
+**Where a newer version comes from.** Only the reviewed registry. Studio downloads the
+released copy of `official_registry.json` from this project's repository (`main`
+branch, `app/engines/plugin_updates.py`, `REMOTE_REGISTRY_URL`) and stores it in app
+settings under `plugin_update_check` (record `version` 1: `attempted_at`, `checked_at`,
+`registry`, `failed`). The download passes the same checks as the shipped file (owned
+repository, exact commit) when it is stored and again each time it is read; a copy that
+fails is ignored. The list in force (`get_official_registry`) is the shipped file with
+an entry replaced when the downloaded one has a higher `version` and its `min_studio`,
+if any, is not above this Studio; reviewed engines the shipped file lacks are added. So
+a new install and an update get the same pinned commit.
+
+**When it downloads.** `POST /api/engines/updates/check` downloads when 24 hours have
+passed since the last attempt (a failed attempt counts), or at once with
+`{"force": true}` (Check now). The Engines page calls it once when it opens. Nothing
+downloads at import, at boot or on a timer, and `GET /api/engines/updates` never
+downloads. Both answer `{status_version: 1, updates: [{engine_id, name,
+installed_version, available_version, whats_new}], checked_at, last_check_failed}`;
+the check adds `downloaded`. Community plugins and bundled engines are never listed:
+a community plugin has no reviewed version, and bundled engines update with Studio.
+
+**Updating.** `POST /api/engines/{id}/update` answers 404 when the engine has no
+update and 409 while any job is active, then calls the TTS Server's
+`POST /plugins/update` with the entry's `repo_url` and `commit`. The server refuses a
+bundled engine (403), an engine that is not installed (404), and any update while a
+synthesis is running (409). It stages the pinned commit exactly as an install does,
+refuses a checkout whose manifest names another engine (400), and refuses one whose
+requirements are not already satisfied (409): new packages are only installed through
+the reviewed install dialog, so such an update means uninstall and add again. It then
+shuts the old engine down, renames its folder to `.update_backup_<folder>`, renames the
+staged checkout into place and loads it. If the new version does not load, the new
+folder is removed, the backup is renamed back and the old version is loaded again
+(500, "The update failed, so the version you had was put back."). Settings, keys and
+voices live in `plugin_data/<id>/` and are not touched. The passed check is tied to
+the plugin version, so an updated engine is unverified; the page runs the check again
+for an engine that had passed.
+
+**MUST NOT:** An update MUST NOT install code from anywhere but the commit the
+registry in force pins, and MUST NOT run while a synthesis is running.
 
 ---
 

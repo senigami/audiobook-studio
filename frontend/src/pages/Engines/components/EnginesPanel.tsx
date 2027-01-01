@@ -17,6 +17,8 @@ import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
 import { useStudioSocketConnection } from '@/hooks/useStudioSocketConnection';
 import { NoEngineBanner } from '@/pages/Engines/components/NoEngineBanner';
 import { ServerDiagnostics } from '@/pages/Engines/components/ServerDiagnostics';
+import { PluginUpdatesFootnote, PluginUpdatesGroup } from '@/pages/Engines/components/PluginUpdates';
+import { usePluginUpdates } from '@/pages/Engines/components/usePluginUpdates';
 
 interface EnginesPanelProps {
   onShowNotification?: (message: string) => void;
@@ -126,6 +128,13 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
       Promise.resolve(onRefresh?.()),
     ]);
   };
+
+  const updates = usePluginUpdates({
+    engines,
+    ready: startupReady,
+    onChanged: refreshAppState,
+    onListChanged: () => setRegistryKey((key) => key + 1),
+  });
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -432,7 +441,14 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
       {/* Same rule and wording as the app-wide banner, from this page's live list (#568). */}
       <EngineVerifyNotice engines={engines} onRefresh={refreshAppState} onEnginesPage />
 
-      <SettingsGroup id="engines-installed" title="Installed" focusableHeading>
+      <PluginUpdatesGroup model={updates} engines={engines} />
+
+      <SettingsGroup
+        id="engines-installed"
+        title="Installed"
+        focusableHeading
+        footnote={engines.length > 0 && updates.status ? <PluginUpdatesFootnote model={updates} /> : undefined}
+      >
         {engines.length === 0 ? (
           error
             ? <SettingsRow title="Couldn't load your engines" description="Refresh plugins from the More menu to try again." />

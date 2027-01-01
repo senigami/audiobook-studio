@@ -181,6 +181,10 @@ class RemoteBridgeHandler:
             return self._get_tts_client().preview_github_plugin(git_url)
         return self._get_tts_client().preview_github_plugin(git_url, commit=commit)
 
+    def update_plugin(self, engine_id: str, git_url: str, commit: str) -> dict[str, Any]:
+        """Replace an installed plugin with a pinned commit via TTS Server."""
+        return self._get_tts_client().update_plugin(engine_id, git_url, commit)
+
     def confirm_plugin_import(self, token: str) -> dict[str, Any]:
         """Complete a staged plugin import."""
         return self._get_tts_client().confirm_plugin_import(token)

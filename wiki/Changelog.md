@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### [Changed] - 2027-01-01 (engines and plugins)
 
+- **Engine updates.** The Engines page now shows each engine's version before you add it, lists the engines that have a newer version, and updates them all with one button. Studio checks once a day when you open the page, or when you press **Check now**.
 - **You can dismiss "XTTS (Local) couldn't get ready".** If you only use cloud voices, press **Leave it off** beside **Try again** on the Engines page. The message stays away, and you can still switch XTTS on later.
 - **An engine's test audio is kept with its data, not in its program folder.** Run Test now saves its sound in `plugin_data/<engine>/`, so reinstalling or updating an engine never loses or overwrites anything inside the engine's own folder. For plugin authors: write the test audio to `self.test_output_path()` (plugin SDK 1.7).
 

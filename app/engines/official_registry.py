@@ -34,7 +34,7 @@ _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 _REPO_PATH_RE = re.compile(r"^/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 
 _REQUIRED_TEXT = ("id", "name", "summary", "trust_level", "repo_url", "commit", "version")
-_OPTIONAL_TEXT = ("homepage", "docs_url", "icon", "min_studio")
+_OPTIONAL_TEXT = ("homepage", "docs_url", "icon", "min_studio", "whats_new")
 _OPTIONAL_TEXT_LISTS = ("tags", "compatibility", "requirements")
 
 
@@ -111,26 +111,74 @@ def load_registry(path: Path | None = None) -> list[dict[str, Any]]:
         raise RegistryError(f"{path.name}: cannot read registry file ({type(exc).__name__})") from exc
 
     try:
-        if not isinstance(document, dict):
-            raise RegistryError("the document must be a JSON object")
-        if document.get("registry_version") != REGISTRY_VERSION:
-            raise RegistryError(
-                f"registry_version must be {REGISTRY_VERSION!r}, found {document.get('registry_version')!r}"
-            )
-        plugins = document.get("plugins")
-        if not isinstance(plugins, list):
-            raise RegistryError("plugins must be a list")
-        seen_ids: set[str] = set()
-        for index, entry in enumerate(plugins):
-            _check_entry(entry, index, seen_ids)
+        return validate_registry_document(document)
     except RegistryError as exc:
         raise RegistryError(f"{path.name}: {exc}") from None
+
+
+def validate_registry_document(document: Any) -> list[dict[str, Any]]:
+    """Check a parsed registry document, from the shipped file or a downloaded copy, and return its entries."""
+    if not isinstance(document, dict):
+        raise RegistryError("the document must be a JSON object")
+    if document.get("registry_version") != REGISTRY_VERSION:
+        raise RegistryError(
+            f"registry_version must be {REGISTRY_VERSION!r}, found {document.get('registry_version')!r}"
+        )
+    plugins = document.get("plugins")
+    if not isinstance(plugins, list):
+        raise RegistryError("plugins must be a list")
+    seen_ids: set[str] = set()
+    for index, entry in enumerate(plugins):
+        _check_entry(entry, index, seen_ids)
     return plugins
 
 
+def version_tuple(value: Any) -> tuple[int, int, int] | None:
+    """``MAJOR.MINOR.PATCH`` as a comparable tuple, or None for any other text."""
+    if not isinstance(value, str) or not _VERSION_RE.fullmatch(value.strip()):
+        return None
+    major, minor, patch = (int(part) for part in value.strip().split("."))
+    return major, minor, patch
+
+
+def _runs_on_this_studio(entry: dict[str, Any]) -> bool:
+    from app.version import STUDIO_VERSION  # noqa: PLC0415
+
+    needed = entry.get("min_studio")
+    if not needed:
+        return True
+    needed_version, running = version_tuple(needed), version_tuple(STUDIO_VERSION)
+    return needed_version is not None and running is not None and needed_version <= running
+
+
+def merge_newer_entries(shipped: list[dict[str, Any]], newer: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The shipped list with each entry replaced by a newer reviewed version, plus reviewed engines it lacks.
+
+    An entry from ``newer`` is used only when this Studio can run it
+    (``min_studio``) and its version is above the shipped one, so a Studio
+    update is never held back by an older downloaded list.
+    """
+    usable = {e["id"]: e for e in newer if _runs_on_this_studio(e)}
+    merged = []
+    for entry in shipped:
+        candidate = usable.pop(entry["id"], None)
+        ahead = candidate is not None and (version_tuple(candidate["version"]) or (0, 0, 0)) > (
+            version_tuple(entry["version"]) or (0, 0, 0)
+        )
+        merged.append(candidate if ahead else entry)
+    return merged + list(usable.values())
+
+
 def get_official_registry() -> list[dict[str, Any]]:
-    """Return the official plugins: only entries with an owned, commit-pinned repo."""
-    return load_registry()
+    """Return the official plugins: only entries with an owned, commit-pinned repo.
+
+    The shipped file, brought forward by the last downloaded copy of the same
+    reviewed list (``plugin_updates``), which is checked by the same rules.
+    """
+    shipped = load_registry()
+    from app.engines.plugin_updates import downloaded_entries  # noqa: PLC0415
+
+    return merge_newer_entries(shipped, downloaded_entries())
 
 
 def pinned_commit_for(git_url: str, path: Path | None = None) -> str | None:
@@ -143,7 +191,7 @@ def pinned_commit_for(git_url: str, path: Path | None = None) -> str | None:
     if identity is None:
         return None
     try:
-        entries = load_registry(path)
+        entries = load_registry(path) if path is not None else get_official_registry()
     except RegistryError:
         logger.warning("Official registry unreadable; treating %s as a community install", git_url, exc_info=True)
         return None

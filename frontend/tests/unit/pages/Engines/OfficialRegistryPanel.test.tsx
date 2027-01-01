@@ -24,6 +24,7 @@ describe('OfficialRegistryPanel', () => {
         summary: 'A plugin for testing',
         trust_level: 'official',
         repo_url: 'https://github.com/test/plugin.git',
+        version: '1.2.0',
         tags: ['local'],
         compatibility: ['macOS'],
         requirements: ['ffmpeg'],
@@ -39,6 +40,8 @@ describe('OfficialRegistryPanel', () => {
     expect(screen.getByRole('button', { name: 'Get Test Plugin' })).toHaveTextContent('Get');
     expect(screen.getByText('A plugin for testing')).toBeInTheDocument();
     expect(screen.getByText('local')).toBeInTheDocument();
+    // The version is shown before you download anything.
+    expect(screen.getByText('Version 1.2.0')).toBeInTheDocument();
     expect(screen.getByText('macOS')).toBeInTheDocument();
     expect(screen.getByText((_content, element) => element?.textContent === 'Requires: ffmpeg')).toBeInTheDocument();
 

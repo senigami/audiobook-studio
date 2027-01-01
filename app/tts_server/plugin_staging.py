@@ -27,7 +27,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.utils.pathing import safe_join
-from app.engines.engine_ids import is_valid_engine_id
+from app.engines.engine_ids import PLUGIN_FOLDER_RE, is_built_in, is_valid_engine_id
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +40,17 @@ _staging_lock = threading.Lock()
 #           "version": str|None, "requirements": list[str]}
 _staging: dict[str, dict] = {}
 
+
+# Where the replaced install waits while its update loads. Startup settles any left behind.
+UPDATE_BACKUP_PREFIX = ".update_backup_"
+_update_lock = threading.Lock()
+
+UPDATE_BUSY_DETAIL = "A render is in progress. Update when it has finished."
+UPDATE_FAILED_DETAIL = "The update failed, so the version you had was put back."
+UPDATE_NEEDS_PACKAGES_DETAIL = (
+    "This update needs new packages, so it can't be installed from here. "
+    "Uninstall the engine and add it again to review them. Your settings and keys are kept."
+)
 
 _GITHUB_REPO_RE = re.compile(r"^/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:\.git)?/?$")
 
@@ -277,6 +288,25 @@ def _parse_requirements(req_text: str) -> list[str]:
     return lines
 
 
+def _finish_interrupted_update(plugins_dir: Path, backup: Path) -> None:
+    """Settle an update that stopped mid-swap: keep a complete new install, else put the old one back."""
+    import shutil as _shutil
+
+    folder = backup.name[len(UPDATE_BACKUP_PREFIX):]
+    if backup.is_symlink() or not backup.is_dir() or not PLUGIN_FOLDER_RE.match(folder):
+        return
+    target = plugins_dir / folder
+    try:
+        if (target / "manifest.json").is_file() and not target.is_symlink():
+            _shutil.rmtree(backup)
+            return
+        clear_leftover_folder(plugins_dir, target)
+        backup.rename(target)
+        logger.warning("Put back %s after an update that did not finish", folder)
+    except (OSError, HTTPException) as exc:
+        logger.warning("Could not settle the interrupted update of %s: %s", folder, exc)
+
+
 def sweep_orphaned_staging_dirs(plugins_dir: Path) -> None:
     """Reclaim staging directories whose import or preview ended at shutdown."""
     import shutil as _shutil
@@ -285,6 +315,9 @@ def sweep_orphaned_staging_dirs(plugins_dir: Path) -> None:
         if not plugins_dir.exists():
             return
         for entry in plugins_dir.iterdir():
+            if entry.name.startswith(UPDATE_BACKUP_PREFIX):
+                _finish_interrupted_update(plugins_dir, entry)
+                continue
             is_scratch = entry.name.startswith(".preview_") or re.fullmatch(r"\.import_[a-f0-9]{32}", entry.name)
             if is_scratch and not entry.is_symlink() and entry.is_dir():
                 try:
@@ -597,7 +630,9 @@ def _checkout_pinned_commit(staging_dir: Path, commit: str) -> None:
         raise HTTPException(status_code=400, detail="The pinned commit is not available in the GitHub repository.")
 
 
-def _clone_and_stage(git_url: str, plugins_dir: Path, commit: str | None = None) -> dict[str, Any]:
+def _clone_and_stage(
+    git_url: str, plugins_dir: Path, commit: str | None = None, *, replacing: bool = False
+) -> dict[str, Any]:
     """Clone an already-validated git URL into a ``.preview_*`` staging dir.
 
     Post-validation body of :func:`preview_github_repo` — callers MUST pass a
@@ -668,7 +703,9 @@ def _clone_and_stage(git_url: str, plugins_dir: Path, commit: str | None = None)
 
         target_folder = f"tts_{engine_id}"
         target_dir = plugins_dir / target_folder
-        clear_leftover_folder(plugins_dir, target_dir)
+        # An update stages beside the install it will replace.
+        if not replacing:
+            clear_leftover_folder(plugins_dir, target_dir)
 
         # 4. Parse requirements
         req_text = ""
@@ -789,3 +826,106 @@ def cancel_staged_plugin(*, token: str) -> dict[str, Any]:
             logger.warning("Failed to remove staging dir %s: %s", staging_dir, exc)
 
     return {"ok": True, "message": "Staging cancelled."}
+
+
+def _forget_plugin_modules(folder_name: str) -> None:
+    """Drop the plugin's imported modules so the replaced folder's code is not reused."""
+    import sys
+
+    package = f"_tts_plugin_{folder_name}"
+    for name in [n for n in sys.modules if n == package or n.startswith(f"{package}.")]:
+        sys.modules.pop(name, None)
+
+
+def _load_one(plugins_dir: Path, folder: str, others: dict[str, str]) -> Any | None:
+    """Load ``folder`` and return its plugin when it is usable, else None."""
+    from app.tts_server.plugin_loader import discover_plugins
+
+    _forget_plugin_modules(folder)
+    loaded = discover_plugins(plugins_dir, only_folders={folder}, known_engine_ids=others)
+    if len(loaded) == 1 and loaded[0].engine is not None and not loaded[0].load_error:
+        return loaded[0]
+    for plugin in loaded:
+        _shutdown_quietly(plugin)
+    return None
+
+
+def _shutdown_quietly(plugin: Any) -> None:
+    if getattr(plugin, "engine", None) is None:
+        return
+    try:
+        plugin.engine.shutdown()
+    except Exception:
+        logger.debug("shutdown() raised for %s", plugin.folder_name)
+
+
+def update_installed_plugin(*, engine_id: str, git_url: str, commit: str, plugins_dir: Path) -> dict[str, Any]:
+    """Replace an installed plugin with ``commit`` of its repository, keeping the old one until the new one loads.
+
+    Settings, keys and other plugin data live outside the plugin folder and are
+    not touched. Refused while a render runs. When the new version does not
+    load, the old folder is put back and loaded again.
+    """
+    import shutil
+
+    from app.tts_server import server as _server
+    from app.tts_server.plugin_manifest import _check_dependencies
+
+    if not is_valid_engine_id(engine_id):
+        raise HTTPException(status_code=400, detail="Invalid engine id.")
+    if is_built_in(engine_id):
+        raise HTTPException(status_code=403, detail="Built-in engines update with Studio.")
+    if not commit or not _COMMIT_RE.fullmatch(commit):
+        raise HTTPException(status_code=400, detail="Pinned commit must be a full 40-character SHA.")
+    url = _normalize_github_repo_url(git_url)
+    folder = f"tts_{engine_id}"
+    target = plugins_dir / folder
+    if target.is_symlink() or not (target / "manifest.json").is_file():
+        raise HTTPException(status_code=404, detail="This engine is not installed.")
+    if _server.is_rendering():
+        raise HTTPException(status_code=409, detail=UPDATE_BUSY_DETAIL)
+
+    staged = _clone_and_stage(url, plugins_dir, commit=commit, replacing=True)
+    with _staging_lock:
+        entry = _staging.pop(staged["staging_token"])
+    staging_dir: Path = entry["staging_dir"]
+    backup = plugins_dir / f"{UPDATE_BACKUP_PREFIX}{folder}"
+    try:
+        if staged["engine_id"] != engine_id:
+            raise HTTPException(status_code=400, detail="That repository holds a different engine.")
+        deps_ok, _missing = _check_dependencies(staging_dir)
+        if not deps_ok:
+            raise HTTPException(status_code=409, detail=UPDATE_NEEDS_PACKAGES_DETAIL)
+        with _update_lock:
+            old, others = _server.take_plugin_for_update(engine_id)
+            if old is None:
+                raise HTTPException(status_code=409, detail=UPDATE_BUSY_DETAIL)
+            _shutdown_quietly(old)
+            if backup.exists() and not backup.is_symlink():
+                shutil.rmtree(backup)
+            target.rename(backup)
+            try:
+                staging_dir.rename(target)
+                new = _load_one(plugins_dir, folder, others)
+            except Exception:
+                logger.exception("Update of %s raised while loading the new version", engine_id)
+                new = None
+            if new is None or new.engine_id != engine_id:
+                _shutdown_quietly(new)
+                shutil.rmtree(target, ignore_errors=True)
+                backup.rename(target)
+                _server.put_plugin_back(old, _load_one(plugins_dir, folder, others))
+                raise HTTPException(status_code=500, detail=UPDATE_FAILED_DETAIL)
+            _server.put_plugin_back(old, new)
+            shutil.rmtree(backup, ignore_errors=True)
+    finally:
+        if staging_dir.exists():
+            shutil.rmtree(staging_dir, ignore_errors=True)
+
+    return {
+        "ok": True,
+        "engine_id": engine_id,
+        "version": str(new.manifest.get("version") or ""),
+        "previous_version": str(old.manifest.get("version") or ""),
+        "commit": commit,
+    }

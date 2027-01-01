@@ -374,6 +374,11 @@ class TtsClient:
             payload["commit"] = commit
         return self._post("/plugins/preview_github", payload=payload)
 
+    def update_plugin(self, engine_id: str, git_url: str, commit: str) -> dict[str, Any]:
+        """POST /plugins/update: replace an installed plugin with a pinned commit."""
+        payload = {"engine_id": engine_id, "git_url": git_url, "commit": commit}
+        return self._post("/plugins/update", payload=payload)
+
     def confirm_plugin_import(self, token: str) -> dict[str, Any]:
         """POST /plugins/confirm/{token} — complete a staged plugin import."""
         import re

@@ -9,7 +9,7 @@ from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import JSONResponse
 from ...db.state import get_jobs
 from ...engines.bridge import create_voice_bridge
-from .engines_shared import GithubPreviewRequest
+from .engines_shared import GithubPreviewRequest, UpdateCheckRequest, _check_engine_id
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,17 @@ _BUSY_JOB_STATUSES = frozenset(
 _REFRESH_BUSY_MESSAGE = (
     "Plugins can't be refreshed while a render is in progress. "
     "Try again when the queue is idle."
+)
+
+
+# Kept equal to ``app.tts_server.plugin_staging`` by a test, for the reason above.
+_UPDATE_SERVER_MESSAGES = frozenset(
+    {
+        "A render is in progress. Update when it has finished.",
+        "The update failed, so the version you had was put back.",
+        "This update needs new packages, so it can't be installed from here. "
+        "Uninstall the engine and add it again to review them. Your settings and keys are kept.",
+    }
 )
 
 
@@ -81,6 +92,83 @@ def refresh_plugins():
     except Exception:
         logger.exception("Plugin refresh failed")
         return JSONResponse({"status": "error", "message": "Failed to refresh plugins"}, status_code=500)
+
+
+_UPDATE_BUSY_MESSAGE = "Plugins can't be updated while a render is in progress. Try again when the queue is idle."
+
+
+def _update_status_response(bridge):
+    """The update list for the engines installed now; 503 when the TTS Server cannot say which those are."""
+    from ...engines import plugin_updates
+    from ...engines.errors import EngineUnavailableError
+    from ...engines.official_registry import RegistryError
+    try:
+        return plugin_updates.update_status(bridge.describe_registry())
+    except EngineUnavailableError:
+        logger.warning("TTS Server unavailable while listing plugin updates", exc_info=True)
+        return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)
+    except RegistryError:
+        logger.exception("Official plugin registry is invalid")
+        return JSONResponse({"status": "error", "message": "Plugin registry is unavailable"}, status_code=500)
+
+
+@router.get("/updates")
+def list_plugin_updates():
+    """Installed plugins with a newer reviewed version. Never downloads anything."""
+    return _update_status_response(create_voice_bridge())
+
+
+@router.post("/updates/check")
+def check_plugin_updates(body: UpdateCheckRequest):
+    """Download the released plugin list when a day has passed since the last try, or now when ``force``."""
+    from ...engines import plugin_updates
+    downloaded = plugin_updates.check_for_updates(force=body.force)
+    response = _update_status_response(create_voice_bridge())
+    if isinstance(response, dict):
+        response["downloaded"] = downloaded
+    return response
+
+
+@router.post("/{engine_id}/update")
+def update_engine_plugin(engine_id: str):
+    """Update an installed plugin to its newer reviewed version.
+
+    Refused with 409 while any job is active. Settings, keys and voices are
+    kept, and the old version is put back when the new one does not load.
+    """
+    from ...engines import plugin_updates
+    from ...engines.errors import EngineUnavailableError
+    from ...engines.official_registry import RegistryError
+    from ...engines.tts_client import TtsServerResponseError
+    if err := _check_engine_id(engine_id):
+        return err
+    if any(getattr(job, "status", None) in _BUSY_JOB_STATUSES for job in get_jobs().values()):
+        return JSONResponse({"status": "error", "message": _UPDATE_BUSY_MESSAGE}, status_code=409)
+    bridge = create_voice_bridge()
+    try:
+        entry = plugin_updates.update_source(engine_id, bridge.describe_registry())
+        if entry is None:
+            return JSONResponse({"status": "error", "message": "This engine has no update."}, status_code=404)
+        result = bridge.update_plugin(engine_id, entry["repo_url"], entry["commit"])
+        _forget_cached_manifests()
+        from .engines_voices import clear_voice_cache
+        clear_voice_cache(engine_id)
+        return result
+    except RegistryError:
+        logger.exception("Official plugin registry is invalid")
+        return JSONResponse({"status": "error", "message": "Plugin registry is unavailable"}, status_code=500)
+    except EngineUnavailableError:
+        logger.warning("TTS Server unavailable while updating %r", engine_id, exc_info=True)
+        return JSONResponse({"status": "error", "message": "TTS Server is unavailable"}, status_code=503)
+    except TtsServerResponseError as exc:
+        logger.warning("TTS Server refused the update of %r: %s", engine_id, exc)
+        # The server's own words for a refusal or a rollback are written for the user.
+        if exc.status_code in {409, 500} and exc.detail in _UPDATE_SERVER_MESSAGES:
+            return JSONResponse({"status": "error", "message": exc.detail}, status_code=exc.status_code)
+        return JSONResponse({"status": "error", "message": "The update could not be installed."}, status_code=500)
+    except Exception:
+        logger.exception("Plugin update failed for %r", engine_id)
+        return JSONResponse({"status": "error", "message": "The update could not be installed."}, status_code=500)
 
 
 @router.post("/{engine_id}/install")

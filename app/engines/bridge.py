@@ -234,6 +234,13 @@ class VoiceBridge:
             return self.remote.preview_github_plugin(git_url)
         return self.remote.preview_github_plugin(git_url, commit=commit)
 
+    def update_plugin(self, engine_id: str, git_url: str, commit: str) -> dict[str, Any]:
+        """Replace an installed plugin with the pinned commit of a newer reviewed version."""
+        try:
+            return self.remote.update_plugin(engine_id, git_url, commit)
+        finally:
+            self._forget_registry()
+
     def confirm_plugin_import(self, token: str) -> dict[str, Any]:
         """Complete a staged plugin import."""
         return self.remote.confirm_plugin_import(token)

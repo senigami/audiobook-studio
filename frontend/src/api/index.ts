@@ -69,6 +69,23 @@ const parseApiResponse = async (res: Response) => {
 
 export interface StaleChapter { id: string; title: string }
 
+/** One installed plugin whose reviewed version is newer than the installed one. */
+export interface PluginUpdate {
+  engine_id: string;
+  name: string;
+  installed_version: string;
+  available_version: string;
+  whats_new: string;
+}
+
+export interface PluginUpdateStatus {
+  status_version: number;
+  updates: PluginUpdate[];
+  /** Seconds since the epoch of the last good download, or null when there was none. */
+  checked_at: number | null;
+  last_check_failed: boolean;
+}
+
 export type AssemblyError = Error & { status?: number; staleChapters?: StaleChapter[] };
 
 // The assemble route answers `error` (not `message`), and names the changed
@@ -658,6 +675,24 @@ export const api = {
     return parseApiResponse(res);
   },
 
+  /** Installed plugins with a newer reviewed version. Never downloads the list. */
+  fetchPluginUpdates: async (): Promise<PluginUpdateStatus> => {
+    const res = await fetch('/api/engines/updates');
+    return parseApiResponse(res);
+  },
+  /** Asks the server to download the reviewed list if a day has passed, or now when `force`. */
+  checkPluginUpdates: async (force: boolean): Promise<PluginUpdateStatus & { downloaded?: boolean }> => {
+    const res = await fetch('/api/engines/updates/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ force }),
+    });
+    return parseApiResponse(res);
+  },
+  updateEnginePlugin: async (engineId: string): Promise<{ ok: boolean; engine_id: string; version: string; previous_version: string }> => {
+    const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/update`, { method: 'POST' });
+    return parseApiResponse(res);
+  },
   fetchOfficialPluginRegistry: async (): Promise<any> => {
     const res = await fetch('/api/engines/registry');
     return parseApiResponse(res);

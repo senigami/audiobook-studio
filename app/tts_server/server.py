@@ -161,6 +161,8 @@ _state_lock = threading.Lock()
 _verify_locks: dict[str, threading.Lock] = {}
 _plugins: list[LoadedPlugin] = []
 _plugins_dir: Path = PLUGINS_DIR
+# engine_id -> its place in ``_plugins`` while its update is being swapped in.
+_update_slots: dict[str, int] = {}
 # task_id -> cancellation monotonic timestamp (COR-B-4). A bare set here grew
 # unboundedly over server uptime: the normal cancel->synthesize->discard flow
 # (the /synthesize finally block below) only ever cleans up a task_id that
@@ -1150,6 +1152,52 @@ def refresh_plugins() -> dict[str, Any]:
         "ok": True,
         "loaded_count": new_count,
     }
+
+
+def is_rendering() -> bool:
+    with _state_lock:
+        return _active_syntheses > 0
+
+
+def take_plugin_for_update(engine_id: str) -> tuple[LoadedPlugin | None, dict[str, str]]:
+    """Unlist a loaded plugin so no new render reaches it, unless a render is running.
+
+    Returns the plugin (None when busy or not loaded) and the other engines' id to folder map.
+    The caller hands a plugin back with ``put_plugin_back``.
+    """
+    with _state_lock:
+        others = {p.engine_id: p.folder_name for p in _plugins if p.engine_id != engine_id}
+        if _active_syntheses > 0:
+            return None, others
+        index = next((i for i, p in enumerate(_plugins) if p.engine_id == engine_id), None)
+        if index is None:
+            return None, others
+        old = _plugins[index]
+        _update_slots[engine_id] = index
+        del _plugins[index]
+        return old, others
+
+
+def put_plugin_back(old: LoadedPlugin, plugin: LoadedPlugin | None) -> None:
+    """List ``plugin`` where ``old`` was; ``None`` (nothing loadable) leaves the engine unlisted."""
+    with _state_lock:
+        index = _update_slots.pop(old.engine_id, len(_plugins))
+        if plugin is not None:
+            _plugins.insert(min(index, len(_plugins)), plugin)
+
+
+class UpdatePluginRequest(BaseModel):
+    engine_id: str
+    git_url: str
+    commit: str
+
+
+@app.post("/plugins/update")
+def update_plugin(body: UpdatePluginRequest) -> dict[str, Any]:
+    """Replace an installed plugin with a pinned commit; the old version returns if the new one fails."""
+    return plugin_staging.update_installed_plugin(
+        engine_id=body.engine_id, git_url=body.git_url, commit=body.commit, plugins_dir=_plugins_dir
+    )
 
 
 async def _read_capped_plugin_upload(file: UploadFile) -> bytes:

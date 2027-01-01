@@ -10,6 +10,7 @@ interface RegistryPlugin {
   summary: string;
   trust_level: string;
   repo_url: string;
+  version?: string;
   homepage?: string;
   docs_url?: string;
   icon?: string;
@@ -100,6 +101,7 @@ export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ on
               hint={
                 <span className="registry-row__meta">
                   {plugin.trust_level === 'official' && <StatusCapsule tone="neutral">Official</StatusCapsule>}
+                  {plugin.version && <span>Version {plugin.version}</span>}
                   {meta.map((item) => <span key={item}>{item}</span>)}
                   {plugin.requirements && plugin.requirements.length > 0 && (
                     <span>Requires: {plugin.requirements.join(', ')}</span>

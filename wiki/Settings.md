@@ -55,6 +55,7 @@ The pane lists, top to bottom:
 The **...** menu in the window's toolbar holds the rest:
 
 - **Import plugin file:** install a plugin from a zip file.
+- **Updates available:** when an engine you added has a newer checked version, it shows at the top of the page with the version you have and the new one. Press **Update** on one, or **Update All**. Your voices, settings and API keys are kept, and if a new version won't start, Studio puts back the one you had. Updates wait until no render is running. Studio looks for new versions once a day when you open this page; **Check now** under the Installed list looks right away. XTTS and Mixed update with Studio itself.
 - **Refresh plugins:** picks up newly added plugins and drops deleted ones. Engines that stay installed keep running, so a render isn't interrupted. During a render it says why it can't refresh yet.
 - **Show diagnostics:** the voice server's log, live.
 - **Module settings:** every engine's settings in one list. **Done** goes back.

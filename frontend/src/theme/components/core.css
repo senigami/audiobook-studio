@@ -236,3 +236,65 @@
   text-decoration: underline;
 }
 
+/* ==========================================================================
+   PluginUpdates: the "Updates available" group on the Engines page.
+   ========================================================================== */
+
+.plugin-updates__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.plugin-updates__head .inset-heading {
+  margin-top: 0;
+}
+
+.plugin-updates__head .settings-row-btn {
+  margin-bottom: var(--space-1);
+}
+
+.plugin-update__versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+
+.plugin-update__versions strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.plugin-update__error {
+  flex-basis: 100%;
+  color: var(--error-text-strong);
+}
+
+.plugin-update__done {
+  color: var(--success-text);
+  font-size: var(--type-callout);
+  font-weight: 600;
+}
+
+.plugin-updates__check {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.plugin-updates__check:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.plugin-updates__check:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
