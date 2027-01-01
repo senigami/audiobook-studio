@@ -625,6 +625,17 @@ export interface GlobalState {
   };
 }
 
+/** A saved book template, as the template list describes it. */
+export interface BookTemplateSummary {
+  id: string;
+  name: string;
+  created_at: number;
+  series: string | null;
+  author: string | null;
+  chapter_count: number;
+  cast_count: number;
+}
+
 /** Totals read from this install's own databases (GET /api/system/insights). */
 export interface LocalInsights {
   insights_version: number;

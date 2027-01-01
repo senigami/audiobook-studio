@@ -1,9 +1,9 @@
 # Data Model
 
 ```
-spec_version: 1.38.0
+spec_version: 1.39.0
 status: active
-updated: 2026-12-27
+updated: 2027-01-01
 sources:
   - app/domain/chapters/operations.py
   - app/db/segment_alignment.py
@@ -17,6 +17,8 @@ sources:
   - app/db/__init__.py
   - app/db/characters.py
   - app/db/lexicon.py
+  - app/domain/projects/templates.py
+  - app/db/insights.py
   - app/utils/text/lexicon.py
   - app/db/segment_gc.py
   - app/db/chapters_cleanup.py
@@ -41,6 +43,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.39.0 | 2027-01-01 | **Book templates (#446).** New section: one versioned JSON file per template in the templates folder, holding chapter titles, book-wide cast and settings, never text or audio. No database change. |
 | 1.38.0 | 2026-12-29 | **Stored text is LF only, and drifted rows are realigned before an edit.** A save with Windows line endings left them on the segment rows, so a later line edit cut the chapter text in the wrong place. Saves now normalize line endings for the chapter and its rows, and an edit, split, range paint or compaction on a chapter whose rows differ only in whitespace repairs it first, converting the chosen positions; any difference in words is refused with 409. No schema change. |
 | 1.37.2 | 2026-12-29 | Corrections: orphan cleanup deletes only tombstoned files, single-chapter export has no timing file, a forced update may change one finished status to another, and what a restore does without a timing file. |
 | 1.37.1  | 2026-12-29 | **A range assignment takes blank edges (#699).** When what is left before or after the painted words is only spaces, the range covers it too, so a split never leaves a line of only spaces. A blank remainder with a line break stays on its own, because it ends a paragraph. After a range paint, the painted rows merge with same-voice neighbours in the same sentence, because one row is one recording. Rows stay apart at a sentence end or line break, when `performance_data` differs, and when the joined text would pass the engine's chunk limit. The merge keeps offsets, `text_hash` and contiguity, tombstones the old audio and bumps `render_epoch`. |
@@ -382,6 +385,25 @@ Stores per-render timing samples used for ETA prediction. (Lives in the separate
 | `sample_type` | TEXT | `chapter` \| `segment` \| `test` |
 
 Index: `idx_render_performance_completed_at` on `completed_at`.
+
+---
+
+## Book templates
+
+A template keeps what the next book in a series can reuse. Each is one file, `templates/<id>.json` under the data root (`TEMPLATES_DIR`), written whole under a temporary name and renamed.
+
+| Field | Meaning |
+|-------|---------|
+| `template_version` | `1`. A file with any other value is skipped by the list and cannot be used. |
+| `id` | 32 lowercase hex characters, made by the server. It must match the file name; any other id in a request is refused before a path is built. |
+| `name`, `created_at` | The name the person gave it (120 characters at most) and when it was saved. |
+| `settings` | `series`, `author`, `speaker_profile_name`, and `finishing` (the book's `finishing.json` settings). |
+| `chapters` | `[{ "title" }]` in book order. Titles only. |
+| `cast` | Book-wide characters (no chapter-scoped ones): `name`, `display_name`, `speaker_profile_name`, `default_emotion`, `color`, `role`, `character_type`, `aliases`, `voice_guidance`. |
+
+A template never holds chapter text, lines, audio, the cover, the description or the pronunciation list.
+
+Routes: `GET /api/templates` (`{ version, templates: [summary] }`), `POST /api/projects/{id}/template` (`{ name }`), `DELETE /api/templates/{id}`, `POST /api/templates/{id}/projects` (`{ name, series?, author?, series_position? }`). Starting a book from a template makes a new project with empty chapters of those titles, the cast and the settings; a series or author sent with the request wins over the template's. Export settings this version cannot read are left at the defaults.
 
 ---
 

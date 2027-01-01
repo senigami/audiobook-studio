@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (book templates)
+
+- **Templates for a series.** On a book's **Book** tab, **Save this book as a template** keeps its chapter titles, cast with their voices and settings. The New book sheet then offers **Start from**, so the next book begins set up. A template never holds your text or audio.
+
 ### [Added] - 2027-01-01 (insights)
 
 - **Insights.** A new pane in Settings shows how much audio and how many words your library holds, how fast each engine renders, and which voices you use most. It is worked out on your computer from what Studio already stores; nothing is sent anywhere.

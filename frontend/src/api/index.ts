@@ -1,4 +1,4 @@
-import type { InterruptedJob, LocalInsights, Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
+import type { BookTemplateSummary, InterruptedJob, LocalInsights, Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
 import type { ChapterLoudness, FinishingSettings, ProjectFinishing } from '@/types/finishing';
 import { DEFAULT_VOICE_SENTINEL } from '@/constants/api';
 import { ParallelCapRefusedError, readCapRefusal } from '@/api/capRefusal';
@@ -160,6 +160,34 @@ export const api = {
     if (data.speaker_profile_name !== undefined) formData.append('speaker_profile_name', data.speaker_profile_name || DEFAULT_VOICE_SENTINEL);
     if (data.cover) formData.append('cover', data.cover);
     const res = await fetch('/api/projects', { method: 'POST', body: formData });
+    return parseApiResponse(res);
+  },
+  listTemplates: async (): Promise<BookTemplateSummary[]> => {
+    const res = await fetch('/api/templates');
+    const data = await parseApiResponse(res);
+    return Array.isArray(data?.templates) ? data.templates : [];
+  },
+  saveProjectTemplate: async (projectId: string, name: string): Promise<{ status: string; template: BookTemplateSummary }> => {
+    const res = await fetch(`/api/projects/${projectId}/template`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    return parseApiResponse(res);
+  },
+  deleteTemplate: async (templateId: string): Promise<{ status: string }> => {
+    const res = await fetch(`/api/templates/${templateId}`, { method: 'DELETE' });
+    return parseApiResponse(res);
+  },
+  createProjectFromTemplate: async (
+    templateId: string,
+    data: { name: string; series?: string; author?: string; series_position?: number | null },
+  ): Promise<{ status: string; project_id: string }> => {
+    const res = await fetch(`/api/templates/${templateId}/projects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
     return parseApiResponse(res);
   },
   updateProject: async (id: string, data: { name?: string; series?: string; series_position?: number | null; author?: string; speaker_profile_name?: string | null; description?: string; cover?: File }): Promise<any> => {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { useNavigate } from 'react-router-dom';
-import type { Project } from '@/types';
+import type { BookTemplateSummary, Project } from '@/types';
 import { emitToast } from '@/utils/toast';
 import { api } from '@/api';
 import { removeRecentBook } from '@/app/layout/recentBooks';
@@ -25,6 +25,8 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
     const [coverFile, setCoverFile] = useState<File | null>(null);
     const [coverPreview, setCoverPreview] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [templates, setTemplates] = useState<BookTemplateSummary[]>([]);
+    const [templateId, setTemplateId] = useState('');
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     // View and Sort state
@@ -68,6 +70,25 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
     useEffect(() => {
         loadProjects();
     }, []);
+
+    // Templates are only needed by the New book sheet, so they load when it opens.
+    useEffect(() => {
+        if (!showModal) return;
+        let cancelled = false;
+        Promise.resolve()
+            .then(() => api.listTemplates())
+            .then((found) => { if (!cancelled) setTemplates(found); })
+            .catch(() => { if (!cancelled) setTemplates([]); });
+        return () => { cancelled = true; };
+    }, [showModal]);
+
+    const chooseTemplate = (id: string) => {
+        setTemplateId(id);
+        const chosen = templates.find((template) => template.id === id);
+        if (!chosen) return;
+        if (!series && chosen.series) setSeries(chosen.series);
+        if (!author && chosen.author) setAuthor(chosen.author);
+    };
 
     const existingSeries = [...new Set(projects.map((project) => project.series).filter((series): series is string => !!series))].sort((a, b) => a.localeCompare(b));
 
@@ -173,13 +194,24 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
         }
         setSubmitting(true);
         try {
-            const res = await api.createProject({
-                name: title,
-                series,
-                series_position: parsedSeriesPosition.value,
-                author,
-                cover: coverFile || undefined
-            });
+            let res: { status: string; project_id: string };
+            if (templateId) {
+                res = await api.createProjectFromTemplate(templateId, {
+                    name: title,
+                    series,
+                    author,
+                    series_position: parsedSeriesPosition.value,
+                });
+                if (coverFile) await api.updateProject(res.project_id, { cover: coverFile });
+            } else {
+                res = await api.createProject({
+                    name: title,
+                    series,
+                    series_position: parsedSeriesPosition.value,
+                    author,
+                    cover: coverFile || undefined
+                });
+            }
             if (res.status === 'ok' || res.status === 'success') {
                 // Clear state immediately
                 setTitle('');
@@ -187,6 +219,7 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
                 setSeriesPosition('');
                 setSeriesPositionTouched(false);
                 setAuthor('');
+                setTemplateId('');
                 setCoverFile(null);
                 setCoverPreview(null);
                 setShowModal(false);
@@ -197,6 +230,7 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
             }
         } catch (e) {
             console.error("Failed to create project:", e);
+            if (templateId) emitToast(e instanceof Error && e.message ? e.message : 'The book could not be started from that template.');
         } finally {
             setSubmitting(false);
         }
@@ -282,6 +316,9 @@ export const useProjectLibrary = (onSelectProject?: (projectId: string) => void)
         searchQuery,
         setSearchQuery,
         filteredProjects,
-        existingSeries
+        existingSeries,
+        templates,
+        templateId,
+        chooseTemplate
     };
 };

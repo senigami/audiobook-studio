@@ -53,6 +53,7 @@ export const createSampleServer = () => {
         },
       };
     }
+    if (path === '/api/templates') return { status: 200, body: { version: 1, templates: [] } };
     if (path === '/api/engines/updates') return { status: 200, body: NO_PLUGIN_UPDATES };
     // Recorded as the real server answers while outside access is off.
     if (path === '/api/v1/tts/engines') return { status: 403, body: answers[path] };

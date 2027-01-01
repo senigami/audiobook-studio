@@ -95,6 +95,7 @@ export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?
     project(PROJECT_ID, BOOK_TITLE),
     project('overflow-project-2', 'A Second Book With an Equally Generous Title for the Library Grid'),
   ]));
+  await page.route('**/api/templates', route => fulfillJson(route, { version: 1, templates: [] }));
   await page.route('**/api/system/insights', route => fulfillJson(route, {
     insights_version: 1, sample_window_days: 180,
     library: { books: 1, chapters: 1, chapters_rendered: 1, words_rendered: 1234, audio_seconds: 3600 },

@@ -8,6 +8,7 @@ Everything about a book, from the shelf to the finished file. Open **Library** i
 - **One toolbar:** at the top of the window, next to the Library title: grid or list, **Sort** (Recent, Date added, Series, Title, Title Z to A), **In progress** (only books still being drafted or cast), a search box that matches title, author or series, and **New book**. In a narrow window or on a phone these sit at the top of the page.
 - **Continue:** up to two books you're partway through, with how many chapters are rendered. Click one to open it.
 - **New book:** the Series field suggests series you already have and the next number in it, so book four doesn't need you to remember how you spelled book three.
+- **Start from a template:** once you have saved a template (see **Book** below), the New book sheet offers **Start from**. The new book gets the template's chapter titles as empty chapters, its cast with their voices, and its settings.
 - **Play and More:** point at a cover (or tab to it) to show a play button and a **...** menu with Open, **Book details** (opens the book's **Book** tab) and Delete.
 - **Delete:** the book disappears at once and an **Undo** appears. Deleting a book removes its text and audio.
 
@@ -31,6 +32,8 @@ Old `/project/<id>` and `/chapter/<id>` links still work and land on the matchin
 ## Book
 
 Edit the book's title, author, series, description and cover here. These become the audiobook's metadata when you assemble it. **Continue listening** picks up playback where you left off.
+
+**Templates** sits under the book card. **Save this book as a template** keeps the chapter titles, the cast with their voices, the book's voice and its export settings, so the next book in the series starts set up. A template never holds chapter text or audio. Delete a template from the same list.
 
 ## Contents
 

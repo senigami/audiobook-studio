@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.28
+spec_version: 1.29.29
 status: active
 created: 2026-06-13
 updated: 2027-01-01
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.29.29 | 2027-01-01 | **Book templates (#446).** The Book stage has a Templates group under the book card: each saved template is a row with a Delete button, and "Save this book as a template" asks for a name in place. The New book sheet shows a "Start from" picker when at least one template exists; choosing one fills an empty Series and Author and creates the book through `POST /api/templates/{id}/projects`. Templates load when the sheet opens, not with the Library. File format: `data-model.md`, Book templates. |
 | 1.29.28 | 2027-01-01 | **Insights pane (#449).** Settings gains an Insights pane at `/settings/insights`, between Outside apps and About. It reads `GET /api/system/insights` (`insights_version: 1`): audio, words and chapters produced from chapters whose audio is done; render speed by engine and use by voice from the render samples, engine checks left out, so at most the 180 days the samples are kept. A speed that was never measured reads "Not measured". The figures are computed from the local databases and the route makes no network call. |
 | 1.29.27 | 2027-01-01 | **Repeated words and an empty Undo in Cast (#749).** When the clicked line has changed and the text before it has changed too, a paint on words that appear more than once in the chapter is refused with the usual message, because position alone could pick another copy. Undo of a removal that took no cue away (another tab removed it first) says "Nothing to undo". |
 | 1.29.26 | 2027-01-01 | **The production tally leaves out engine checks (#755).** `get_render_stats` skips samples of type `verification`, so a new install shows no words before anything is rendered. Calibration still reads them. |
