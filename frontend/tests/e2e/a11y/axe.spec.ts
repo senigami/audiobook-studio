@@ -243,6 +243,9 @@ const setupSettingsPanes = async (page: Page) => {
   await page.route('**/api/engines/concurrency', route => fulfillJson(route, {
     global_cap: 2, global_safe_max: 4, memory_measurable: true, engines: [],
   }));
+  const noUpdates = { status_version: 1, updates: [], checked_at: null, last_check_failed: false };
+  await page.route('**/api/engines/updates', route => fulfillJson(route, noUpdates));
+  await page.route('**/api/engines/updates/check', route => fulfillJson(route, { ...noUpdates, downloaded: false }));
   await page.route('**/api/engines/registry', route => fulfillJson(route, [
     { id: 'tts_elevenlabs', name: 'ElevenLabs', summary: 'Cloud voices.', trust_level: 'official',
       repo_url: 'https://github.com/example/elevenlabs.git', tags: ['cloud'] },

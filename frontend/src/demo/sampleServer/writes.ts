@@ -344,7 +344,11 @@ const assemble: Handler = ({ store, emit, renderer, params }) => {
   return ok({ status: 'ok', job_id: id });
 };
 
+/** The demo never looks for engine updates, so the Engines page shows no Updates group. */
+export const NO_PLUGIN_UPDATES = { status_version: 1, updates: [], checked_at: null, last_check_failed: false };
+
 export const WRITES: [method: string, route: RegExp, handler: Handler][] = [
+  ['POST', /^\/api\/engines\/updates\/check$/, () => ok({ ...NO_PLUGIN_UPDATES, downloaded: false })],
   ['POST', /^\/api\/analyze_text$/, analyzeText],
   ['POST', /^\/api\/speakers$/, addVoice],
   ['POST', /^\/api\/speaker-profiles\/([^/]+)\/engine$/, changeProfile((profile, body) => { profile.engine = body.engine; })],

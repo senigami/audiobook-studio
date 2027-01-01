@@ -18,6 +18,22 @@ describe('sample server', () => {
     window.removeEventListener('demo-blocked-action', blocked);
   });
 
+  it('has no engine updates, and says so without a "switched off" notice', () => {
+    const server = createSampleServer();
+    const blocked = vi.fn();
+    window.addEventListener('demo-blocked-action', blocked);
+
+    const opened = server.handle('POST', '/api/engines/updates/check', { force: false });
+    const listed = server.handle('GET', '/api/engines/updates');
+
+    expect(opened.status).toBe(200);
+    expect(opened.body.updates).toEqual([]);
+    expect(listed.body).toEqual({ status_version: 1, updates: [], checked_at: null, last_check_failed: false });
+    expect(blocked).not.toHaveBeenCalled();
+    expect(window.__demoMisses).toEqual([]);
+    window.removeEventListener('demo-blocked-action', blocked);
+  });
+
   it('refuses a voice export and says so, instead of counting it as a missing answer', () => {
     const server = createSampleServer();
     const blocked = vi.fn();
