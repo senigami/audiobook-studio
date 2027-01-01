@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.47.0
+spec_version: 1.48.0
 status: active
 updated: 2027-01-01
 created: 2026-06-10
@@ -44,6 +44,7 @@ sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/stat
 
 ## Changelog
 
+| 1.48.0 | 2027-01-01 | **Audition renders are `voice_ab_test` jobs (#430).** `POST /api/audition` submits one `SampleTestTask` per candidate voice through the orchestrator, with the existing `voice_ab_test` kind, an `abtest-` id and the title "Audition: <voice>". Output goes to `TRANSIENT_DIR/voice-ab-test/<job_id>/render.mp3`, served and swept as version A/B renders are. No new kind, status, event or queue display. `SampleTestTask` gains `record_preview` (default true, carried in its task context); an audition sets it false so the voice's `preview_*` settings are not rewritten with a book line. |
 | 1.47.0 | 2027-01-01 | **Optional resume-or-discard prompt after a restart (§5.3a).** With the `ask_before_resuming_jobs` setting on, boot hands the recoverable contexts to `TaskOrchestrator.hold_recovery` instead of `recover`; the orchestrator holds them until `POST /api/processing_queue/interrupted/{resume|discard}`. Off by default: boot recovers exactly as before. Tests: `tests/orchestration/test_held_recovery.py`, `frontend/tests/unit/app/InterruptedJobsPrompt.test.tsx`. |
 | 1.46.2 | 2026-12-30 | Removed a pointer to the deleted planning folder; no contract change. |
 | 1.45.0  | 2026-12-29 | **One lock order: the state lock before the database lock (§1.1).** Saving chapter text while a job reported progress could deadlock the server. `app/db/lock_order.py` now refuses the reverse order: it raises in tests and warns once per call site in production. |

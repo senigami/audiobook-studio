@@ -83,6 +83,7 @@ The toolbar at the top of the window holds, from left to right: a back button to
 
 - **Chapter menu:** Previous chapter, Next chapter, Next unrendered chapter, Bookmark this chapter, your Bookmarks, Rename chapter, and the list of chapters.
 - **More (...):** export, save and next, the **View** choices (Book, Screenplay, Stage, Safe text, Section numbers), Open full reader and **Pronunciation**.
+- **Audition** (under Tools in **...**, on a computer): hear one line in two to four voices before you choose. Pick the line, tick the voices, press **Audition**, then **Play** each take and press **Use** on the one you like; that line gets the voice. Takes are previews and are never added to the chapter. If a voice uses a cloud engine, Studio asks before sending the line, because the service may charge for it.
 - **Brush size** (Word, Sentence, Paragraph) is the small menu under the cast list in Cast.
 - **Part of a sentence:** pick a voice, drag across the words you want, then choose **Assign**. Use this when a quote and its narration share one sentence.
 - When a chapter can't render yet, **Render chapter** stays greyed out and a note above the text says why, with an **Open Engines** button.

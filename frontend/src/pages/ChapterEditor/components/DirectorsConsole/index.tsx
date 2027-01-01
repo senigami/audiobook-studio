@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { abandonUnsent } from '@/pages/Book/lib/unsentText';
 import { setOpenChapter } from '@/utils/paintsLeftSaving';
-import { BookOpenText, ClipboardList, Download, Play, Puzzle, Radar, SkipBack, SkipForward, Square, X, Zap, CheckCheck } from 'lucide-react';
+import { AudioLines, BookOpenText, ClipboardList, Download, Play, Puzzle, Radar, SkipBack, SkipForward, Square, X, Zap, CheckCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Job } from '@/types';
 import { directorsConsoleTools } from './registry';
@@ -81,6 +81,7 @@ interface DirtyState {
 
 const HOME_TOOL_ID = 'cast';
 const TOOL_ICONS: Record<string, LucideIcon> = {
+  audition: AudioLines,
   'casting-call': Radar,
   'script-supervisor': ClipboardList,
   plugin: Puzzle,

@@ -3,6 +3,7 @@ import { CastTool } from './CastTool';
 import { BoothTool } from './BoothTool';
 import { ReviseTool } from './ReviseTool';
 import { WriteTool } from './WriteTool';
+import { AuditionTool } from './AuditionTool';
 import { CastingCallPlaceholder, ScriptSupervisorPlaceholder, PluginPlaceholder } from './placeholders';
 
 /**
@@ -19,6 +20,7 @@ export const directorsConsoleTools: DirectorsTool[] = [
   { ...BoothTool, label: 'Listen', shortcut: 'R', group: 'mode' },
   { ...ReviseTool, shortcut: 'E', group: 'mode', description: 'Revise: fix one line, other audio untouched' },
   { ...WriteTool, shortcut: 'W', group: 'mode' },
+  AuditionTool,
   CastingCallPlaceholder,
   ScriptSupervisorPlaceholder,
   PluginPlaceholder

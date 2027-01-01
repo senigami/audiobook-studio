@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.29.29
+spec_version: 1.30.0
 status: active
 created: 2026-06-13
 updated: 2027-01-01
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.30.0 | 2027-01-01 | **Audition tool (#430).** The chapter workspace's More menu lists **Audition** under Tools for everyone on a desktop width (the other tool slots stay developer-only). The canvas lists the chapter's spoken lines as a pick list; the inspector holds the voices to compare (2 to 4, a Cloud capsule on a voice whose engine is a cloud engine), the Audition button, and the takes, each with Play and Use. `POST /api/audition` (`{ text, voices, allow_cloud }`, JSON only, text 500 characters at most) queues one scratch render per voice and answers `{ results: [{ voice, job_id, audio_url, cloud }] }`. With a cloud voice and no `allow_cloud: true` it queues nothing and answers `409 { status: "confirm_cloud", cloud_voices }`; the tool then asks in a dialog and sends again only on a yes. Any unusable voice refuses the whole request. Use saves the voice on that line alone through the script assignments route, keeping its character. The takes never become chapter audio (`queue-jobs.md` 1.48.0). |
 | 1.29.29 | 2027-01-01 | **Book templates (#446).** The Book stage has a Templates group under the book card: each saved template is a row with a Delete button, and "Save this book as a template" asks for a name in place. The New book sheet shows a "Start from" picker when at least one template exists; choosing one fills an empty Series and Author and creates the book through `POST /api/templates/{id}/projects`. Templates load when the sheet opens, not with the Library. File format: `data-model.md`, Book templates. |
 | 1.29.28 | 2027-01-01 | **Insights pane (#449).** Settings gains an Insights pane at `/settings/insights`, between Outside apps and About. It reads `GET /api/system/insights` (`insights_version: 1`): audio, words and chapters produced from chapters whose audio is done; render speed by engine and use by voice from the render samples, engine checks left out, so at most the 180 days the samples are kept. A speed that was never measured reads "Not measured". The figures are computed from the local databases and the route makes no network call. |
 | 1.29.27 | 2027-01-01 | **Repeated words and an empty Undo in Cast (#749).** When the clicked line has changed and the text before it has changed too, a paint on words that appear more than once in the chapter is refused with the usual message, because position alone could pick another copy. Undo of a removal that took no cue away (another tab removed it first) says "Nothing to undo". |

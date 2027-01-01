@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (audition)
+
+- **Audition a line.** In a chapter, **...** then **Audition** lets you hear one line in two to four voices side by side and give the line the one you like. The takes are previews and never become chapter audio. Studio asks first before a line goes to a cloud voice.
+
 ### [Added] - 2027-01-01 (outside apps)
 
 - **Recent requests.** The Outside apps pane lists the last 50 requests other apps made, with the app, the route, the time taken and the answer, so you can see why a connection fails. The text sent and the key are never kept.

@@ -959,3 +959,72 @@
     min-height: 44px;
   }
 }
+
+/* Audition tool: the chapter's lines as a pick list, and its inspector. */
+.audition-tool {
+  max-width: 62ch;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-3) var(--space-8);
+}
+
+.audition-tool__intro {
+  margin: 0 0 var(--space-3);
+  font-size: var(--type-callout);
+  color: var(--text-muted);
+}
+
+.audition-tool__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audition-tool__line {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.audition-tool__line:hover {
+  background: var(--glass-hover);
+}
+
+.audition-tool__line[aria-pressed='true'] {
+  border-color: var(--accent-tint-border);
+  background: var(--accent-tint-bg);
+}
+
+.audition-tool__line-number {
+  flex-shrink: 0;
+  min-width: 2ch;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.8;
+}
+
+.audition-tool__inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+
+.audition-tool__voice {
+  cursor: pointer;
+}
+
+.audition-tool__start {
+  align-self: stretch;
+}

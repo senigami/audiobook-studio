@@ -117,6 +117,18 @@ const failCapSave = async (res: Response): Promise<never> => {
   throw error;
 };
 
+/** One scratch render started by an audition. */
+export interface AuditionResult {
+  voice: string;
+  job_id: string;
+  audio_url: string;
+  cloud: boolean;
+}
+
+export type AuditionAnswer =
+  | { status: 'ok'; results: AuditionResult[] }
+  | { status: 'confirm_cloud'; cloud_voices: string[]; message: string };
+
 export const api = {
   fetchHome: async (): Promise<any> => {
     const res = await fetch('/api/home');
@@ -160,6 +172,20 @@ export const api = {
     if (data.speaker_profile_name !== undefined) formData.append('speaker_profile_name', data.speaker_profile_name || DEFAULT_VOICE_SENTINEL);
     if (data.cover) formData.append('cover', data.cover);
     const res = await fetch('/api/projects', { method: 'POST', body: formData });
+    return parseApiResponse(res);
+  },
+  /** Render one line in several voices. A cloud voice is only sent once allowCloud is true. */
+  auditionLine: async (text: string, voices: string[], allowCloud: boolean): Promise<AuditionAnswer> => {
+    const res = await fetch('/api/audition', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voices, allow_cloud: allowCloud }),
+    });
+    if (res.status === 409) {
+      const data = await res.json().catch(() => null);
+      if (data?.status === 'confirm_cloud' && Array.isArray(data.cloud_voices)) return data;
+      throw new Error(data?.message || 'Request failed');
+    }
     return parseApiResponse(res);
   },
   listTemplates: async (): Promise<BookTemplateSummary[]> => {
