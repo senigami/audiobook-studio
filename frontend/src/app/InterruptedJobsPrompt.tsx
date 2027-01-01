@@ -43,12 +43,14 @@ export function InterruptedJobsPrompt() {
   }, [connected]);
 
   const open = jobs.length > 0;
-  useEffect(() => {
+  const show = () => {
     const dialog = dialogRef.current;
-    if (open && dialog && !dialog.open) {
-      if (typeof dialog.showModal === 'function') dialog.showModal();
-      else dialog.setAttribute('open', '');
-    }
+    if (!dialog || dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  };
+  useEffect(() => {
+    if (open) show();
   }, [open]);
 
   if (!open) return null;
@@ -74,6 +76,8 @@ export function InterruptedJobsPrompt() {
       aria-labelledby={titleId}
       // The jobs stay held until one of the two answers is given.
       onCancel={(event) => event.preventDefault()}
+      // A second Escape closes a modal dialog in Chrome even when cancel is prevented.
+      onClose={show}
     >
       <h2 id={titleId} className="interrupted-jobs__title">Pick up where you left off?</h2>
       <p className="interrupted-jobs__message">

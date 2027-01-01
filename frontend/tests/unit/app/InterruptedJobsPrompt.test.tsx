@@ -82,4 +82,16 @@ describe('InterruptedJobsPrompt', () => {
     expect(await screen.findByRole('dialog', { name: 'Pick up where you left off?' })).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it('opens again if the browser closes it before an answer is given', async () => {
+    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([job()]);
+    render(<InterruptedJobsPrompt />);
+    const dialog = await screen.findByRole('dialog') as HTMLDialogElement;
+
+    // What a forced close leaves behind: the dialog shut, then its close event.
+    dialog.removeAttribute('open');
+    fireEvent(dialog, new Event('close'));
+
+    await waitFor(() => expect(dialog.open).toBe(true));
+  });
 });
