@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AssemblyChapterPicker } from '@/pages/Book/components/AssemblyChapterPicker';
+import { AssemblyOutputOptions } from '@/pages/Book/components/AssemblyOutputOptions';
 import { BookIdentityStrip } from '@/pages/Book/components/BookIdentityStrip';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import { AssemblyPanel } from '@/pages/ProjectDetail/components/AssemblyPanel';
@@ -169,7 +170,9 @@ export function PublishStage() {
             onSelectAllRendered={toggleAllRendered}
             onCancel={cancelSelection}
             onConfirm={confirmSelection}
-          />
+          >
+            <AssemblyOutputOptions projectId={project.id} />
+          </AssemblyChapterPicker>
         ) : (
           <AssemblyPanel
             availableAudiobooks={availableAudiobooks}

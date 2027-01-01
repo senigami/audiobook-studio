@@ -1,4 +1,5 @@
 import type { Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
+import type { FinishingSettings, ProjectFinishing } from '@/types/finishing';
 import { DEFAULT_VOICE_SENTINEL } from '@/constants/api';
 import { ParallelCapRefusedError, readCapRefusal } from '@/api/capRefusal';
 
@@ -188,6 +189,18 @@ export const api = {
     const res = await fetch(`/api/projects/${projectId}/assemble`, { method: 'POST', body: formData });
     if (!res.ok) throw await readAssemblyRefusal(res);
     return parseApiResponse(res);
+  },
+  getProjectFinishing: async (projectId: string): Promise<ProjectFinishing> => {
+    const res = await fetch(`/api/projects/${projectId}/finishing`, { cache: 'no-store' });
+    return parseApiResponse(res);
+  },
+  updateProjectFinishing: async (projectId: string, patch: Partial<FinishingSettings>): Promise<FinishingSettings> => {
+    const res = await fetch(`/api/projects/${projectId}/finishing`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    return (await parseApiResponse(res)).settings;
   },
   // --- Backups ---
   fetchProjectBackups: async (projectId: string): Promise<import('@/types').StoredBackup[]> => {

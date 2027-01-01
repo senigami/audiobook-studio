@@ -29,7 +29,7 @@ def api_list_audiobooks():
 
 @router.delete("/audiobook/{filename:path}")
 def delete_audiobook(filename: str, project_id: str | None = Query(None)):
-    if not SAFE_AUDIOBOOK_NAME_RE.fullmatch(filename) or not filename.lower().endswith(".m4b"):
+    if not SAFE_AUDIOBOOK_NAME_RE.fullmatch(filename) or not filename.lower().endswith((".m4b", ".mp3", ".zip")):
         return JSONResponse({"status": "error", "message": "Invalid filename"}, status_code=403)
 
     storage = get_storage_manager()

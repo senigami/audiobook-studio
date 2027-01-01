@@ -19,6 +19,9 @@ from app.db.migrations.steps.queue_force_rerender import (
     migrate_004_queue_force_rerender,
 )
 from app.db.migrations.steps.queue_kind import migrate_005_queue_kind
+from app.db.migrations.steps.project_finishing_settings import (
+    migrate_006_project_finishing_settings,
+)
 
 MIGRATIONS: list[Migration] = [
     Migration(
@@ -45,5 +48,10 @@ MIGRATIONS: list[Migration] = [
         version=5,
         name="processing_queue_kind",
         up=migrate_005_queue_kind,
+    ),
+    Migration(
+        version=6,
+        name="projects_finishing_settings",
+        up=migrate_006_project_finishing_settings,
     ),
 ]

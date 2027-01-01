@@ -190,8 +190,8 @@ def get_project_cover_hardened(project_id: str, filename: str):
 @app.get("/projects/{project_id}/m4b/{filename}")
 def get_project_m4b_hardened(project_id: str, filename: str):
     """Serve assembled audiobooks and sidecars from the project-local m4b directory."""
-    # Allow .m4b audio and common image/metadata sidecars
-    allowed_exts = (".m4b", ".jpg", ".jpeg", ".png", ".webp", ".description")
+    # Allow assembled books (.m4b, .mp3, .zip) and common image/metadata sidecars
+    allowed_exts = (".m4b", ".mp3", ".zip", ".jpg", ".jpeg", ".png", ".webp", ".description")
     if not filename.lower().endswith(allowed_exts):
         raise HTTPException(status_code=404)
     try:

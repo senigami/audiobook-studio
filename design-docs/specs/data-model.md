@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.38.0
+spec_version: 1.39.0
 status: active
 updated: 2026-12-27
 sources:
@@ -41,6 +41,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.39.0 | 2027-01-01 | **`projects.finishing_settings`: migration registry entry version 6, `projects_finishing_settings`.** A nullable TEXT column holding a book's finishing and export settings as versioned JSON (`audio-finishing-and-export.md`). Purely additive: every existing row reads NULL, which means the defaults, so the book assembles as before. A no-op on a fresh database, whose `init_db` table has the column. Tests: `tests/db/test_migration_006_project_finishing_settings.py`. |
 | 1.38.0 | 2026-12-29 | **Stored text is LF only, and drifted rows are realigned before an edit.** A save with Windows line endings left them on the segment rows, so a later line edit cut the chapter text in the wrong place. Saves now normalize line endings for the chapter and its rows, and an edit, split, range paint or compaction on a chapter whose rows differ only in whitespace repairs it first, converting the chosen positions; any difference in words is refused with 409. No schema change. |
 | 1.37.2 | 2026-12-29 | Corrections: orphan cleanup deletes only tombstoned files, single-chapter export has no timing file, a forced update may change one finished status to another, and what a restore does without a timing file. |
 | 1.37.1  | 2026-12-29 | **A range assignment takes blank edges (#699).** When what is left before or after the painted words is only spaces, the range covers it too, so a split never leaves a line of only spaces. A blank remainder with a line break stays on its own, because it ends a paragraph. After a range paint, the painted rows merge with same-voice neighbours in the same sentence, because one row is one recording. Rows stay apart at a sentence end or line break, when `performance_data` differs, and when the joined text would pass the engine's chunk limit. The merge keeps offsets, `text_hash` and contiguity, tombstones the old audio and bumps `render_epoch`. |
@@ -188,6 +189,7 @@ Managed by `app/db/`. The DB MUST NOT auto-migrate on import — callers invoke 
 | `author` | TEXT | |
 | `speaker_profile_name` | TEXT | Default voice for the project |
 | `cover_image_path` | TEXT | Relative path to cover image |
+| `finishing_settings` | TEXT | Nullable. Versioned JSON of the book's finishing and export settings; NULL means the defaults |
 | `description` | TEXT | Optional book description/synopsis shown on the Book tab; NULL when unset |
 | `created_at` | REAL | Unix epoch seconds |
 | `updated_at` | REAL | Unix epoch seconds |
@@ -530,9 +532,9 @@ Two independent migration mechanisms run at boot, in order:
      pre-migration backup file (see above).
    - Registered versions: 1 `segment_render_block_foundations`, 2 `segment_render_block_collapse`,
      3 `processing_queue_nullable_ids`, 4 `processing_queue_force_rerender`,
-     5 `processing_queue_kind`. A column added by a
+     5 `processing_queue_kind`, 6 `projects_finishing_settings`. A column added by a
      migration also goes into `init_db`'s `CREATE TABLE` when the code writes it unconditionally,
-     so a fresh database has it and the migration is a no-op there (versions 4 and 5; version 3 is
+     so a fresh database has it and the migration is a no-op there (versions 4, 5 and 6; version 3 is
      likewise a no-op on a fresh database, whose table is already nullable).
 
 2. **Legacy one-shot data migrations** (`app/db/migration.py`, pre-#233, unversioned) —

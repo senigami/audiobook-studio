@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { CheckSquare, Square } from 'lucide-react';
 import type { Chapter } from '@/types';
 import { deriveChapterLifecycle, hasChangedAudio } from '@/pages/Book/lib/chapterLifecycle';
@@ -12,6 +12,8 @@ interface AssemblyChapterPickerProps {
   onSelectAllRendered: () => void;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Output options, shown between the chapter list and the buttons. */
+  children?: ReactNode;
 }
 
 export function AssemblyChapterPicker({
@@ -22,6 +24,7 @@ export function AssemblyChapterPicker({
   onSelectAllRendered,
   onCancel,
   onConfirm,
+  children,
 }: AssemblyChapterPickerProps) {
   const renderedChapters = chapters.filter((chapter) => deriveChapterLifecycle(chapter) === 'Rendered');
   const allRenderedSelected = renderedChapters.length > 0
@@ -86,6 +89,8 @@ export function AssemblyChapterPicker({
           );
         })}
       </div>
+
+      {children}
 
       <div className="assembly-picker__footer">
         <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>

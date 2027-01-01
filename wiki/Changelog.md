@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (audio finishing and export)
+
+- **Export presets.** When you assemble a book, choose **M4B audiobook** (as before), **ACX** (one MP3 per chapter in a zip), **Podcast** (one MP3) or **Custom**. Studio remembers the choice for each book. Books you never change still make the same `.m4b`.
+
 ### [Fixed] - 2027-01-01 (small fixes after 2.0.1)
 
 - **Switching books quickly always lands on the book you clicked.** Clicking another book in the sidebar and then the first one again could leave an empty page.

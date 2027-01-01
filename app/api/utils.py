@@ -10,6 +10,7 @@ from typing import Optional, List
 from ..core import config
 from ..utils.pathing import safe_join, safe_join_flat, find_secure_file, secure_join_flat
 from ..utils.subprocess_utils import coerce_subprocess_output, write_subprocess_output
+from ..engines.export_presets import AUDIOBOOK_OUTPUT_EXTENSIONS
 from ..utils.text.textops import split_by_chapter_markers, write_chapters_to_folder, split_into_parts
 
 logger = logging.getLogger(__name__)
@@ -28,14 +29,15 @@ FFPROBE_AUDIOBOOK_CMD = (
 def _contained_audiobook_path(root: Path, filename: str) -> Optional[Path]:
     if not SAFE_FILE_RE.fullmatch(filename):
         return None
-    if Path(filename).suffix.lower() != ".m4b":
+    if Path(filename).suffix.lower() not in AUDIOBOOK_OUTPUT_EXTENSIONS:
         return None
     return find_secure_file(root, filename)
 
 
 def probe_audiobook_metadata(root: Path, filename: str) -> dict:
     trusted_path = _contained_audiobook_path(root, filename)
-    if not trusted_path:
+    # A zip of chapter files has no stream to probe.
+    if not trusted_path or trusted_path.suffix.lower() == ".zip":
         return {}
     try:
         resolved = trusted_path.resolve()
@@ -69,9 +71,12 @@ def preferred_audiobook_download_filename(title: str, fallback_filename: str) ->
     stem = re.sub(r"\s+", " ", stem).strip().rstrip(".")
     if not stem:
         return fallback_filename
-    if Path(stem).suffix.lower() == ".m4b":
+    ext = Path(fallback_filename).suffix.lower()
+    if ext not in AUDIOBOOK_OUTPUT_EXTENSIONS:
+        ext = ".m4b"
+    if Path(stem).suffix.lower() == ext:
         return stem
-    return f"{stem}.m4b"
+    return f"{stem}{ext}"
 
 def read_preview(path: Path, max_chars: int = 8000) -> str:
     if not path.exists():
@@ -133,8 +138,8 @@ def list_audiobooks():
             if p_dir.is_dir():
                 m4b_dir = p_dir / "m4b"
                 if m4b_dir.exists():
-                    for p in m4b_dir.glob("*.m4b"):
-                        if not SAFE_FILE_RE.fullmatch(p.name):
+                    for p in m4b_dir.iterdir():
+                        if p.suffix.lower() not in AUDIOBOOK_OUTPUT_EXTENSIONS or not SAFE_FILE_RE.fullmatch(p.name):
                             continue
                         m4b_files.append((p.name, m4b_dir, f"/projects/{p_dir.name}/m4b/{p.name}"))
 
