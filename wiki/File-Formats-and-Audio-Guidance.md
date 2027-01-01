@@ -41,6 +41,18 @@ When you assemble, pick what to make under **Export preset**. Studio remembers t
 | Podcast | One MP3 (128 kbps, 44.1 kHz, mono). |
 | Custom | You choose M4B, one MP3, or one MP3 per chapter, and the bitrate. For MP3 you also choose the sample rate and mono or stereo. |
 
+### Trim silence
+
+**Trim silence** in the assembly options shortens long pauses in the finished book. It is off by default, and each book keeps its own setting.
+
+| Strength | Pauses longer than this are cut down to it |
+|----------|--------------------------------------------|
+| Light | 1.2 seconds |
+| Medium | 0.8 seconds |
+| Strong | 0.5 seconds |
+
+Only the assembled book is trimmed. Your rendered chapters stay as they are, so choosing **Off** and assembling again gives you the original pacing. With trim on, each assembly encodes every chapter again, so it takes longer.
+
 ## Video samples
 
 **Export Video Sample** in a chapter's menu (on the book's Contents tab) makes a short MP4 to share: the first 30 seconds of the chapter's audio over the book cover, in a 1080 by 1080 square. The whole cover is shown on a dark background, never cropped, and the Studio logo stands in for a book with no cover. It's available once the chapter's audio is rendered, it's made on your computer with FFmpeg, and nothing is uploaded.

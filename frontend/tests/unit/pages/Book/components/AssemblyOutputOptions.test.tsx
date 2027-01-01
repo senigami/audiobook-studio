@@ -12,7 +12,7 @@ const presets = [
 ];
 
 function finishing(settings: Partial<FinishingSettings> = {}): ProjectFinishing {
-  return { settings: { version: 1, export_preset: 'm4b', custom: null, ...settings }, presets };
+  return { settings: { version: 1, export_preset: 'm4b', custom: null, silence_trim: 'off', ...settings }, presets };
 }
 
 describe('AssemblyOutputOptions', () => {
@@ -56,6 +56,21 @@ describe('AssemblyOutputOptions', () => {
     expect(update).toHaveBeenCalledWith('book-1', {
       custom: { format: 'mp3', bitrate_kbps: 192, sample_rate: 44100, channels: 1 },
     });
+  });
+
+  it('shows silence trim off by default and saves a picked strength', async () => {
+    vi.spyOn(api, 'getProjectFinishing').mockResolvedValue(finishing());
+    const update = vi.spyOn(api, 'updateProjectFinishing').mockImplementation(
+      async (_id, patch) => ({ ...finishing().settings, ...patch }),
+    );
+    render(<AssemblyOutputOptions projectId="book-1" />);
+
+    const trim = await screen.findByRole('combobox', { name: 'Trim silence' });
+    expect(trim).toHaveValue('off');
+    fireEvent.change(trim, { target: { value: 'medium' } });
+
+    expect(update).toHaveBeenCalledWith('book-1', { silence_trim: 'medium' });
+    await waitFor(() => expect(trim).toHaveValue('medium'));
   });
 
   it('puts the old choice back when the save fails', async () => {

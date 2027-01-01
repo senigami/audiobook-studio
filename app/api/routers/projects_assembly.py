@@ -338,6 +338,7 @@ def assemble_project(
         chapters=chapter_list,
         cover_path=Path(cover_path) if cover_path else None,
         export_preset=export_preset,
+        silence_trim=finishing["silence_trim"],
     )
     background_tasks.add_task(orchestrator.submit, task)
 

@@ -1,10 +1,11 @@
 # Audio Finishing and Export Contract
 
 ```
-spec_version: 1.0.0
+spec_version: 1.1.0
 status: active
 sources:
   - app/engines/export_presets.py
+  - app/engines/audio_finishing.py
   - app/domain/projects/finishing.py
   - app/orchestration/tasks/assembly.py
   - app/api/routers/projects_assembly.py
@@ -19,6 +20,7 @@ sources:
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.1.0 | 2027-01-01 | Silence trim at assembly, with a per-book strength (off, light, medium, strong). Off by default. |
 | 1.0.0 | 2027-01-01 | Initial spec: per-book finishing settings and named export presets (M4B, ACX, Podcast, Custom). |
 
 ## 1. Per-book finishing settings
@@ -56,9 +58,32 @@ sources:
 - The book's output folder lists, serves and deletes `.m4b`, `.mp3` and `.zip`
   (`AUDIOBOOK_OUTPUT_EXTENSIONS`). A zip is not probed for length.
 
-## 3. UI
+## 3. Silence trim
+
+- Setting `silence_trim`: `off` (default), `light`, `medium` or `strong`, per book.
+- Applied at assembly only, to each chapter on its way in (`finish_chapters` in
+  `app/engines/audio_finishing.py`). ffmpeg `silenceremove` cuts a gap longer than the strength's
+  limit down to that limit and leaves shorter gaps alone:
+
+  | Strength | Longest gap left | Counts as silence below |
+  |----------|------------------|-------------------------|
+  | light | 1.2 s | -50 dB |
+  | medium | 0.8 s | -45 dB |
+  | strong | 0.5 s | -40 dB |
+
+- The trimmed copy is written to the run's `.assembly_tmp_*` folder and removed when the run ends.
+  The rendered chapter WAV is only read. Setting the strength back to `off` assembles the
+  untouched audio again.
+- `AssemblyTask.silence_trim` is part of `describe()` and `from_task_context()`. With `off` the
+  task takes the same path as before this setting existed.
+- A finished chapter is remade on every run, so its pre-encoded M4B copy is not kept
+  (`remove_finished_chapter_caches`). An assembly with trim on re-encodes every chapter.
+- Chapter playback, chapter MP3 export and the video sample are not trimmed.
+
+## 4. UI
 
 The assembly picker on Publish shows an **Export preset** inset list (title plus detail rows, one
 picked) between the chapter list and the buttons. Picking **Custom** shows its format, bitrate,
 sample rate and channels. A change is saved at once; a failed save puts the old choice back and
-says so. When the settings cannot be read the options are hidden and assembly still works.
+says so. A **Finishing** list below it holds **Trim silence** (a title plus detail row with a
+trailing menu). When the settings cannot be read the options are hidden and assembly still works.

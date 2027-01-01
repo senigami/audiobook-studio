@@ -728,7 +728,8 @@
   gap: 1rem;
 }
 
-.assembly-options__group legend {
+.assembly-options__group legend,
+.assembly-options__legend {
   padding: 0;
   color: var(--text-muted);
   font-size: var(--type-caption);

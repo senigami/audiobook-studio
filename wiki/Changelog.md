@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### [Added] - 2027-01-01 (audio finishing and export)
 
 - **Export presets.** When you assemble a book, choose **M4B audiobook** (as before), **ACX** (one MP3 per chapter in a zip), **Podcast** (one MP3) or **Custom**. Studio remembers the choice for each book. Books you never change still make the same `.m4b`.
+- **Trim silence.** A new assembly option shortens long pauses in the finished book: Light, Medium or Strong, chosen per book. It is off by default and never changes your rendered chapters.
 
 ### [Fixed] - 2027-01-01 (small fixes after 2.0.1)
 

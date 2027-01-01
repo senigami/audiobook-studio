@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
-import type { CustomExportPreset, ExportFormat, FinishingSettings, ProjectFinishing } from '@/types/finishing';
+import type { CustomExportPreset, ExportFormat, FinishingSettings, ProjectFinishing, SilenceTrim } from '@/types/finishing';
 
 const FORMAT_LABELS: Record<ExportFormat, string> = {
   m4b: 'M4B audiobook',
@@ -10,13 +10,14 @@ const FORMAT_LABELS: Record<ExportFormat, string> = {
 };
 const BITRATES = [64, 96, 128, 192, 256, 320];
 const SAMPLE_RATES = [22050, 24000, 44100, 48000];
+const TRIM_LABELS: Record<SilenceTrim, string> = { off: 'Off', light: 'Light', medium: 'Medium', strong: 'Strong' };
 const DEFAULT_CUSTOM: CustomExportPreset = { format: 'mp3', bitrate_kbps: 128, sample_rate: 44100, channels: 1 };
 
 interface AssemblyOutputOptionsProps {
   projectId: string;
 }
 
-/** The book's export preset, shown in the assembly picker and saved as it changes. */
+/** The book's export preset and finishing steps, shown in the assembly picker and saved as it changes. */
 export function AssemblyOutputOptions({ projectId }: AssemblyOutputOptionsProps) {
   const [finishing, setFinishing] = useState<ProjectFinishing | null>(null);
 
@@ -103,6 +104,25 @@ export function AssemblyOutputOptions({ projectId }: AssemblyOutputOptionsProps)
           )}
         </div>
       )}
+
+      <div className="assembly-options__group" role="group" aria-label="Finishing">
+        <span className="assembly-options__legend">Finishing</span>
+        <div className="assembly-options__list">
+          <label className="assembly-options__row assembly-options__row--control">
+            <span className="assembly-options__text">
+              <span className="assembly-options__title">Trim silence</span>
+              <span className="assembly-options__detail">Shortens long pauses in the assembled book. Your rendered chapters stay as they are.</span>
+            </span>
+            <select
+              aria-label="Trim silence"
+              value={settings.silence_trim ?? 'off'}
+              onChange={(e) => save({ silence_trim: e.target.value as SilenceTrim })}
+            >
+              {(Object.keys(TRIM_LABELS) as SilenceTrim[]).map((t) => <option key={t} value={t}>{TRIM_LABELS[t]}</option>)}
+            </select>
+          </label>
+        </div>
+      </div>
     </div>
   );
 }

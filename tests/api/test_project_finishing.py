@@ -90,6 +90,21 @@ def test_the_saved_preset_reaches_the_assembly_task(clean_db, monkeypatch):
     assert Path(task.output_path).suffix == ".zip"
 
 
+def test_silence_trim_is_off_until_a_strength_is_saved_and_then_reaches_the_task(clean_db, monkeypatch):
+    pid = _book()
+    assert client.get(f"/api/projects/{pid}/finishing").json()["settings"]["silence_trim"] == "off"
+    assert _submitted_task(pid, monkeypatch).silence_trim == "off"
+
+    assert client.put(f"/api/projects/{pid}/finishing", json={"silence_trim": "medium"}).status_code == 200
+    assert _submitted_task(pid, monkeypatch).silence_trim == "medium"
+
+
+def test_an_unknown_trim_strength_is_refused(clean_db):
+    pid = create_project("Book")
+    assert client.put(f"/api/projects/{pid}/finishing", json={"silence_trim": "brutal"}).status_code == 400
+    assert client.get(f"/api/projects/{pid}/finishing").json()["settings"]["silence_trim"] == "off"
+
+
 def test_a_zip_assembly_is_listed_served_and_deleted(clean_db):
     from app.core.config import get_project_m4b_dir
 

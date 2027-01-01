@@ -104,6 +104,24 @@ def remove_assembly_temp_dirs(folder: Path) -> None:
             logger.warning("Could not remove %s left by an interrupted assembly", name)
 
 
+def remove_finished_chapter_caches(folder: Path) -> None:
+    """Remove the pre-encoded copies of finished chapters.
+
+    A finished chapter is remade on every run, so its encode is never reused;
+    the M4B path names it after the working folder it came from.
+    """
+    from app.utils.pathing import secure_join_flat  # noqa: PLC0415
+
+    if not folder.is_dir():
+        return
+    stem = ASSEMBLY_TEMP_PREFIX.strip("._-")
+    for name in [p.name for p in folder.glob(f"{stem}*.m4a*")]:
+        try:
+            secure_join_flat(folder, name).unlink(missing_ok=True)
+        except (ValueError, OSError):
+            logger.warning("Could not remove %s left by an assembly", name)
+
+
 def _mp3_name(index: int, title: str) -> str:
     stem = re.sub(r"[^A-Za-z0-9 ._-]+", "", title or "").strip(" .")[:80] or "Chapter"
     return f"{index:03d} {stem}.mp3"
