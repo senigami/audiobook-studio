@@ -480,7 +480,11 @@ def api_reset_render_stats():
 
 @router.get("/system/insights")
 def api_local_insights():
-    return JSONResponse(get_local_insights())
+    try:
+        return JSONResponse(get_local_insights())
+    except Exception:
+        logger.warning("Failed to read local insights", exc_info=True)
+        return JSONResponse({"status": "error", "message": "Insights could not be read."}, status_code=500)
 
 
 @router.post("/system/tts-server/restart")

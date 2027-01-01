@@ -112,6 +112,22 @@ def test_voice_usage_totals_each_voice_and_leaves_out_engine_checks(empty_dbs, c
     ]
 
 
+def test_a_failed_read_is_an_error_and_never_zeroes(empty_dbs, client, monkeypatch):
+    import sqlite3
+
+    _sample("fast", "Aria", audio=100.0, spent=10.0)
+
+    def broken():
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr("app.db.insights.get_studio_connection", broken)
+
+    response = client.get("/api/system/insights")
+
+    assert response.status_code == 500
+    assert "render_speed" not in response.json()
+
+
 def test_insights_open_no_network_connection(empty_dbs, client, monkeypatch):
     def refuse(*_args, **_kwargs):
         raise AssertionError("insights must not open a network connection")

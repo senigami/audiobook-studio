@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Dict, List
 
 from .core import _db_lock, get_connection, get_studio_connection
 from .performance import _PRODUCTION_SAMPLE
-
-logger = logging.getLogger(__name__)
 
 INSIGHTS_VERSION = 1
 # Render samples older than this are deleted by the retention policy, so the
@@ -112,17 +109,10 @@ def _voice_usage() -> List[Dict[str, Any]]:
 
 def get_local_insights() -> Dict[str, Any]:
     """Summarize what this install has produced, from its own rows only."""
-    try:
-        library = _library_totals()
-    except Exception:
-        logger.warning("Failed to read library totals for insights", exc_info=True)
-        library = {"books": 0, "chapters": 0, "chapters_rendered": 0, "words_rendered": 0, "audio_seconds": 0.0}
-    try:
-        render_speed = _render_speed()
-        voices = _voice_usage()
-    except Exception:
-        logger.warning("Failed to read render samples for insights", exc_info=True)
-        render_speed, voices = [], []
+    # A failed read raises: a zero here would be a made-up figure.
+    library = _library_totals()
+    render_speed = _render_speed()
+    voices = _voice_usage()
     return {
         "insights_version": INSIGHTS_VERSION,
         "library": library,
