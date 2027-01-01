@@ -493,6 +493,43 @@ describe('ChapterTable', () => {
     expect(onQueueChapter).toHaveBeenCalledWith(chapters[1], { rebuild: true });
   });
 
+  it('offers Render changes on a changed chapter that still has rendered lines, and queues it with no rebuild', async () => {
+    const onQueueChapter = vi.fn();
+    const changed: Chapter = {
+      ...chapters[1], id: 'chapter-changed', title: 'Changed', text_last_modified: 200, audio_generated_at: 100, done_segments_count: 3,
+    };
+    const emptied: Chapter = { ...changed, id: 'chapter-emptied', title: 'Emptied', done_segments_count: 0 };
+    render(
+      <ChapterTable
+        chapters={[changed, emptied, chapters[1]]}
+        jobs={{}}
+        onSelectChapter={vi.fn()}
+        onReorder={vi.fn()}
+        onRenameChapter={vi.fn()}
+        onQueueChapter={onQueueChapter}
+        onResetAudio={vi.fn()}
+        onDeleteChapter={vi.fn()}
+        onExportSample={vi.fn()}
+      />,
+    );
+
+    // A rendered chapter whose text has not changed, and one with no audio left, get no such entry.
+    for (const title of ['Alpha', 'Emptied']) {
+      const trigger = screen.getByRole('button', { name: `More actions for ${title}` });
+      fireEvent.click(trigger);
+      expect(await screen.findByRole('button', { name: 'Render chapter' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Render changes' })).toBeNull();
+      fireEvent.click(trigger);
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Changed' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Render changes' }));
+
+    expect(onQueueChapter).toHaveBeenCalledTimes(1);
+    expect(onQueueChapter).toHaveBeenCalledWith(changed);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('RST-4: queuing a large chapter opens a size-warning confirm before firing', async () => {
     const largeChapter: Chapter = {
       ...chapters[0],

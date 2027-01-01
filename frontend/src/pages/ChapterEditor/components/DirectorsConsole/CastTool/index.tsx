@@ -185,6 +185,8 @@ const CastToolBody: React.FC = () => {
     handleExportAudio,
     handleCopyDebugState,
     handleQueue,
+    canRenderChanges,
+    handleRenderChanges,
     handleStopAll,
     status,
     setLiveBarSegmentProgress,
@@ -270,6 +272,13 @@ const CastToolBody: React.FC = () => {
       if (tracker && atClick) markSent(tracker, accepted.then((ok) => (ok ? atClick : [])));
     });
   };
+  const renderChanges = () => {
+    const tracker = trackerRef.current;
+    const atClick = scriptViewData?.spans;
+    handleRenderChanges((accepted) => {
+      if (tracker && atClick) markSent(tracker, accepted.then((ok) => (ok ? atClick : [])));
+    });
+  };
   // Committing text can give lines new ids. The render promise settles after
   // the reload that brings them in, so read the lines then.
   const commitTextAndRender = () => {
@@ -326,6 +335,7 @@ const CastToolBody: React.FC = () => {
     onCommitText: hasUnsavedChanges ? handleRequestResyncPreview : undefined,
     onRender: renderChapter,
     onComplete: queueButtonLabel === 'Complete' ? renderChapter : undefined,
+    onRenderChanges: canRenderChanges && !jobActive ? renderChanges : undefined,
     renderLabel: renderAction.label,
     renderUpToDate: isRenderUpToDate(chapter),
     renderDisabled: submitting || saving || Boolean(renderAction.blockedReason),

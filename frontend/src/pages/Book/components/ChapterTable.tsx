@@ -394,6 +394,13 @@ export function ChapterTable({
                       items={[
                         { label: 'Rename', icon: Pencil, onClick: () => setRenamingId(chapter.id) },
                         ...(activeJob ? [] : [
+                        // Text changed since the render: only the changed lines need audio.
+                        ...(lifecycle === 'Stale' && (chapter.done_segments_count ?? 0) > 0 ? [{
+                          label: 'Render changes',
+                          icon: Play,
+                          disabled: !anyEnginesEnabled,
+                          onClick: () => onQueueChapter(chapter),
+                        }] : []),
                         {
                           label: 'Render chapter',
                           icon: RefreshCw,

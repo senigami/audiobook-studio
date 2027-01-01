@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (render changes)
+
+- **Render changes.** When you have edited a chapter that was already rendered, its menu on Contents and the chapter's **...** menu offer **Render changes**, which renders only the lines you edited and keeps the rest. **Render chapter** still renders everything again.
+
 ### [Added] - 2027-01-01 (pronunciation)
 
 - **Fix a word from the text.** Select a word in a chapter and choose **Fix pronunciation** in **...** to start an entry with it. **Hear it** plays your respelling before you save.

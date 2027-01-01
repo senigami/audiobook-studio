@@ -43,6 +43,8 @@ export interface WorkspaceActions {
   onRender?: () => void;
   /** Render only what is still missing in a partly rendered chapter. */
   onComplete?: () => void;
+  /** Render only the lines edited since a finished render, keeping the rest. */
+  onRenderChanges?: () => void;
   renderLabel?: string;
   renderDisabled?: boolean;
   /** The chapter's render is up to date; a mode that reports this overrides the host. */
@@ -126,6 +128,7 @@ export function useWorkspaceActions(actions: WorkspaceActions): void {
     Boolean(actions.onCommitText),
     Boolean(actions.onRender),
     Boolean(actions.onComplete),
+    Boolean(actions.onRenderChanges),
     actions.renderLabel ?? null,
     Boolean(actions.renderDisabled),
     actions.renderUpToDate ?? null,
@@ -146,6 +149,7 @@ export function useWorkspaceActions(actions: WorkspaceActions): void {
       onCommitText: call('onCommitText') as WorkspaceActions['onCommitText'],
       onRender: call('onRender') as WorkspaceActions['onRender'],
       onComplete: call('onComplete') as WorkspaceActions['onComplete'],
+      onRenderChanges: call('onRenderChanges') as WorkspaceActions['onRenderChanges'],
       renderLabel: current.renderLabel,
       renderDisabled: current.renderDisabled,
       renderUpToDate: current.renderUpToDate,

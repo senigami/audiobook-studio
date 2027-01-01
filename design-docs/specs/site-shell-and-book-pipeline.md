@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.31.0
+spec_version: 1.32.0
 status: active
 created: 2026-06-13
 updated: 2027-01-01
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.32.0 | 2027-01-01 | **Render changes on a changed chapter (#475).** A chapter whose text is newer than its render (the Changed capsule) and that still has rendered lines gets **Render changes**: in the chapter row's menu on Contents above Render chapter, and in the chapter workspace's More menu while Cast is the mode and no render is active. It queues the chapter without force, with no confirmation, so the reuse gate (`queue-jobs.md` §3.7) renders only the lines that lost their audio. Render chapter and Rebuild are unchanged and still ask before they force a full render. The queue, its slide-out and the progress display are untouched. |
 | 1.31.0 | 2027-01-01 | **Pronunciation: scope, fix from the text, test render (#428).** The add form in the Pronunciation panel gains an **Applies to** menu (This book, This series when the book has a series, All books) and a **Hear it** button (also on a row being edited) that renders the respelling in the book's voice as a scratch preview and plays it; a cloud voice asks first. Rows from a wider scope carry a Series or All books capsule; a row a closer entry overrides is greyed with a note. In the chapter workspace, selecting a word or short name (40 characters at most, one line) in the text adds **Fix pronunciation of "word"** to More, which opens the panel with the word filled in and the respelling focused. Storage and precedence: `data-model.md` 1.40.0. |
 | 1.30.0 | 2027-01-01 | **Audition tool (#430).** The chapter workspace's More menu lists **Audition** under Tools for everyone on a desktop width (the other tool slots stay developer-only). The canvas lists the chapter's spoken lines as a pick list; the inspector holds the voices to compare (2 to 4, a Cloud capsule on a voice whose engine is a cloud engine), the Audition button, and the takes, each with Play and Use. `POST /api/audition` (`{ text, voices, allow_cloud }`, JSON only, text 500 characters at most) queues one scratch render per voice and answers `{ results: [{ voice, job_id, audio_url, cloud }] }`. With a cloud voice and no `allow_cloud: true` it queues nothing and answers `409 { status: "confirm_cloud", cloud_voices }`; the tool then asks in a dialog and sends again only on a yes. Any unusable voice refuses the whole request. Use saves the voice on that line alone through the script assignments route, keeping its character. The takes never become chapter audio (`queue-jobs.md` 1.48.0). |
 | 1.29.29 | 2027-01-01 | **Book templates (#446).** The Book stage has a Templates group under the book card: each saved template is a row with a Delete button, and "Save this book as a template" asks for a name in place. The New book sheet shows a "Start from" picker when at least one template exists; choosing one fills an empty Series and Author and creates the book through `POST /api/templates/{id}/projects`. Templates load when the sheet opens, not with the Library. File format: `data-model.md`, Book templates. |

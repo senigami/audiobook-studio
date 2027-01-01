@@ -43,6 +43,7 @@ const castExport = vi.fn();
 const castSaveNext = vi.fn();
 const castComplete = vi.fn();
 const castRender = vi.fn();
+const castChanges: { run?: () => void } = {};
 const castBlock: { reason?: string } = {};
 
 function CastToolMockBody() {
@@ -55,6 +56,7 @@ function CastToolMockBody() {
     onExport: castExport,
     onSaveAndNext: castSaveNext,
     onComplete: castComplete,
+    onRenderChanges: castChanges.run,
     onRender: castRender,
     renderLabel: 'Render chapter',
     renderDisabled: Boolean(castBlock.reason),
@@ -320,6 +322,24 @@ describe('DirectorsConsole workspace', () => {
       select(canvas, 'A whole sentence is far too long to be a pronunciation fix.');
       menu = await openMenu(user, 'More');
       expect(within(menu).queryByRole('menuitem', { name: /Fix pronunciation/ })).toBeNull();
+    });
+
+    it('offers Render changes only when the mode reports changed lines to render', async () => {
+      const user = userEvent.setup();
+      const first = renderConsole();
+      const menu = await openMenu(user, 'More');
+      expect(within(menu).queryByRole('menuitem', { name: 'Render changes' })).toBeNull();
+      first.unmount();
+
+      castChanges.run = vi.fn();
+      try {
+        renderConsole();
+        await user.click(within(await openMenu(user, 'More')).getByRole('menuitem', { name: 'Render changes' }));
+        expect(castChanges.run).toHaveBeenCalledTimes(1);
+        expect(castRender).not.toHaveBeenCalled();
+      } finally {
+        castChanges.run = undefined;
+      }
     });
 
     it('offers the View section only in Cast, the mode that reads it', async () => {

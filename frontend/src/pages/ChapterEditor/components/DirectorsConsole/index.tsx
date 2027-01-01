@@ -318,6 +318,9 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   if (actions?.onComplete && !(isMobile && renderLabel === 'Complete render')) {
     overflowEntries.push({ kind: 'item', id: 'complete', label: 'Complete render', icon: CheckCheck, onSelect: () => actions.onComplete?.() });
   }
+  if (actions?.onRenderChanges) {
+    overflowEntries.push({ kind: 'item', id: 'render-changes', label: 'Render changes', icon: Play, disabled: renderDisabled, onSelect: () => actions.onRenderChanges?.() });
+  }
   if (actions?.onStopRender) {
     overflowEntries.push({ kind: 'item', id: 'stop-render', label: 'Stop rendering', icon: Square, onSelect: () => actions.onStopRender?.() });
   }
