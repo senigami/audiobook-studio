@@ -47,7 +47,7 @@ describe('NavRail', () => {
 
     const settings = screen.getByRole('group', { name: 'Settings' });
     const names = Array.from(settings.querySelectorAll('button')).map((button) => button.getAttribute('aria-label') ?? button.textContent);
-    expect(names).toEqual(['General', 'Engines', 'Outside apps', 'About', 'Help']);
+    expect(names).toEqual(['General', 'Engines', 'Outside apps', 'Insights', 'About', 'Help']);
   });
 
   it.each([false, true])('keeps Help as a marked row in the rail, collapsed: %s', (collapsed) => {
