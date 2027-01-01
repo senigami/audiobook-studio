@@ -5,7 +5,7 @@
  *   1. LexiconStage (the /book/:id/pronunciation stage) — wraps this component.
  *   2. ChapterWorkspace dockable panel — first of the "dockable workspace panels" pattern.
  *
- * Props: { projectId, series } — the book's project ID and its series, if any.
+ * Props: { projectId, series }: the book's project ID and its series, if any.
  * No book-data context dependency so it can render outside BookDataProvider.
  */
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -24,7 +24,7 @@ const SCOPE_LABELS: Record<LexiconScope, string> = { book: 'This book', series: 
 const SCOPE_TAGS: Record<LexiconScope, string> = { book: 'Book', series: 'Series', global: 'All books' };
 
 // ---------------------------------------------------------------------------
-// Hear it — a test render of the respelling in the book's voice
+// Hear it: a test render of the respelling in the book's voice
 // ---------------------------------------------------------------------------
 
 function HearButton({ projectId, text }: { projectId: string; text: string }) {
