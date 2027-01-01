@@ -137,3 +137,36 @@ def write_queue_terminal(job_id: str, status: str, message: str | None = None) -
     from app.db.queue import update_queue_item  # noqa: PLC0415
 
     update_queue_item(job_id, status, error=message, chapter_scoped=False)
+
+
+def describe_held_context(context: TaskContext) -> dict:
+    """What the resume-or-discard prompt shows for one interrupted job.
+
+    Progress is the chapter's finished share from its line records, the same
+    figure a resume would start from; a file on disk is never counted.
+    """
+    payload = context.payload or {}
+    title = payload.get("custom_title") or ""
+    percent = None
+    if context.chapter_id:
+        try:
+            from app.db import get_connection  # noqa: PLC0415
+            from app.db.chapters import get_chapter  # noqa: PLC0415
+            from app.domain.chapters.summary import get_chapter_summary  # noqa: PLC0415
+
+            chapter = get_chapter(context.chapter_id)
+            if chapter and not title:
+                title = chapter.get("title") or ""
+            with get_connection() as conn:
+                percent = round(get_chapter_summary(conn, context.chapter_id).percent_complete)
+        except Exception:
+            logger.warning("Could not read progress for interrupted job %s", context.task_id, exc_info=True)
+    return {
+        "id": context.task_id,
+        "kind": context.task_type,
+        "title": title or "Untitled job",
+        "project_id": context.project_id,
+        "chapter_id": context.chapter_id,
+        "interrupted_status": payload.get("_recovered_from_status"),
+        "percent_complete": percent,
+    }

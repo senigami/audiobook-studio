@@ -56,6 +56,7 @@ Progress bars keep moving smoothly between updates and ease toward each new esti
 ## Restarts and recovery
 
 - A chapter that was rendering when Studio closed picks up again after a restart and keeps the lines already done.
+- To choose for yourself, turn on **Ask before resuming jobs** in [[Settings]]. After a restart Studio then lists the jobs that were cut off, with how far each had got, and asks whether to **Resume** or **Discard** them. Finished audio is kept either way. If you close Studio without answering, the jobs are dropped.
 - Re-rendering a chapter keeps the old audio until the new render is ready. If the new one fails or you cancel it, the old audio is still there.
 - Cancelling a render also stops any retry of the same line.
 - A chapter that fails or is cancelled while waiting doesn't hold up the one behind it.

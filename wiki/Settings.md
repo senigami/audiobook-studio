@@ -7,6 +7,7 @@ Studio's settings live in the **Settings** group at the bottom of the sidebar, l
 - **Theme** (Appearance): System, Light or Dark. System follows your computer and switches when it does. See [[Theming and Responsive]]. This is the only place to change it; the sidebar has no theme button.
 - **Default engine** and **Default voice** (Rendering): the last stop when Studio picks a voice. A line uses its character's voice, then the chapter's, then the book's, then these.
 - **Stability mode:** a more careful text cleanup before rendering. Engines that use it tidy quotes, dashes, unusual characters and other things that trip up speech engines.
+- **Ask before resuming jobs:** when on, Studio asks after a restart whether to resume or discard the jobs that were cut off. When off (the default), it picks them up by itself.
 - **Parallel rendering:** how many segments Studio renders at once (see below).
 - **LAN access** (Network): lets other devices on your network (a phone, another computer) make changes: edit books, start renders, change voices. Without it they can still open and browse Studio. It's off by default and can only be turned on from the computer running Studio.
 - **Hugging Face token** (Publishing): needed to publish voices to Hugging Face from the voice page. Make a token with write access on Hugging Face. A saved token shows **Configured**.

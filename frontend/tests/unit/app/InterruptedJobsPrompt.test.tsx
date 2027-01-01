@@ -1,0 +1,69 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { InterruptedJobsPrompt } from '@/app/InterruptedJobsPrompt';
+import { api } from '@/api';
+import type { InterruptedJob } from '@/types';
+
+const job = (over: Partial<InterruptedJob> = {}): InterruptedJob => ({
+  id: 'j1', kind: 'synthesis', title: 'Salt and Iron', project_id: 'p1', chapter_id: 'c1',
+  interrupted_status: 'running', percent_complete: 40, ...over,
+});
+
+describe('InterruptedJobsPrompt', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows nothing when no job is held', async () => {
+    const load = vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([]);
+    const { container } = render(<InterruptedJobsPrompt />);
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows nothing when the list cannot be read', async () => {
+    const load = vi.spyOn(api, 'getInterruptedJobs').mockRejectedValue(new Error('offline'));
+    const { container } = render(<InterruptedJobsPrompt />);
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('lists each held job with its recorded progress, and no figure when there is none', async () => {
+    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([
+      job(),
+      job({ id: 'j2', kind: 'sample_build', title: 'Narrator sample', percent_complete: null }),
+    ]);
+    render(<InterruptedJobsPrompt />);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Pick up where you left off?' });
+    expect(within(dialog).getByText(/2 jobs were still going/)).toBeInTheDocument();
+    const rows = within(dialog).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Salt and Iron');
+    expect(rows[0]).toHaveTextContent('Render, 40% done');
+    expect(rows[1]).toHaveTextContent('Narrator sample');
+    expect(rows[1]).toHaveTextContent(/Voice sample$/);
+  });
+
+  it.each(['resume', 'discard'] as const)('sends %s and closes', async (action) => {
+    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([job()]);
+    const answer = vi.spyOn(api, 'answerInterruptedJobs').mockResolvedValue({ job_ids: ['j1'] });
+    render(<InterruptedJobsPrompt />);
+
+    fireEvent.click(await screen.findByRole('button', { name: action === 'resume' ? 'Resume' : 'Discard' }));
+
+    expect(answer).toHaveBeenCalledWith(action);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('stays open and says so when the answer does not go through', async () => {
+    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([job()]);
+    vi.spyOn(api, 'answerInterruptedJobs').mockRejectedValue(new Error('500'));
+    render(<InterruptedJobsPrompt />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('That didn’t go through. Try again.');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
+  });
+});

@@ -59,6 +59,9 @@ def run_startup_recovery(recovery_contexts: list) -> None:
     Controlled by the ``STUDIO_RECOVER_ON_STARTUP`` env var (default "1").
     Set to "0" to disable.
 
+    With the ``ask_before_resuming_jobs`` setting on, the orchestrator holds
+    the tasks instead, until the person resumes or discards them.
+
     Args:
         recovery_contexts: Pre-snapshotted list of ``TaskContext`` objects.
     """
@@ -76,6 +79,11 @@ def run_startup_recovery(recovery_contexts: list) -> None:
     try:
         from app.orchestration.scheduler.orchestrator import create_orchestrator  # noqa: PLC0415
         orchestrator = create_orchestrator()
+        from app.db.state import get_settings  # noqa: PLC0415
+        if get_settings().get("ask_before_resuming_jobs"):
+            held = orchestrator.hold_recovery(recovery_contexts)
+            logger.info("Startup: %d interrupted task(s) wait for a resume-or-discard answer.", len(held))
+            return
         recovered = orchestrator.recover(contexts=recovery_contexts)
         logger.info("Startup: recovered %d interrupted task(s).", len(recovered))
     except Exception:

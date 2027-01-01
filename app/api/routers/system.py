@@ -264,7 +264,7 @@ _HOSTNAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*
 
 
 # Settings that are plain on/off switches.
-_BOOL_SETTINGS = ("safe_mode", "lan_binding_enabled", "tts_api_enabled")
+_BOOL_SETTINGS = ("safe_mode", "lan_binding_enabled", "tts_api_enabled", "ask_before_resuming_jobs")
 
 
 def _clean_allowed_hosts(raw: Any) -> list:

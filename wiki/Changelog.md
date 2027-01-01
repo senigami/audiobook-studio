@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (resume or discard after a restart)
+
+- **Ask before resuming jobs.** A new switch in Settings. When it is on, Studio asks after a restart whether to resume or discard the jobs that were cut off, and shows how far each had got. It is off by default, so Studio still picks up by itself.
+
 ### [Added] - 2027-01-01 (audio finishing and export)
 
 - **Export presets.** When you assemble a book, choose **M4B audiobook** (as before), **ACX** (one MP3 per chapter in a zip), **Podcast** (one MP3) or **Custom**. Studio remembers the choice for each book. Books you never change still make the same `.m4b`.

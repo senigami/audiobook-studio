@@ -120,6 +120,29 @@ def api_get_queue():
                     pass
     return JSONResponse(queue_items)
 
+@router.get("/processing_queue/interrupted")
+def api_get_interrupted_jobs():
+    """Jobs a restart interrupted that wait for a resume-or-discard answer."""
+    from ...orchestration.scheduler.orchestrator import create_orchestrator
+
+    return JSONResponse({"jobs": create_orchestrator().held_recovery()}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/processing_queue/interrupted/{action}")
+def api_answer_interrupted_jobs(action: str):
+    from ...orchestration.scheduler.orchestrator import create_orchestrator
+
+    orchestrator = create_orchestrator()
+    if action == "resume":
+        job_ids = orchestrator.resume_held_recovery()
+    elif action == "discard":
+        job_ids = orchestrator.discard_held_recovery()
+    else:
+        return JSONResponse({"status": "error", "message": "Unknown action"}, status_code=404)
+    broadcast_queue_update()
+    return JSONResponse({"status": "ok", "action": action, "job_ids": job_ids})
+
+
 @router.delete("/processing_queue")
 def api_mass_delete_queue():
     from ...db import get_queue

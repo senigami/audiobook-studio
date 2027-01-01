@@ -538,8 +538,22 @@ export interface SegmentProgress {
   updated_at?: number;
 }
 
+/** A job a restart cut off, held until the person resumes or discards it. */
+export interface InterruptedJob {
+  id: string;
+  kind: string;
+  title: string;
+  project_id: string | null;
+  chapter_id: string | null;
+  interrupted_status: string | null;
+  /** Finished share of the chapter from its line records; null when there is none. */
+  percent_complete: number | null;
+}
+
 export interface Settings {
   safe_mode: boolean;
+  /** Ask before carrying on with jobs a restart interrupted. Off resumes them automatically. */
+  ask_before_resuming_jobs?: boolean;
   /** Other devices on the network may make changes. Only changeable from this machine. */
   lan_binding_enabled?: boolean;
   default_engine: Engine;

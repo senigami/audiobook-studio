@@ -1,4 +1,4 @@
-import type { Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
+import type { InterruptedJob, Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
 import type { ChapterLoudness, FinishingSettings, ProjectFinishing } from '@/types/finishing';
 import { DEFAULT_VOICE_SENTINEL } from '@/constants/api';
 import { ParallelCapRefusedError, readCapRefusal } from '@/api/capRefusal';
@@ -188,6 +188,15 @@ export const api = {
     }
     const res = await fetch(`/api/projects/${projectId}/assemble`, { method: 'POST', body: formData });
     if (!res.ok) throw await readAssemblyRefusal(res);
+    return parseApiResponse(res);
+  },
+  getInterruptedJobs: async (): Promise<InterruptedJob[]> => {
+    const res = await fetch('/api/processing_queue/interrupted', { cache: 'no-store' });
+    const body = await parseApiResponse(res);
+    return Array.isArray(body?.jobs) ? body.jobs : [];
+  },
+  answerInterruptedJobs: async (action: 'resume' | 'discard'): Promise<{ job_ids: string[] }> => {
+    const res = await fetch(`/api/processing_queue/interrupted/${action}`, { method: 'POST' });
     return parseApiResponse(res);
   },
   /** Measures the chapter's audio when no fresh measurement is cached. */

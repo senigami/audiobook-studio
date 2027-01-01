@@ -34,7 +34,9 @@ from app.orchestration.progress.service import create_progress_service, get_prog
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
 from .policies import choose_next_task
-from .recovery import derive_output_path, load_recoverable_task_contexts, write_queue_terminal
+from .recovery import (
+    derive_output_path, describe_held_context, load_recoverable_task_contexts, write_queue_terminal,
+)
 from .resources import forget_waiter, reserve_task_resources, release_task_resources, set_admission_order
 
 from .orchestrator_helpers import OrchestratorHelpersMixin, _claim_to_dict
@@ -99,6 +101,9 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         self._pending_seq = 0
         self._admission_thread: Optional[threading.Thread] = None
         self._admission_wake = threading.Event()
+        # Interrupted jobs waiting for the person to resume or discard them.
+        self._held_recovery: list[TaskContext] = []
+        self._held_recovery_lock = threading.Lock()
 
     # ------------------------------------------------------------------
     # Public API
@@ -900,6 +905,66 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             recovered_ids.append(task_id)
 
         return recovered_ids
+
+    def hold_recovery(self, contexts: list) -> list[str]:
+        """Keep interrupted jobs until the person resumes or discards them.
+
+        An interrupted assembly is never resumed, so it is ended now, exactly
+        as ``recover()`` ends it. Returns the ids of the jobs held.
+        """
+        assemblies = [c for c in contexts if c.task_type == "assembly"]
+        if assemblies:
+            self.recover(contexts=assemblies)
+        held = [c for c in contexts if c.task_type != "assembly"]
+        with self._held_recovery_lock:
+            self._held_recovery = held
+        if held:
+            logger.info("Recovery: holding %d interrupted task(s) for a resume-or-discard answer.", len(held))
+        return [c.task_id for c in held]
+
+    def held_recovery(self) -> list[dict]:
+        """The interrupted jobs still waiting for an answer, as the prompt shows them."""
+        with self._held_recovery_lock:
+            held = list(self._held_recovery)
+        return [describe_held_context(c) for c in held]
+
+    def _take_held_recovery(self) -> list:
+        with self._held_recovery_lock:
+            held, self._held_recovery = self._held_recovery, []
+        return held
+
+    def resume_held_recovery(self) -> list[str]:
+        """Resume the held jobs through ``recover()``, which reuses every artifact that is still valid.
+
+        A held job whose chapter was queued again in the meantime is dropped:
+        the new job already covers it.
+        """
+        held = self._take_held_recovery()
+        if not held:
+            return []
+        from app.db.state import get_jobs  # noqa: PLC0415
+
+        terminal = {"done", "failed", "cancelled", "error"}
+        busy_chapters = {
+            getattr(job, "chapter_id", None)
+            for job in get_jobs().values()
+            if getattr(job, "status", None) not in terminal
+        }
+        return self.recover(contexts=[c for c in held if not c.chapter_id or c.chapter_id not in busy_chapters])
+
+    def discard_held_recovery(self) -> list[str]:
+        """Drop the held jobs. Their queue rows read cancelled; finished lines and audio are kept."""
+        discarded: list[str] = []
+        for context in self._take_held_recovery():
+            try:
+                # Startup reconciliation normally cancelled the row already; this makes sure of it.
+                write_queue_terminal(context.task_id, "cancelled")
+            except Exception:
+                logger.exception("Recovery: task %s — could not write its queue row.", context.task_id)
+            discarded.append(context.task_id)
+        if discarded:
+            logger.info("Recovery: discarded %d interrupted task(s).", len(discarded))
+        return discarded
 
     def _settle_recovered_terminal(
         self, context: TaskContext, *, status: str, message: str, reason_code: str,

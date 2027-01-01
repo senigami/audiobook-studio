@@ -17,6 +17,7 @@ import { openQueueDrawer } from '@/app/queueDrawerStore';
 import { useNotifications, NotificationsHost } from '@/app/NotificationsHost';
 import { StartupGate } from '@/app/StartupGate';
 import { EngineVerifyBanner } from '@/app/EngineVerifyBanner';
+import { InterruptedJobsPrompt } from '@/app/InterruptedJobsPrompt';
 import { getDevRoutes } from '@/app/runtimeDebug';
 import { RouteRedirect, RouteTransition } from '@/app/RouteTransition';
 
@@ -388,6 +389,7 @@ function App() {
         onRetry={() => refetchHome()}
       />
 
+      <InterruptedJobsPrompt />
       <NotificationsHost
         confirmConfig={notifications.confirmConfig}
         onDismissConfirm={() => notifications.setConfirmConfig(null)}

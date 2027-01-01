@@ -1,9 +1,9 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.46.2
+spec_version: 1.47.0
 status: active
-updated: 2026-12-30
+updated: 2027-01-01
 created: 2026-06-10
 sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/state_job_audio.py, app/db/queue.py, app/db/reconcile.py,
          app/domain/chapters/render_output.py,
@@ -44,6 +44,7 @@ sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/stat
 
 ## Changelog
 
+| 1.47.0 | 2027-01-01 | **Optional resume-or-discard prompt after a restart (§5.3a).** With the `ask_before_resuming_jobs` setting on, boot hands the recoverable contexts to `TaskOrchestrator.hold_recovery` instead of `recover`; the orchestrator holds them until `POST /api/processing_queue/interrupted/{resume|discard}`. Off by default: boot recovers exactly as before. Tests: `tests/orchestration/test_held_recovery.py`, `frontend/tests/unit/app/InterruptedJobsPrompt.test.tsx`. |
 | 1.46.2 | 2026-12-30 | Removed a pointer to the deleted planning folder; no contract change. |
 | 1.45.0  | 2026-12-29 | **One lock order: the state lock before the database lock (§1.1).** Saving chapter text while a job reported progress could deadlock the server. `app/db/lock_order.py` now refuses the reverse order: it raises in tests and warns once per call site in production. |
 | 1.44.1  | 2026-12-29 | **Queueing keeps finished audio when a line was left processing (#190).** A line stuck in `processing` no longer makes `add_to_queue` delete the chapter audio, and a rebuild is not refused for its engine once its audio is gone. Corrections: which requests run one at a time, and which queue frames carry `kind`. |
@@ -782,6 +783,33 @@ interrupted task state while cleaning up stale in-memory records:
 **Escape hatch:** set `STUDIO_RECOVER_ON_STARTUP=0` to skip step 5 entirely.
 The default is `"1"` (enabled).  Log line on success:
 `"Startup: recovered N interrupted task(s)."`.
+
+### 5.3a Asking before resuming (optional)
+
+The setting `ask_before_resuming_jobs` (`state.json` settings, boolean, default `false`) changes only the
+last step of §5.3. Off, `run_startup_recovery` calls `recover()` as above. On, it calls
+`TaskOrchestrator.hold_recovery(contexts)`:
+
+- An interrupted assembly is never held. It goes through `recover()` at once and ends `failed`, as in §5.3.
+- Every other context is kept in the orchestrator, in memory. Nothing is published and nothing is
+  submitted; the queue rows stay `cancelled`, as startup reconciliation left them, so the queue and the
+  progress bars show no active work.
+- `GET /api/processing_queue/interrupted` returns `{jobs: [{id, kind, title, project_id, chapter_id,
+  interrupted_status, percent_complete}]}`. `percent_complete` is `get_chapter_summary`'s figure for the
+  chapter (finished characters from the line records), or `null` for a job with no chapter. It never
+  comes from a file on disk.
+- `POST /api/processing_queue/interrupted/resume` passes the held contexts to `recover()`, so reuse is
+  decided by the same validated-artifact reconcile as an automatic recovery. A held job whose chapter
+  has an unfinished job by then is dropped; the newer job covers it.
+- `POST /api/processing_queue/interrupted/discard` writes each row `cancelled` and drops the contexts.
+  No task is built, no audio or line record is touched.
+- Both answers empty the held list, so a second answer does nothing. Any other action is a 404.
+- The held list does not survive another restart: the rows are already `cancelled`, so the next boot
+  finds nothing to recover. Closing Studio without answering is the same as discarding.
+
+The frontend shows `InterruptedJobsPrompt` (a modal dialog mounted in `App.tsx`) when the list is not
+empty: each job's title, kind and recorded progress, with **Discard** and **Resume**. Escape does not
+close it. The setting is the **Ask before resuming jobs** row in Settings, General.
 
 ### 5.4 Reconciliation on restart (`reconcile_queue_status`)
 

@@ -92,7 +92,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
     [speakerProfiles, speakers, engines]
   );
 
-  const updateBooleanSetting = async (key: 'safe_mode' | 'lan_binding_enabled', currentValue: boolean) => {
+  const updateBooleanSetting = async (key: 'safe_mode' | 'lan_binding_enabled' | 'ask_before_resuming_jobs', currentValue: boolean) => {
     setSavingKey(key);
     try {
       const formData = new URLSearchParams();
@@ -273,6 +273,18 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
               enabled={!!settings?.safe_mode}
               busy={savingKey === 'safe_mode'}
               onClick={() => updateBooleanSetting('safe_mode', !!settings?.safe_mode)}
+            />
+          }
+        />
+        <SettingsRow
+          title="Ask before resuming jobs"
+          description="After a restart, Studio asks whether to carry on with jobs that were cut off or drop them. When off, it carries on by itself."
+          control={
+            <ToggleButton
+              ariaLabel="Ask before resuming jobs"
+              enabled={!!settings?.ask_before_resuming_jobs}
+              busy={savingKey === 'ask_before_resuming_jobs'}
+              onClick={() => updateBooleanSetting('ask_before_resuming_jobs', !!settings?.ask_before_resuming_jobs)}
             />
           }
         />
