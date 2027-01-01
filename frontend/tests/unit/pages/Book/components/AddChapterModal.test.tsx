@@ -178,7 +178,7 @@ describe('AddChapterModal drop zone', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove ch01.txt' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 chapter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 chapter' }));
     expect(onImportFiles).toHaveBeenCalledWith([b]);
   });
 
@@ -211,7 +211,7 @@ describe('AddChapterModal drop zone', () => {
       expect(fetchMock.mock.calls[0][0]).toBe('/api/chapters/epub-preview');
 
       fireEvent.click(screen.getByRole('button', { name: 'Remove Prologue' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Add 2 chapters' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Add 2 chapters' }));
 
       const files = onImportFiles.mock.calls[0][0] as File[];
       expect(files.map((f) => f.name)).toEqual(['One - The Gate.txt', 'Two.txt']);
