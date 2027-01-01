@@ -358,3 +358,31 @@
   flex-shrink: 0;
 }
 
+
+/* Scope, test render and the note on an entry a closer one overrides. */
+.lexicon-stage__scope {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.lexicon-stage__hear-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.lexicon-stage__note {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+
+.lexicon-stage__entry[data-inactive] .lexicon-stage__word,
+.lexicon-stage__entry[data-inactive] .lexicon-stage__replacement {
+  color: var(--text-muted);
+}
+
+/* The docked panel is narrow: the form's controls wrap under the two fields. */
+.lexicon-stage__entry--editing {
+  flex-wrap: wrap;
+}

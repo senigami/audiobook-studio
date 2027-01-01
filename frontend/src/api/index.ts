@@ -862,16 +862,33 @@ export const api = {
     const data = await parseApiResponse(res);
     return Array.isArray(data?.entries) ? data.entries : [];
   },
-  addLexiconEntry: async (projectId: string, word: string, replacement: string): Promise<import('@/types').LexiconEntry> => {
+  addLexiconEntry: async (
+    projectId: string, word: string, replacement: string, scope: import('@/types').LexiconScope = 'book',
+  ): Promise<import('@/types').LexiconEntry> => {
     const formData = new FormData();
     formData.append('word', word);
     formData.append('replacement', replacement);
+    if (scope !== 'book') formData.append('scope', scope);
     const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/lexicon`, {
       method: 'POST',
       body: formData,
     });
     const data = await parseApiResponse(res);
-    return { id: String(data.id), project_id: projectId, word, replacement };
+    return { id: String(data.id), project_id: projectId, word, replacement, scope, active: true };
+  },
+  /** Render a respelling in the book's voice. A cloud voice is only sent once allowCloud is true. */
+  previewLexiconEntry: async (projectId: string, text: string, allowCloud: boolean): Promise<AuditionAnswer> => {
+    const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/lexicon/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, allow_cloud: allowCloud }),
+    });
+    if (res.status === 409) {
+      const data = await res.json().catch(() => null);
+      if (data?.status === 'confirm_cloud' && Array.isArray(data.cloud_voices)) return data;
+      throw new Error(data?.message || 'Request failed');
+    }
+    return parseApiResponse(res);
   },
   updateLexiconEntry: async (projectId: string, entryId: string, word: string, replacement: string): Promise<import('@/types').LexiconEntry> => {
     const formData = new FormData();

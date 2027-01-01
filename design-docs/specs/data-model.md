@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.39.0
+spec_version: 1.40.0
 status: active
 updated: 2027-01-01
 sources:
@@ -43,6 +43,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.40.0 | 2027-01-01 | **`lexicon` entries for a series or every book (#428).** Two additive nullable columns, `scope` (`book` \| `series` \| `global`; null reads as `book`) and `series` (the series name a series entry belongs to). `get_lexicon(project_id)` now returns what a render substitutes: the book's entries, its series' and the global ones, one per word with the most specific scope winning. `list_lexicon(project_id)` returns all of them with `active`. Every render path already reads `get_lexicon`, so precedence is decided in one place. The unused `app/domain/text/pronunciation.py` stub is removed. |
 | 1.39.0 | 2027-01-01 | **Book templates (#446).** New section: one versioned JSON file per template in the templates folder, holding chapter titles, book-wide cast and settings, never text or audio. No database change. |
 | 1.38.0 | 2026-12-29 | **Stored text is LF only, and drifted rows are realigned before an edit.** A save with Windows line endings left them on the segment rows, so a later line edit cut the chapter text in the wrong place. Saves now normalize line endings for the chapter and its rows, and an edit, split, range paint or compaction on a chapter whose rows differ only in whitespace repairs it first, converting the chosen positions; any difference in words is refused with 409. No schema change. |
 | 1.37.2 | 2026-12-29 | Corrections: orphan cleanup deletes only tombstoned files, single-chapter export has no timing file, a forced update may change one finished status to another, and what a restore does without a timing file. |
@@ -321,7 +322,7 @@ Records every job that has ever been submitted. This is the durable history; liv
 
 ### lexicon
 
-Per-project pronunciation substitutions. Each entry maps a source word to a replacement string that is substituted **before** text is sent to the TTS engine.
+Pronunciation substitutions for one book, a series or every book. Each entry maps a source word to a replacement string that is substituted **before** text is sent to the TTS engine.
 
 | Column | Type | Notes |
 |--------|------|-------|
@@ -330,6 +331,10 @@ Per-project pronunciation substitutions. Each entry maps a source word to a repl
 | `word` | TEXT | Source word (matched whole-word, case-insensitive) |
 | `replacement` | TEXT | Plain-text replacement |
 | `created_at` | REAL | Unix epoch seconds |
+| `scope` | TEXT NULL | `book` \| `series` \| `global`. Null (rows from before 1.40.0) reads as `book` |
+| `series` | TEXT NULL | For a `series` entry, the series name copied from the book it was added from. Matched to `projects.series` ignoring case and extra spaces |
+
+`project_id` is the book the entry was added from, for every scope.
 
 **Application:** `app/utils/text/lexicon.apply_lexicon(text, entries)` is called with all entries for a project loaded once per render job. Application points by path:
 - **xtts** (standard, bake, segments): loaded once then applied per group in `tts_engines/tts_xtts/plugin/studio/standard_handler.handle_xtts_standard()`, `bake.handle_xtts_bake()`, and `segments.handle_xtts_segments()`.
@@ -339,11 +344,11 @@ Per-project pronunciation substitutions. Each entry maps a source word to a repl
 
 **Zero-impact invariant:** when a project has no lexicon entries, the original text string is returned unchanged (no allocation, no regex compile). Existing renders for projects without a lexicon are byte-identical.
 
-**Scope:** book/project only (no series/global). Plain-text substitution only (no IPA/SSML).
+**Scope and precedence:** `db.lexicon.get_lexicon(project_id)` returns the book's own entries, the `series` entries whose series matches the book's, and every `global` entry, then keeps one per word (case-insensitive): book beats series beats global (`resolve_lexicon`). `list_lexicon(project_id)` returns all of them with `active: false` on an overridden one. A series entry follows the series name: renaming a book's series detaches it from entries stored under the old name. Plain-text substitution only (no IPA/SSML): no engine contract declares a phonetic input, so there are no phonetic entries.
 
-**Duplicate-word rejection:** `add_lexicon_entry(project_id, word, replacement)` raises `ValueError` when *project_id* already has an entry whose `word` case-insensitively matches *word*. `apply_lexicon` applies entries as sequential substitutions over the same running string in insertion order, so two entries for the same word would otherwise chain unpredictably (e.g. `read`→`red` followed by `red`→`reed` silently turns `read` into `reed`). This guards entry *creation* only — `update_lexicon_entry` does not re-check for collisions when a word is edited in place; general substitution-chaining semantics across *different* words are out of scope.
+**Duplicate-word rejection:** `add_lexicon_entry(project_id, word, replacement)` raises `ValueError` when the same scope (that book, that series, or global) already has an entry whose `word` case-insensitively matches *word*. `apply_lexicon` applies entries as sequential substitutions over the same running string in insertion order, so two entries for the same word would otherwise chain unpredictably (e.g. `read`→`red` followed by `red`→`reed` silently turns `read` into `reed`). This guards entry *creation* only — `update_lexicon_entry` does not re-check for collisions when a word is edited in place; general substitution-chaining semantics across *different* words are out of scope.
 
-API: `GET/POST /api/projects/{project_id}/lexicon`, `PUT/DELETE /api/projects/{project_id}/lexicon/{entry_id}`. `POST` returns `400 {"status": "error", "message": "A lexicon entry for \"<word>\" already exists."}` on a duplicate word.
+API: `GET` answers `{ entries, series }` (every entry that reaches the book, each with `scope` and `active`; `series` is the book's series name or null). `POST` takes an optional form field `scope` (default `book`; `series` on a book with no series and any unknown value are `400`). `POST /api/projects/{project_id}/lexicon/preview` (JSON `{ text, allow_cloud }`) queues one scratch render of the text in the book's voice, or the default voice, as a `voice_ab_test` job exactly as an audition does, with the same `409 confirm_cloud` answer for a cloud voice. `GET/POST /api/projects/{project_id}/lexicon`, `PUT/DELETE /api/projects/{project_id}/lexicon/{entry_id}`. `POST` returns `400 {"status": "error", "message": "A lexicon entry for \"<word>\" already exists."}` on a duplicate word.
 
 ### speakers
 

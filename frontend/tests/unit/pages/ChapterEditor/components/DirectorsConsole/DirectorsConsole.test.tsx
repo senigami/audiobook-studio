@@ -1,6 +1,7 @@
-import type React from 'react';
+import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { LexiconPrefillContext } from '@/pages/Book/components/lexiconPrefill';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
@@ -285,6 +286,40 @@ describe('DirectorsConsole workspace', () => {
       expect(within(screen.getByTestId('inspector')).getByTestId('lexicon-stub')).toBeVisible();
       await user.click(screen.getByRole('button', { name: 'Close Pronunciation panel' }));
       expect(screen.queryByTestId('lexicon-stub')).not.toBeInTheDocument();
+    });
+
+    it('offers Fix pronunciation for a word selected in the chapter text and hands it to the panel', async () => {
+      const user = userEvent.setup();
+      const Probe = () => {
+        const prefill = React.useContext(LexiconPrefillContext);
+        return <div data-testid="prefill">{prefill ? `${prefill.word}#${prefill.nonce}` : 'none'}</div>;
+      };
+      renderConsole({ lexicon: <Probe /> });
+      let menu = await openMenu(user, 'More');
+      expect(within(menu).queryByRole('menuitem', { name: /Fix pronunciation/ })).toBeNull();
+      await user.keyboard('{Escape}');
+
+      const select = (parent: HTMLElement, text: string) => {
+        const holder = document.createElement('span');
+        holder.textContent = text;
+        parent.appendChild(holder);
+        act(() => {
+          document.getSelection()?.selectAllChildren(holder);
+          document.dispatchEvent(new Event('selectionchange'));
+        });
+      };
+      const canvas = screen.getByRole('tabpanel');
+      select(canvas, '  Cthulhu ');
+      // A selection outside the text, such as in the menu, keeps the last word.
+      select(document.body, 'More words');
+
+      menu = await openMenu(user, 'More');
+      await user.click(within(menu).getByRole('menuitem', { name: 'Fix pronunciation of "Cthulhu"' }));
+      expect(within(screen.getByTestId('inspector')).getByTestId('prefill')).toHaveTextContent('Cthulhu#1');
+
+      select(canvas, 'A whole sentence is far too long to be a pronunciation fix.');
+      menu = await openMenu(user, 'More');
+      expect(within(menu).queryByRole('menuitem', { name: /Fix pronunciation/ })).toBeNull();
     });
 
     it('offers the View section only in Cast, the mode that reads it', async () => {

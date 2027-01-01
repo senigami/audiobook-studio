@@ -60,7 +60,18 @@ async def api_audition_line(request: Request, background_tasks: BackgroundTasks)
         return _error("Invalid voice name.", 400)
     if names is None or not MIN_AUDITION_VOICES <= len(names) <= MAX_AUDITION_VOICES:
         return _error(f"Choose {MIN_AUDITION_VOICES} to {MAX_AUDITION_VOICES} voices.", 400)
+    return queue_scratch_renders(
+        text, names, allow_cloud=body.get("allow_cloud") is True, background_tasks=background_tasks, label="Audition",
+    )
 
+
+def queue_scratch_renders(
+    text: str, names: list[str], *, allow_cloud: bool, background_tasks: BackgroundTasks, label: str,
+) -> JSONResponse:
+    """Queue one scratch render of *text* per voice, or refuse them all.
+
+    A cloud voice is only sent once the person has agreed (``allow_cloud``).
+    """
     try:
         registry = {entry.get("engine_id"): entry for entry in create_voice_bridge().describe_registry()}
     except EngineUnavailableError:
@@ -88,7 +99,7 @@ async def api_audition_line(request: Request, background_tasks: BackgroundTasks)
             cloud_voices.append(name)
         candidates.append((name, engine, settings, profile_dir))
 
-    if cloud_voices and body.get("allow_cloud") is not True:
+    if cloud_voices and not allow_cloud:
         # Nothing is queued until the person has agreed to send the line out.
         return JSONResponse(
             {
@@ -103,7 +114,7 @@ async def api_audition_line(request: Request, background_tasks: BackgroundTasks)
     results = []
     for name, engine, settings, profile_dir in candidates:
         job_id = f"abtest-{uuid.uuid4().hex[:8]}"
-        title = f"Audition: {name}"
+        title = f"{label}: {name}"
         job = models.Job(
             id=job_id,
             engine="voice_ab_test",

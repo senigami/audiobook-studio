@@ -334,6 +334,9 @@ def init_db():
             add_column_if_missing("ALTER TABLE processing_queue ADD COLUMN engine TEXT", "processing_queue.engine")
             add_column_if_missing("ALTER TABLE processing_queue ADD COLUMN segment_ids TEXT", "processing_queue.segment_ids")
             add_column_if_missing("ALTER TABLE characters ADD COLUMN chapter_id TEXT", "characters.chapter_id")
+            # Null scope reads as a book entry; series holds the series name for a series entry.
+            add_column_if_missing("ALTER TABLE lexicon ADD COLUMN scope TEXT", "lexicon.scope")
+            add_column_if_missing("ALTER TABLE lexicon ADD COLUMN series TEXT", "lexicon.series")
 
             # W-PERF safe-foundation (task 001): additive, nullable performance-metadata
             # columns. Nothing reads these yet -- schema-only, no behavior change.

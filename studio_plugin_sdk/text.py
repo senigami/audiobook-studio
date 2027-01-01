@@ -24,8 +24,9 @@ def apply_lexicon(text: str, entries: list[dict]) -> str:
         Transformed string.  When *entries* is empty the original string
         object is returned without any allocation (byte-identical guarantee).
 
-    Scope is project (book) level only: no series or global scope. Format is
-    plain-text substitution only: no IPA, no SSML.
+    The host decides which entries reach a book (its own, its series' and the
+    global ones) before they get here. Format is plain-text substitution
+    only: no IPA, no SSML.
     """
     if not entries:
         return text

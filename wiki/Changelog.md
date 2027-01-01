@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (pronunciation)
+
+- **Fix a word from the text.** Select a word in a chapter and choose **Fix pronunciation** in **...** to start an entry with it. **Hear it** plays your respelling before you save.
+- **Pronunciation for a series or every book.** An entry can apply to this book, its series or all books. The closest entry wins.
+
 ### [Added] - 2027-01-01 (audition)
 
 - **Audition a line.** In a chapter, **...** then **Audition** lets you hear one line in two to four voices side by side and give the line the one you like. The takes are previews and never become chapter audio. Studio asks first before a line goes to a cloud voice.

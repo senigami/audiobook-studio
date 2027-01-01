@@ -702,13 +702,19 @@ export interface RuntimeService {
   circuit_open?: boolean;
 }
 
-/** Per-book pronunciation lexicon entry — plain-text respelling, book-scoped only. */
+export type LexiconScope = 'book' | 'series' | 'global';
+
+/** A pronunciation entry: a plain-text respelling for one book, its series or every book. */
 export interface LexiconEntry {
   id: string;
   project_id: string;
   word: string;
   replacement: string;
   created_at?: number;
+  /** Absent reads as 'book'. */
+  scope?: LexiconScope;
+  /** False when a more specific entry for the same word is the one used. */
+  active?: boolean;
 }
 
 export interface CharacterRollupCounts {

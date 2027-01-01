@@ -219,7 +219,7 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
             onRename={onRename}
           />
         )}
-        lexicon={<LexiconPanel projectId={bookId} />}
+        lexicon={<LexiconPanel projectId={bookId} series={project?.series} />}
         chapterTitle={chapterTitle}
         chapterId={chapterId}
         onRenameChapter={async (title) => {
