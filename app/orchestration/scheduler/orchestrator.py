@@ -960,7 +960,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                 # Startup reconciliation normally cancelled the row already; this makes sure of it.
                 write_queue_terminal(context.task_id, "cancelled")
             except Exception:
-                logger.exception("Recovery: task %s — could not write its queue row.", context.task_id)
+                logger.exception("Recovery: task %s: could not write its queue row.", context.task_id)
             discarded.append(context.task_id)
         if discarded:
             logger.info("Recovery: discarded %d interrupted task(s).", len(discarded))
