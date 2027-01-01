@@ -4,6 +4,7 @@ import {
   chapterIdOfLine, chapterOf, charactersOf, newId, patchChapter, patchLine, type Store,
 } from './store';
 import { addAudiobook, isActive, queueChanged, queueRows, type Renderer } from './renders';
+import { setChapterText } from './chapterText';
 
 export interface WriteContext {
   store: Store;
@@ -15,7 +16,8 @@ export interface WriteContext {
 
 export interface Reply { status: number; body: unknown }
 
-type Handler = (context: WriteContext) => Reply;
+/** Null when the request is not one this write carries out, so it is refused. */
+type Handler = (context: WriteContext) => Reply | null;
 
 const ok = (body: unknown = { status: 'ok' }): Reply => ({ status: 200, body });
 const missing: Reply = { status: 404, body: { status: 'error', message: 'Not in the sample library' } };
@@ -116,6 +118,21 @@ const renderLines: Handler = ({ store, emit, renderer, body }) => {
   renderer.publish(row);
   renderer.start();
   return ok({ status: 'ok', job_id: id });
+};
+
+/** Write's text save, checked against the revision it started from as the real server does. */
+const saveChapterText: Handler = ({ store, params, body }) => {
+  if (typeof body.text_content !== 'string') return null;
+  const chapter = chapterOf(store, params[0]);
+  if (!chapter) return missing;
+  if (body.base_revision && chapter.text_revision && body.base_revision !== chapter.text_revision) {
+    return {
+      status: 409,
+      body: { status: 'conflict', message: "This chapter's text changed since you started editing.", current_revision: chapter.text_revision },
+    };
+  }
+  setChapterText(store, chapter.id, body.text_content);
+  return ok({ status: 'ok', chapter: chapterOf(store, chapter.id), lost_assignments_count: 0 });
 };
 
 const addCharacter: Handler = ({ store, params, body }) => {
@@ -353,6 +370,7 @@ export const WRITES: [method: string, route: RegExp, handler: Handler][] = [
   ['DELETE', /^\/api\/processing_queue\/([^/]+)$/, removeFromQueue],
   ['POST', /^\/api\/generation\/pause$/, setPaused(true)],
   ['POST', /^\/api\/generation\/resume$/, setPaused(false)],
+  ['PUT', /^\/api\/chapters\/([^/]+)$/, saveChapterText],
   ['POST', /^\/api\/chapters\/([^/]+)\/cancel$/, context =>
     cancelRows(context, queueRows(context.store).filter(row => row.chapter_id === context.params[0]))],
   ['PUT', /^\/api\/chapters\/([^/]+)\/script-view\/assignments$/, saveAssignments],

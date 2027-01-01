@@ -53,6 +53,45 @@ describe('sample server', () => {
     vi.useRealTimers();
   });
 
+  it('keeps text typed in Write, and cuts the chapter into lines again', () => {
+    const server = createSampleServer();
+    const blocked = vi.fn();
+    window.addEventListener('demo-blocked-action', blocked);
+    const chapter = () => server.handle('GET', '/api/chapters/ch-vale-1').body;
+    const lines = () => server.handle('GET', '/api/chapters/ch-vale-1/segments').body.segments;
+    const kept = lines()[1];
+    const text = `${chapter().text_content} The hinge sang.`;
+
+    const reply = server.handle('PUT', '/api/chapters/ch-vale-1', { text_content: text, base_revision: chapter().text_revision });
+
+    expect(reply.status).toBe(200);
+    expect(blocked).not.toHaveBeenCalled();
+    expect(chapter().text_content).toBe(text);
+    expect(lines().map((line: any) => line.text_content).join('')).toBe(text);
+    expect(lines().at(-1)).toMatchObject({ text_content: 'The hinge sang.', audio_status: 'unprocessed' });
+    // A line that was not touched keeps its recording.
+    expect(lines()[1]).toMatchObject({ id: kept.id, audio_status: 'done', audio_file_path: kept.audio_file_path });
+    const view = server.handle('GET', '/api/chapters/ch-vale-1/script-view').body;
+    expect(view.spans.map((span: any) => span.id)).toEqual(lines().map((line: any) => line.id));
+    expect(server.handle('GET', '/api/projects/book-vale/chapters').body.find((item: any) => item.id === 'ch-vale-1'))
+      .toMatchObject({ text_content: text, total_segments_count: 5, done_segments_count: 4, audio_status: 'unprocessed' });
+    window.removeEventListener('demo-blocked-action', blocked);
+  });
+
+  it('refuses a text save made from older text, as the real server does', () => {
+    const server = createSampleServer();
+    const old = server.handle('GET', '/api/chapters/ch-vale-1').body.text_revision;
+    server.handle('PUT', '/api/chapters/ch-vale-1', { text_content: 'One.', base_revision: old });
+
+    expect(server.handle('PUT', '/api/chapters/ch-vale-1', { text_content: 'Two.', base_revision: old }).status).toBe(409);
+    expect(server.handle('GET', '/api/chapters/ch-vale-1').body.text_content).toBe('One.');
+  });
+
+  it('still refuses a chapter change that is not a text save', () => {
+    const server = createSampleServer();
+    expect(server.handle('PUT', '/api/chapters/ch-vale-1', { title: 'Other' }).status).toBe(403);
+  });
+
   it('has a recording of every line it shows, in every voice', () => {
     const server = createSampleServer();
     const books: string[] = server.handle('GET', '/api/projects').body.map((book: any) => book.id);

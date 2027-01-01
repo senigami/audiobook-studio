@@ -70,6 +70,7 @@ export const createSampleServer = () => {
       const match = writeMethod === verb ? pattern.exec(route) : null;
       if (!match) continue;
       const reply = handler({ store, emit, renderer, body, params: match.slice(1) });
+      if (!reply) continue;
       return { ...reply, body: structuredClone(reply.body) };
     }
     return switchedOff(route, verb);

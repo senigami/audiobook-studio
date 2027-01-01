@@ -1,7 +1,7 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.8.2
+spec_version: 1.8.3
 status: active
 created: 2026-06-10
 updated: 2027-01-01
@@ -21,6 +21,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.8.3 | 2027-01-01 | **The demo keeps text typed in Write (#687).** §5.1: the sample server answers a chapter text save and cuts the chapter's lines again in memory. |
 | 1.8.2 | 2027-01-01 | **A Help topic's own address is a build seam (#690).** `@/help/topicHref` is `/help/<topic>` in the app and `#/handbook/<topic>` in the public build, where a topic opened in a new tab has no `/help` page. |
 | 1.8.1 | 2027-01-01 | Section 3.8: `handle_voice_job` has no caller now that the SDK's `run_voice_job` and the `tts_xtts` `voice_adapter` are removed (#752). |
 | 1.8.0 | 2026-12-31 | **The public demo has real sound.** §5.1: recorded clips of the sample lines in the demo's three voices. |
@@ -281,7 +282,7 @@ Live-event test frames MUST use types from
 - `frontend/vite.demo.config.ts` builds `frontend/src/demo/` into `docs/demo/` for GitHub Pages. The public build is the real `App` with no server: `#/` is the app, `#/scene/<id>` is one self-playing scene. `--mode full` (`npm run build:demo:full`, also `dev:demo`) adds the internal stages, the stage index (`#/stages`) and the styleguide.
 - Internal pages sit behind the `@/demo/demoExtras` seam, aliased to `demoExtras.tour.ts` in the public build, as are `@/app/runtimeDebug` (dev routes) and `@/utils/devMode` (always off). New code that needs them MUST go through the seam, never a direct static import from `DemoApp.tsx`.
 - `demo/sampleServer/audio/` holds the demo's sound: every sample line in each of its three voices, as small MP3s, listed in `clips.json` (`version` 1). `scripts/record_demo_audio.py` makes them from the bundled demo voices; run it when a sample line changes. A chapter's sound is its lines' clips joined. A changed line or an added voice has no clip, and Play says so.
-- `demo/sampleServer/` answers every request the app makes, from recorded answers in `data/*.json` over one in-memory store, and drives renders through a fake socket. An unknown write is refused with the demo toast; an unknown read is listed on `window.__demoMisses`.
+- `demo/sampleServer/` answers every request the app makes, from recorded answers in `data/*.json` over one in-memory store, and drives renders through a fake socket. A chapter text save (`chapterText.ts`) sets the text and cuts its lines again: a line whose words are unchanged keeps its id, voice and clip, new words become new unrendered lines, and a save from an older revision gets the real 409. An unknown write is refused with the demo toast; an unknown read is listed on `window.__demoMisses`.
 - `data/*.json` is written only by `frontend/tests/e2e/seeded/record_demo_data.py` (a real app on throwaway data). `tests/test_demo_sample_data.py` fails when a recorded route or field is gone.
 - The demo MUST work from any folder: the app runs in a `MemoryRouter` and server paths are rewritten before they reach the DOM. It MUST NOT request anything but its own files.
 - Scenes live in `demo/scenes/` and are played by `demo/scenePlayer/`. A step targets a control by CSS selector (optionally `:text("Label")`), never by coordinates. A control that is missing, off the stage, covered or invisible ends the scene in `error`, naming scene, step and selector. At every width a scene page is two parts: a same-origin stage frame (1100 by 700, inert and `aria-hidden`) that runs the steps and draws the pointer, and a caption bar with Pause in the outer page. The stage is scaled to fit, never below 0.8, and pans to keep the control in use in sight; the two talk by `postMessage`. An embedding page sets the first theme with `theme=light|dark` in the scene's address and later changes with a `studio-scene` message.
