@@ -5,7 +5,7 @@
 
 [project]
 name = "studio-plugin-tts-xtts"
-version = "1.0.2"
+version = "1.0.3"
 description = "XTTS local voice-cloning TTS engine plugin for Audiobook Studio"
 readme = "README.md"
 license = { text = "CPML-1.0" }
