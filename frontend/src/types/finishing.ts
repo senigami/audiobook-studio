@@ -21,9 +21,28 @@ export interface FinishingSettings {
   export_preset: string;
   custom: CustomExportPreset | null;
   silence_trim: SilenceTrim;
+  normalize_loudness: boolean;
 }
 
 export interface ProjectFinishing {
   settings: FinishingSettings;
   presets: ExportPresetOption[];
+}
+
+export type AcxVerdict = 'pass' | 'warn' | 'fail';
+export type AcxStatus = AcxVerdict | 'unknown';
+
+export interface AcxCheck {
+  id: 'rms' | 'peak' | 'noise_floor';
+  value: number;
+  min: number | null;
+  max: number | null;
+  verdict: AcxVerdict;
+}
+
+/** GET .../assets/loudness: one chapter's measurements against the ACX limits. */
+export interface ChapterLoudness {
+  version: number;
+  measured: Record<string, number>;
+  acx: { verdict: AcxVerdict; checks: AcxCheck[] };
 }

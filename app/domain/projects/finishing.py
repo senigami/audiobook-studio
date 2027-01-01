@@ -33,6 +33,7 @@ def default_finishing_settings() -> dict[str, Any]:
         "export_preset": DEFAULT_EXPORT_PRESET,
         "custom": None,
         "silence_trim": SILENCE_TRIM_OFF,
+        "normalize_loudness": False,
     }
 
 
@@ -53,6 +54,10 @@ def validate_finishing_settings(data: Any) -> dict[str, Any]:
     if silence_trim not in SILENCE_TRIM_CHOICES:
         raise ValueError("silence_trim must be one of " + ", ".join(SILENCE_TRIM_CHOICES))
     settings["silence_trim"] = silence_trim
+    normalize = data.get("normalize_loudness", False)
+    if not isinstance(normalize, bool):
+        raise ValueError("normalize_loudness must be true or false")
+    settings["normalize_loudness"] = normalize
     return settings
 
 

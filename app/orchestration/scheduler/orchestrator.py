@@ -539,6 +539,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             )
             self._emit_chapter_peaks_sidecar(context)
             self._emit_chapter_timing_sidecar(context)
+            self._emit_chapter_loudness_sidecar(context)
         elif result.status == "cancelled":
             if not self._job_exists(task_id):
                 return task_id
@@ -600,6 +601,36 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         except Exception:
             logger.warning(
                 "Peaks sidecar emission failed for task %s (non-fatal).",
+                getattr(context, "task_id", "?"),
+                exc_info=True,
+            )
+
+    def _emit_chapter_loudness_sidecar(self, context: TaskContext) -> None:
+        """Measure a just-finalized chapter's loudness and cache it beside the WAV.
+
+        Same scope guard and contract as ``_emit_chapter_peaks_sidecar``:
+        chapter synthesis only, the canonical chapter WAV only, and every
+        failure is logged and swallowed because the render outcome is already
+        published.
+        """
+        try:
+            if context.task_type != "synthesis":
+                return
+            payload = context.payload or {}
+            if payload.get("scope") != "chapter":
+                return
+            output_path = payload.get("output_path")
+            if not output_path:
+                return
+            from pathlib import Path  # noqa: PLC0415
+            wav_path = Path(output_path)
+            if wav_path.suffix.lower() != ".wav":
+                return
+            from app.engines.audio_qa import ensure_loudness_sidecar  # noqa: PLC0415
+            ensure_loudness_sidecar(wav_path)
+        except Exception:
+            logger.warning(
+                "Loudness sidecar emission failed for task %s (non-fatal).",
                 getattr(context, "task_id", "?"),
                 exc_info=True,
             )

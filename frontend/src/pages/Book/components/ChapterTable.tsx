@@ -11,6 +11,8 @@ import { deriveChapterLifecycle, type ChapterLifecycle } from '@/pages/Book/lib/
 import { buildChapterAudioUrl } from '@/pages/Book/lib/chapterAudioUrl';
 import { pickRelevantJob, isChapterScopedJob, isMainQueueSegmentItem } from '@/utils/jobSelection';
 import { isPendingJobStatus } from '@/utils/jobStatus';
+import { AcxStatusCapsule } from '@/pages/Book/components/AcxStatusCapsule';
+import { useDevMode } from '@/utils/devMode';
 import type { Chapter, Job } from '@/types';
 
 const LARGE_CHAPTER_CHAR_THRESHOLD = 50_000;
@@ -154,6 +156,7 @@ export function ChapterTable({
   onOpenChapter,
 }: ChapterTableProps) {
   const playerBus = usePlayerBus();
+  const devMode = useDevMode();
   const [confirmState, setConfirmState] = useState<ConfirmState>({ kind: 'none' });
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const menuRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -348,6 +351,8 @@ export function ChapterTable({
                   ) : (
                     <span className="chapter-table__capsule">Not rendered</span>
                   )}
+                  {/* Shown in dev mode only until the Contents design is reviewed. */}
+                  {devMode && hasChapterAudio && <AcxStatusCapsule chapter={chapter} />}
                     {/* RST-2: play/pause affordance — only when audio exists and no job running. */}
                     {hasChapterAudio && audioUrl ? (
                       <button

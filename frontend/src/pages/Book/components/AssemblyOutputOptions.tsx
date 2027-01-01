@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/api';
 import { emitToast } from '@/utils/toast';
+import { Switch } from '@/components/ui/Switch';
 import type { CustomExportPreset, ExportFormat, FinishingSettings, ProjectFinishing, SilenceTrim } from '@/types/finishing';
 
 const FORMAT_LABELS: Record<ExportFormat, string> = {
@@ -121,6 +122,18 @@ export function AssemblyOutputOptions({ projectId }: AssemblyOutputOptionsProps)
               {(Object.keys(TRIM_LABELS) as SilenceTrim[]).map((t) => <option key={t} value={t}>{TRIM_LABELS[t]}</option>)}
             </select>
           </label>
+          <div className="assembly-options__row assembly-options__row--control">
+            <span className="assembly-options__text">
+              <span className="assembly-options__title">Normalize loudness</span>
+              <span className="assembly-options__detail">Brings each chapter to the level ACX asks for. Your rendered chapters stay as they are.</span>
+            </span>
+            <Switch
+              label="Normalize loudness"
+              className="assembly-options__switch"
+              checked={Boolean(settings.normalize_loudness)}
+              onChange={(next) => save({ normalize_loudness: next })}
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -105,6 +105,16 @@ def test_an_unknown_trim_strength_is_refused(clean_db):
     assert client.get(f"/api/projects/{pid}/finishing").json()["settings"]["silence_trim"] == "off"
 
 
+def test_normalize_is_off_until_switched_on_and_then_reaches_the_task(clean_db, monkeypatch):
+    pid = _book()
+    assert client.get(f"/api/projects/{pid}/finishing").json()["settings"]["normalize_loudness"] is False
+    assert _submitted_task(pid, monkeypatch).normalize_loudness is False
+
+    assert client.put(f"/api/projects/{pid}/finishing", json={"normalize_loudness": True}).status_code == 200
+    assert _submitted_task(pid, monkeypatch).normalize_loudness is True
+    assert client.put(f"/api/projects/{pid}/finishing", json={"normalize_loudness": "yes"}).status_code == 400
+
+
 def test_a_zip_assembly_is_listed_served_and_deleted(clean_db):
     from app.core.config import get_project_m4b_dir
 

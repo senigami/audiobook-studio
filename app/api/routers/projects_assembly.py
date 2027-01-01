@@ -339,6 +339,7 @@ def assemble_project(
         cover_path=Path(cover_path) if cover_path else None,
         export_preset=export_preset,
         silence_trim=finishing["silence_trim"],
+        normalize_loudness=finishing["normalize_loudness"],
     )
     background_tasks.add_task(orchestrator.submit, task)
 

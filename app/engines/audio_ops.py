@@ -436,7 +436,7 @@ def peaks_sidecar_path(wav_path: Path) -> Path:
     return wav_path.with_suffix(".peaks.json")
 
 
-def _read_fresh_sidecar(sidecar_path: Path, stat: os.stat_result) -> dict | None:
+def _read_fresh_sidecar(sidecar_path: Path, stat: os.stat_result, version: int | None = None) -> dict | None:
     """Return the cached sidecar dict iff it exists and is fresh, else None.
 
     "Fresh" means the cached sidecar's stamped version/size/mtime match
@@ -450,9 +450,11 @@ def _read_fresh_sidecar(sidecar_path: Path, stat: os.stat_result) -> dict | None
         existing = json.loads(sidecar_path.read_text())
     except (OSError, ValueError, json.JSONDecodeError):
         return None
+    if not isinstance(existing, dict) or not isinstance(existing.get("source", {}), dict):
+        return None
     src = existing.get("source", {})
     if (
-        existing.get("version") == SIDECAR_VERSION
+        existing.get("version") == (SIDECAR_VERSION if version is None else version)
         and src.get("size_bytes") == stat.st_size
         and src.get("mtime_ns") == stat.st_mtime_ns
     ):

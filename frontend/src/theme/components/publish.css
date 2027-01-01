@@ -708,9 +708,105 @@
 .assembly-picker__list {
   display: flex;
   flex-direction: column;
+  /* Not clipped: a row's measurements panel opens over the rows below it. */
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.acx-status {
+  position: relative;
+  /* Above a row's own click layer, so the capsule takes its own clicks. */
+  z-index: var(--z-raised);
+  display: inline-flex;
+  flex: none;
+}
+
+.acx-status__capsule {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.625rem;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--type-micro);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+button.acx-status__capsule {
+  cursor: pointer;
+}
+
+.acx-status__capsule--pass {
+  background: var(--success-tint-bg);
+  color: var(--success-on-tint);
+}
+
+.acx-status__capsule--warn {
+  background: var(--warning-tint-bg);
+  color: var(--warning-text);
+}
+
+.acx-status__capsule--fail {
+  background: var(--error-tint-bg);
+  color: var(--error-text);
+}
+
+.acx-status__panel {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(22rem, 80vw);
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  cursor: default;
+}
+
+.acx-status__row,
+.acx-status__note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.acx-status__row:last-child {
+  border-bottom: 0;
+}
+
+.acx-status__note {
+  border-bottom: 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption);
+}
+
+.acx-status__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.acx-status__title {
+  color: var(--text-primary);
+  font-size: var(--type-callout);
+  font-weight: 600;
+}
+
+.acx-status__detail {
+  color: var(--text-muted);
+  font-size: var(--type-caption);
 }
 
 .assembly-options,
@@ -782,6 +878,16 @@
   font-weight: 500;
 }
 
+/* The row's title already names the switch; its own label stays for screen readers. */
+.assembly-options__switch .switch__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .assembly-options__row select {
   max-width: 100%;
   padding: 0.35rem 0.5rem;
@@ -804,7 +910,21 @@
   cursor: pointer;
 }
 
-.assembly-picker__row:last-child {
+.assembly-picker__item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-right: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.assembly-picker__item:last-child {
+  border-bottom: 0;
+}
+
+.assembly-picker__item .assembly-picker__row {
+  flex: 1;
+  min-width: 0;
   border-bottom: 0;
 }
 

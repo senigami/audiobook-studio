@@ -53,6 +53,20 @@ When you assemble, pick what to make under **Export preset**. Studio remembers t
 
 Only the assembled book is trimmed. Your rendered chapters stay as they are, so choosing **Off** and assembling again gives you the original pacing. With trim on, each assembly encodes every chapter again, so it takes longer.
 
+### ACX loudness check
+
+Each rendered chapter in the assembly list has a small label: **ACX ready**, **ACX close**, **ACX issues** or **ACX not checked**. Press it to see the chapter's loudness, peak and noise floor beside what ACX asks for. Studio measures a chapter when it finishes rendering; for older chapters it measures the first time you press the label.
+
+| Measurement | ACX asks for |
+|-------------|--------------|
+| Loudness (RMS) | -23 dB to -18 dB |
+| Peak | -3 dB or lower |
+| Noise floor | -60 dB or lower |
+
+**ACX close** means the chapter passes but sits within 1 dB of a limit.
+
+**Normalize loudness** in the assembly options brings each chapter to the level ACX asks for as the book is assembled. It is off by default and each book keeps its own setting. Your rendered chapters stay as they are. It does not remove background noise, so a chapter can still miss the noise floor limit.
+
 ## Video samples
 
 **Export Video Sample** in a chapter's menu (on the book's Contents tab) makes a short MP4 to share: the first 30 seconds of the chapter's audio over the book cover, in a 1080 by 1080 square. The whole cover is shown on a dark background, never cropped, and the Studio logo stands in for a book with no cover. It's available once the chapter's audio is rendered, it's made on your computer with FFmpeg, and nothing is uploaded.

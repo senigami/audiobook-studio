@@ -52,6 +52,7 @@ def finish_chapters(
     workdir: Path,
     *,
     silence_trim: str = SILENCE_TRIM_OFF,
+    normalize_loudness: bool = False,
     on_output: Callable[[str], None],
     cancel_check: Callable[[], bool],
 ) -> list[dict[str, str]] | None:
@@ -75,5 +76,15 @@ def finish_chapters(
                 on_output(f"Failed to trim silence in chapter {index}\n")
                 return None
             current = trimmed
+        if normalize_loudness:
+            from .audio_qa import normalize_chapter_wav  # noqa: PLC0415
+
+            normalized = workdir / f"{index:03d}_norm.wav"
+            on_output(f"Normalizing loudness of chapter {index}...\n")
+            rc = normalize_chapter_wav(current, normalized, on_output, cancel_check)
+            if rc != 0 or not normalized.exists():
+                on_output(f"Failed to normalize loudness of chapter {index}\n")
+                return None
+            current = normalized
         finished.append({**chapter, "filename": str(current)})
     return finished

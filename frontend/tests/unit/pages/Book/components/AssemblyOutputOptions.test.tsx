@@ -12,7 +12,7 @@ const presets = [
 ];
 
 function finishing(settings: Partial<FinishingSettings> = {}): ProjectFinishing {
-  return { settings: { version: 1, export_preset: 'm4b', custom: null, silence_trim: 'off', ...settings }, presets };
+  return { settings: { version: 1, export_preset: 'm4b', custom: null, silence_trim: 'off', normalize_loudness: false, ...settings }, presets };
 }
 
 describe('AssemblyOutputOptions', () => {
@@ -71,6 +71,21 @@ describe('AssemblyOutputOptions', () => {
 
     expect(update).toHaveBeenCalledWith('book-1', { silence_trim: 'medium' });
     await waitFor(() => expect(trim).toHaveValue('medium'));
+  });
+
+  it('shows normalize off by default and saves it when switched on', async () => {
+    vi.spyOn(api, 'getProjectFinishing').mockResolvedValue(finishing());
+    const update = vi.spyOn(api, 'updateProjectFinishing').mockImplementation(
+      async (_id, patch) => ({ ...finishing().settings, ...patch }),
+    );
+    render(<AssemblyOutputOptions projectId="book-1" />);
+
+    const normalize = await screen.findByRole('switch', { name: 'Normalize loudness' });
+    expect(normalize).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(normalize);
+
+    expect(update).toHaveBeenCalledWith('book-1', { normalize_loudness: true });
+    await waitFor(() => expect(normalize).toHaveAttribute('aria-checked', 'true'));
   });
 
   it('puts the old choice back when the save fails', async () => {

@@ -260,6 +260,8 @@ export interface Chapter {
   audio_status: 'unprocessed' | 'processing' | 'done' | 'error' | 'failed' | 'cancelled';
   audio_file_path: string | null;
   has_wav?: boolean;
+  /** ACX loudness verdict from the cached measurement; unknown when there is none. */
+  acx_status?: 'pass' | 'warn' | 'fail' | 'unknown';
   has_mp3?: boolean;
   has_m4a?: boolean;
   text_last_modified: number | null;

@@ -1,11 +1,15 @@
 # Audio Finishing and Export Contract
 
 ```
-spec_version: 1.1.0
+spec_version: 1.2.0
 status: active
 sources:
   - app/engines/export_presets.py
   - app/engines/audio_finishing.py
+  - app/engines/audio_qa.py
+  - app/domain/chapters/loudness.py
+  - app/api/routers/chapters_assets.py
+  - frontend/src/pages/Book/components/AcxStatusCapsule.tsx
   - app/domain/projects/finishing.py
   - app/orchestration/tasks/assembly.py
   - app/api/routers/projects_assembly.py
@@ -20,6 +24,7 @@ sources:
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.2.0 | 2027-01-01 | ACX loudness check per chapter (cached sidecar, asset route, `acx_status` on the chapter list, a capsule with measurements) and optional loudness normalization at assembly. Off by default. |
 | 1.1.0 | 2027-01-01 | Silence trim at assembly, with a per-book strength (off, light, medium, strong). Off by default. |
 | 1.0.0 | 2027-01-01 | Initial spec: per-book finishing settings and named export presets (M4B, ACX, Podcast, Custom). |
 
@@ -80,10 +85,58 @@ sources:
   (`remove_finished_chapter_caches`). An assembly with trim on re-encodes every chapter.
 - Chapter playback, chapter MP3 export and the video sample are not trimmed.
 
-## 4. UI
+## 4. ACX loudness check
+
+- **Measurement.** `measure_loudness()` (`app/engines/audio_qa.py`) runs one ffmpeg pass: `astats`
+  for RMS level and noise floor, `loudnorm` for integrated loudness, loudness range and true peak.
+  A missing ffmpeg, a non-zero exit, a timeout or output with any value missing gives `None`.
+  Digital silence (`-inf`) is stored as -120 dB.
+- **Checks.** `evaluate_acx()` is a pure function over the measurements:
+
+  | Check | Limit | Warn |
+  |-------|-------|------|
+  | `rms` | -23 to -18 dB | within 1 dB of either end, the ends included |
+  | `peak` (true peak) | -3 dB or lower | above -4 dB |
+  | `noise_floor` | -60 dB or lower | above -61 dB |
+
+  Outside a limit is `fail`. The overall verdict is the worst check. The limits and the 1 dB
+  margin are constants at the top of the module.
+- **Sidecar.** `<audio name>.loudness.json` beside the chapter audio holds `version`
+  (`LOUDNESS_SIDECAR_VERSION`, now 1), `source` (`size_bytes`, `mtime_ns`) and `measured`. It is
+  fresh only while version, size and mtime match the file, the same rule as the peaks sidecar
+  (`audio-player.md` §5.4). Verdicts are not stored; they are worked out on read, so a limit can
+  change without measuring again.
+- **At render.** `_emit_chapter_loudness_sidecar` runs at the orchestrator's completion point with
+  the peaks emitter's scope guard (chapter synthesis, the canonical chapter WAV). Every failure is
+  logged and swallowed; it never changes the task result.
+- **Route.** `GET /api/projects/{pid}/chapters/{cid}/assets/loudness` answers
+  `{version, measured, acx: {verdict, checks[]}}` with `Cache-Control: no-store`. It serves a fresh
+  sidecar, measures and caches on a miss (one measurement per file at a time), and answers 404
+  for a chapter with no audio, an unmeasurable file, or a chapter id that is not a valid id.
+- **Chapter list.** `GET /api/projects/{id}/chapters` adds `acx_status` to each chapter: `pass`,
+  `warn`, `fail` or `unknown`. It reads fresh sidecars only and never measures. No audio, no
+  sidecar or a stale sidecar reads `unknown`.
+- **UI.** `AcxStatusCapsule` shows the status as a tinted capsule (ACX ready, ACX close, ACX
+  issues, ACX not checked). Pressing it opens a panel with each measurement beside its limit and
+  its own Pass, Close or Fail capsule; opening measures the chapter when nothing fresh is cached.
+  It sits on each rendered chapter's row in the assembly picker. On the Contents chapter list it
+  is shown in dev mode only, until that design is reviewed.
+
+## 5. Loudness normalization
+
+- Setting `normalize_loudness`: `false` by default, per book.
+- Applied at assembly, after silence trim, to each chapter on its way in
+  (`normalize_chapter_wav`): two-pass EBU R128 `loudnorm` with the first pass's measurements,
+  `linear=true`, target -20 LUFS, true peak -3.5 dB, range 11, written back at the source sample
+  rate into the run's working folder. The rendered chapter WAV is only read.
+- A chapter that cannot be measured fails the assembly; nothing is passed through unnormalized.
+- `AssemblyTask.normalize_loudness` is part of `describe()` and `from_task_context()`. With it
+  off the task takes the same path as before this setting existed.
+
+## 6. UI
 
 The assembly picker on Publish shows an **Export preset** inset list (title plus detail rows, one
 picked) between the chapter list and the buttons. Picking **Custom** shows its format, bitrate,
 sample rate and channels. A change is saved at once; a failed save puts the old choice back and
 says so. A **Finishing** list below it holds **Trim silence** (a title plus detail row with a
-trailing menu). When the settings cannot be read the options are hidden and assembly still works.
+trailing menu) and **Normalize loudness** (a trailing switch). When the settings cannot be read the options are hidden and assembly still works.

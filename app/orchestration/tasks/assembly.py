@@ -91,6 +91,7 @@ class AssemblyTask(StudioTask):
         cover_path: Path | None = None,
         export_preset: dict | None = None,
         silence_trim: str = "off",
+        normalize_loudness: bool = False,
     ) -> None:
         """Initialize the assembly task.
 
@@ -105,6 +106,7 @@ class AssemblyTask(StudioTask):
             cover_path: Path to the cover image.
             export_preset: Resolved export preset; None writes the M4B audiobook.
             silence_trim: Silence trim strength applied to each chapter on the way in.
+            normalize_loudness: Bring each chapter to the loudness target on the way in.
         """
         self.task_id = task_id
         self.output_path = output_path
@@ -116,6 +118,7 @@ class AssemblyTask(StudioTask):
         self.cover_path = cover_path
         self.export_preset = export_preset
         self.silence_trim = silence_trim or "off"
+        self.normalize_loudness = bool(normalize_loudness)
         self._submitted_at = time.monotonic()
         self._cancelled = False
         self._running = False
@@ -147,6 +150,7 @@ class AssemblyTask(StudioTask):
             "cover_path": str(self.cover_path) if self.cover_path else None,
             "export_preset": self.export_preset,
             "silence_trim": self.silence_trim,
+            "normalize_loudness": self.normalize_loudness,
         }
 
         return TaskContext(
@@ -172,6 +176,7 @@ class AssemblyTask(StudioTask):
             cover_path=Path(payload["cover_path"]) if payload.get("cover_path") else None,
             export_preset=payload.get("export_preset"),
             silence_trim=payload.get("silence_trim") or "off",
+            normalize_loudness=bool(payload.get("normalize_loudness")),
         )
 
     def run(self) -> TaskResult:
@@ -272,7 +277,7 @@ class AssemblyTask(StudioTask):
                 self._running = False
 
     def _needs_finishing(self) -> bool:
-        return self.silence_trim != "off"
+        return self.silence_trim != "off" or self.normalize_loudness
 
     def _assemble(self, input_folder: Path, on_output, cancel_check) -> int:
         if not self._needs_finishing():
@@ -290,6 +295,7 @@ class AssemblyTask(StudioTask):
             chapters = finish_chapters(
                 self.chapters or [], workdir,
                 silence_trim=self.silence_trim,
+                normalize_loudness=self.normalize_loudness,
                 on_output=on_output, cancel_check=cancel_check,
             )
             if chapters is None:

@@ -52,7 +52,8 @@ router.include_router(assets_router)
 @router.get("/projects/{project_id}/chapters")
 def api_list_project_chapters(project_id: str):
     reconcile_project_audio(project_id)
-    return JSONResponse(list_chapters(project_id))
+    from ...domain.chapters.loudness import add_acx_status
+    return JSONResponse(add_acx_status(project_id, list_chapters(project_id)))
 
 
 @router.post("/projects/{project_id}/chapters")

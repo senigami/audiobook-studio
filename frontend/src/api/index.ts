@@ -1,5 +1,5 @@
 import type { Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
-import type { FinishingSettings, ProjectFinishing } from '@/types/finishing';
+import type { ChapterLoudness, FinishingSettings, ProjectFinishing } from '@/types/finishing';
 import { DEFAULT_VOICE_SENTINEL } from '@/constants/api';
 import { ParallelCapRefusedError, readCapRefusal } from '@/api/capRefusal';
 
@@ -188,6 +188,12 @@ export const api = {
     }
     const res = await fetch(`/api/projects/${projectId}/assemble`, { method: 'POST', body: formData });
     if (!res.ok) throw await readAssemblyRefusal(res);
+    return parseApiResponse(res);
+  },
+  /** Measures the chapter's audio when no fresh measurement is cached. */
+  getChapterLoudness: async (projectId: string, chapterId: string, filename?: string | null): Promise<ChapterLoudness> => {
+    const query = filename ? `?filename=${encodeURIComponent(filename)}` : '';
+    const res = await fetch(`/api/projects/${projectId}/chapters/${chapterId}/assets/loudness${query}`, { cache: 'no-store' });
     return parseApiResponse(res);
   },
   getProjectFinishing: async (projectId: string): Promise<ProjectFinishing> => {
