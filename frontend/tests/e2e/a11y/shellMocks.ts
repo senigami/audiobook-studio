@@ -122,6 +122,7 @@ export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?
     ],
     active_version_id: 'v2',
   }));
+  await page.route('**/api/processing_queue/interrupted', route => fulfillJson(route, { jobs: [] }));
   await page.route('**/api/processing_queue', route => fulfillJson(route, [
     { id: 'overflow-queue-1', project_id: PROJECT_ID, chapter_id: CHAPTER_ID, chapter_title: CHAPTER_TITLE,
       split_part: 0, status: 'queued', engine: 'xtts', created_at: Date.now() / 1000 },

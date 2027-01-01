@@ -34,6 +34,16 @@ describe('sample server', () => {
     window.removeEventListener('demo-blocked-action', blocked);
   });
 
+  it('holds no interrupted jobs, so the resume-or-discard dialog never opens', () => {
+    const server = createSampleServer();
+
+    const reply = server.handle('GET', '/api/processing_queue/interrupted');
+
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ jobs: [] });
+    expect(window.__demoMisses).toEqual([]);
+  });
+
   it('refuses a voice export and says so, instead of counting it as a missing answer', () => {
     const server = createSampleServer();
     const blocked = vi.fn();

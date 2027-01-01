@@ -56,6 +56,8 @@ export const createSampleServer = () => {
     if (path === '/api/settings/tts-api/requests') return { status: 200, body: { version: 1, requests: [] } };
     if (path === '/api/templates') return { status: 200, body: { version: 1, templates: [] } };
     if (path === '/api/engines/updates') return { status: 200, body: NO_PLUGIN_UPDATES };
+    // The tour never restarts mid-job, so nothing is ever held for a resume-or-discard answer.
+    if (path === '/api/processing_queue/interrupted') return { status: 200, body: { jobs: [] } };
     // Recorded as the real server answers while outside access is off.
     if (path === '/api/v1/tts/engines') return { status: 403, body: answers[path] };
     if (path in answers) return { status: 200, body: answers[path] };
