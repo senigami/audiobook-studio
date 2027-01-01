@@ -66,7 +66,7 @@ def _engine_usable_error(engine_id: str):
     registry = {entry.get("engine_id"): entry for entry in bridge.describe_registry()}
     entry = registry.get(engine_id)
     display_name = (entry.get("display_name") if entry else None) or engine_id.capitalize() or "this engine"
-    if bridge.is_engine_updating(engine_id):
+    if bridge.is_engine_updating(engine_id) is True:
         return JSONResponse(
             {"status": "error", "message": f"{display_name} is being updated. Try again when the update has finished."},
             status_code=409,
