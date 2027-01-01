@@ -2,9 +2,8 @@
  * SegmentRenderMonitor — "BitTorrent-style" segment block-fill for the Activity
  * queue screen (production, DATA-DRIVEN version).
  *
- * Ports the visual encoding validated by the demo reference implementation
- * (`frontend/src/demo/stages/siteMockup/SegmentRenderStrip.tsx`) but does NOT
- * own any simulation state — it renders whatever `segments`/`cap` it is given.
+ * It does NOT own any simulation state: it renders whatever `segments`/`cap`
+ * it is given.
  * The caller (real hydration or, for now, a fixture) owns the state machine.
  *
  * Binding contract: design-docs/specs/progress-presentation.md §7A/§8 (M1-M3).
