@@ -40,6 +40,8 @@ _UPDATE_SERVER_MESSAGES = frozenset(
     {
         "A render is in progress. Update when it has finished.",
         "The update failed, so the version you had was put back.",
+        "The update failed and the version you had could not be put back. Restart Studio; "
+        "if the engine is still missing, add it again. Your settings and keys are kept.",
         "This update needs new packages, so it can't be installed from here. "
         "Uninstall the engine and add it again to review them. Your settings and keys are kept.",
     }

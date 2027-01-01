@@ -293,6 +293,25 @@ def test_startup_drops_the_backup_when_the_new_install_is_complete(installed):
     assert not backup.exists()
 
 
+def test_a_failed_rollback_says_so_and_does_not_keep_the_engine_slot(installed, monkeypatch):
+    env = installed
+    env.release("1.2.0")
+    real_rename = Path.rename
+
+    def rename(self, target):
+        if self.name.startswith(".") and Path(target) == env.folder:
+            raise OSError("the old version could not be moved back")
+        return real_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", rename)
+
+    failed = env.studio.post("/api/engines/updfix/update")
+
+    assert failed.status_code == 500
+    assert failed.json()["message"].startswith("The update failed and the version you had could not be put back.")
+    assert env.server_mod._update_slots == {}
+
+
 def test_the_app_passes_on_exactly_the_servers_update_messages():
     from app.api.routers import engines_plugins
     from app.tts_server import plugin_staging
@@ -300,5 +319,6 @@ def test_the_app_passes_on_exactly_the_servers_update_messages():
     assert engines_plugins._UPDATE_SERVER_MESSAGES == {
         plugin_staging.UPDATE_BUSY_DETAIL,
         plugin_staging.UPDATE_FAILED_DETAIL,
+        plugin_staging.UPDATE_NOT_RESTORED_DETAIL,
         plugin_staging.UPDATE_NEEDS_PACKAGES_DETAIL,
     }

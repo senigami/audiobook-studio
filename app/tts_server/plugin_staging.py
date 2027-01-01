@@ -47,6 +47,10 @@ _update_lock = threading.Lock()
 
 UPDATE_BUSY_DETAIL = "A render is in progress. Update when it has finished."
 UPDATE_FAILED_DETAIL = "The update failed, so the version you had was put back."
+UPDATE_NOT_RESTORED_DETAIL = (
+    "The update failed and the version you had could not be put back. Restart Studio; "
+    "if the engine is still missing, add it again. Your settings and keys are kept."
+)
 UPDATE_NEEDS_PACKAGES_DETAIL = (
     "This update needs new packages, so it can't be installed from here. "
     "Uninstall the engine and add it again to review them. Your settings and keys are kept."
@@ -912,9 +916,19 @@ def update_installed_plugin(*, engine_id: str, git_url: str, commit: str, plugin
                 new = None
             if new is None or new.engine_id != engine_id:
                 _shutdown_quietly(new)
-                shutil.rmtree(target, ignore_errors=True)
-                backup.rename(target)
-                _server.put_plugin_back(old, _load_one(plugins_dir, folder, others))
+                restored = None
+                try:
+                    shutil.rmtree(target, ignore_errors=True)
+                    backup.rename(target)
+                    restored = _load_one(plugins_dir, folder, others)
+                except Exception as exc:
+                    logger.exception("Update of %s failed and the old version could not be put back", engine_id)
+                    raise HTTPException(status_code=500, detail=UPDATE_NOT_RESTORED_DETAIL) from exc
+                finally:
+                    # Also when the restore raised: a slot left behind keeps the engine unlisted until a restart.
+                    _server.put_plugin_back(old, restored)
+                if restored is None:
+                    raise HTTPException(status_code=500, detail=UPDATE_NOT_RESTORED_DETAIL)
                 raise HTTPException(status_code=500, detail=UPDATE_FAILED_DETAIL)
             _server.put_plugin_back(old, new)
             shutil.rmtree(backup, ignore_errors=True)
