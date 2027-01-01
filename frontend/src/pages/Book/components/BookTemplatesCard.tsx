@@ -18,7 +18,7 @@ export const BookTemplatesCard: React.FC<{ project: Project }> = ({ project }) =
 
   useEffect(() => {
     let cancelled = false;
-    api.listTemplates()
+    Promise.resolve().then(() => api.listTemplates())
       .then((found) => { if (!cancelled) setTemplates(found); })
       .catch(() => { if (!cancelled) setMessage('Templates could not be read.'); });
     return () => { cancelled = true; };
