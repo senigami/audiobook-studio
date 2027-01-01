@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,10 @@ from app.engines.bridge_remote import RemoteBridgeHandler
 
 
 logger = logging.getLogger(__name__)
+
+# Engines whose plugin is being replaced right now. Shared by every bridge instance.
+_engines_being_updated: set[str] = set()
+_engines_being_updated_lock = threading.Lock()
 
 
 class VoiceBridge:
@@ -47,8 +53,30 @@ class VoiceBridge:
         if callable(cache_clear):
             cache_clear()
 
+    @contextmanager
+    def hold_for_update(self, engine_id: str):
+        """Make the engine unavailable to new work while its plugin is replaced.
+
+        The caller checks for running work after entering: work that started
+        earlier is seen by that check, and work that would start later is
+        refused by ``is_engine_enabled``, so none can begin during the update.
+        """
+        with _engines_being_updated_lock:
+            _engines_being_updated.add(engine_id)
+        try:
+            yield
+        finally:
+            with _engines_being_updated_lock:
+                _engines_being_updated.discard(engine_id)
+
+    def is_engine_updating(self, engine_id: str) -> bool:
+        with _engines_being_updated_lock:
+            return engine_id in _engines_being_updated
+
     def is_engine_enabled(self, engine_id: str) -> bool:
-        """Check whether an engine is enabled in settings."""
+        """Check whether an engine is enabled in settings and not being updated."""
+        if self.is_engine_updating(engine_id):
+            return False
         registry = self._registry_loader()
         registration = registry.get(engine_id)
         if not registration:

@@ -231,6 +231,52 @@ def test_an_update_is_refused_while_a_job_runs(installed, monkeypatch):
     assert _engine_row(env)["version"] == "1.0.0"
 
 
+def test_no_work_can_start_on_the_engine_from_the_job_check_until_the_update_ends(installed, monkeypatch):
+    from app.api.routers import generation_shared
+    from app.engines.bridge import create_voice_bridge
+    from app.tts_server import plugin_staging
+
+    env = installed
+    env.release("1.1.0")
+    seen = {}
+
+    def jobs_at_check():
+        # Work queued after this look must already be refused, or the look proves nothing.
+        seen["enabled_at_job_check"] = create_voice_bridge().is_engine_enabled("updfix")
+        return {}
+
+    real_clone = plugin_staging._clone_and_stage
+
+    def clone(*args, **kwargs):
+        refusal = generation_shared._engine_usable_error("updfix")
+        seen["during_clone"] = (refusal.status_code, json.loads(refusal.body)["message"])
+        return real_clone(*args, **kwargs)
+
+    monkeypatch.setattr("app.api.routers.engines_plugins.get_jobs", jobs_at_check)
+    monkeypatch.setattr(plugin_staging, "_clone_and_stage", clone)
+
+    updated = env.studio.post("/api/engines/updfix/update")
+
+    assert updated.status_code == 200, updated.text
+    assert seen["enabled_at_job_check"] is False
+    assert seen["during_clone"][0] == 409
+    assert seen["during_clone"][1].endswith("is being updated. Try again when the update has finished.")
+    assert create_voice_bridge().is_engine_updating("updfix") is False
+
+
+def test_a_refused_update_lets_the_engine_take_work_again(installed, monkeypatch):
+    from app.engines.bridge import create_voice_bridge
+
+    env = installed
+    env.release("1.1.0")
+    monkeypatch.setattr(
+        "app.api.routers.engines_plugins.get_jobs", lambda: {"j": SimpleNamespace(status="running")}
+    )
+
+    assert env.studio.post("/api/engines/updfix/update").status_code == 409
+    assert create_voice_bridge().is_engine_updating("updfix") is False
+
+
 def test_the_tts_server_refuses_while_it_is_synthesizing(installed, monkeypatch):
     env = installed
     env.release("1.1.0")

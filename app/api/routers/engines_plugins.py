@@ -138,15 +138,22 @@ def update_engine_plugin(engine_id: str):
     Refused with 409 while any job is active. Settings, keys and voices are
     kept, and the old version is put back when the new one does not load.
     """
+    if err := _check_engine_id(engine_id):
+        return err
+    bridge = create_voice_bridge()
+    # The hold comes first: the clone takes seconds, and a render queued during
+    # it could sit between two lines when the server looks, and lose the rest.
+    with bridge.hold_for_update(engine_id):
+        if any(getattr(job, "status", None) in _BUSY_JOB_STATUSES for job in get_jobs().values()):
+            return JSONResponse({"status": "error", "message": _UPDATE_BUSY_MESSAGE}, status_code=409)
+        return _run_plugin_update(bridge, engine_id)
+
+
+def _run_plugin_update(bridge, engine_id: str):
     from ...engines import plugin_updates
     from ...engines.errors import EngineUnavailableError
     from ...engines.official_registry import RegistryError
     from ...engines.tts_client import TtsServerResponseError
-    if err := _check_engine_id(engine_id):
-        return err
-    if any(getattr(job, "status", None) in _BUSY_JOB_STATUSES for job in get_jobs().values()):
-        return JSONResponse({"status": "error", "message": _UPDATE_BUSY_MESSAGE}, status_code=409)
-    bridge = create_voice_bridge()
     try:
         entry = plugin_updates.update_source(engine_id, bridge.describe_registry())
         if entry is None:

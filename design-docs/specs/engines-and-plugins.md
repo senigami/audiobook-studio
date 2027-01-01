@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.26.0
+spec_version: 1.27.0
 updated: 2027-01-01
 status: active
 sources:
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.27.0 | 2027-01-01 | **Plugin updates: no work starts on the engine during an update; a failed rollback is reported (#741).** `VoiceBridge.hold_for_update` makes the engine unavailable to new work before the job check and until the update ends. When the old version cannot be put back, the engine's slot is still released and the answer says so. Tests: `tests/tts_server/test_plugin_update_e2e.py`. |
 | 1.26.0 | 2027-01-01 | **What makes an engine's settings wait, and XTTS 1.0.3 (#802).** `engine_has_pending_work` (`app/domain/chapters/engine_usage.py`, behind the 409 on `PUT /api/engines/{id}/settings` and `GET /api/engines/{id}/busy`) no longer counts an M4B export (no engine reads anything) or a voice build, test or A/B render for a voice on another engine; a voice job whose engine cannot be named still counts for every engine. It now counts a long TTS API request for that engine, which has no queue row: the orchestrator lists it (`TaskOrchestrator.unfinished_tasks`). `tts_xtts` is 1.0.3: a line that comes out at a normal length clears that voice's slow mark, so retries for made-up words come back without a restart. The version bump means XTTS is checked again at first start. Tests: `tests/domain/test_engine_usage.py`, `tts_engines/tts_xtts/tests/test_made_up_speech.py`. |
 | 1.25.0 | 2027-01-01 | **Plugin updates (#741).** The Engines page lists installed plugins whose reviewed version is newer, with **Update** per row and **Update All**; "Available to add" rows show their version. New section "Plugin updates"; new TTS Server route `POST /plugins/update`; new Studio routes `GET /api/engines/updates`, `POST /api/engines/updates/check`, `POST /api/engines/{id}/update`. Registry entries may carry an optional `whats_new` text (additive, `registry_version` stays `"1.0"`). Tests: `tests/engines/test_plugin_updates.py`, `tests/tts_server/test_plugin_update_e2e.py`, `frontend/tests/unit/pages/Engines/PluginUpdates.test.tsx`. |
 | 1.24.0 | 2027-01-01 | **A failed first check can be dismissed (#764).** The "couldn't get ready" callout on the Engines page has **Leave it off** beside **Try again**. It sends `PUT /api/engines/{id}/settings` with `{"enabled": false}`, the same saved choice as the switch, so the callout goes away, stays away after a restart, and first start no longer checks that engine; switching it on later works as before. UI only, no route change. Tests: `frontend/tests/unit/pages/Engines/EnginesPanelFirstStart.test.tsx`, `tests/engines/test_first_start.py::test_leaving_a_failed_engine_off_hides_its_failed_check_across_restarts`. |
@@ -365,7 +366,12 @@ installed_version, available_version, whats_new}], checked_at, last_check_failed
 the check adds `downloaded`. Community plugins and bundled engines are never listed:
 a community plugin has no reviewed version, and bundled engines update with Studio.
 
-**Updating.** `POST /api/engines/{id}/update` answers 404 when the engine has no
+**Updating.** `POST /api/engines/{id}/update` first holds the engine
+(`VoiceBridge.hold_for_update`): until the request ends, `is_engine_enabled` is false
+for it, so a request to queue work on that engine is refused (409, "<Engine> is being
+updated. Try again when the update has finished."). Only then does it look at the
+jobs, so work that began earlier is seen and none can begin during the clone. It
+answers 404 when the engine has no
 update and 409 while any job is active, then calls the TTS Server's
 `POST /plugins/update` with the entry's `repo_url` and `commit`. The server refuses a
 bundled engine (403), an engine that is not installed (404), and any update while a
@@ -376,7 +382,11 @@ the reviewed install dialog, so such an update means uninstall and add again. It
 shuts the old engine down, renames its folder to `.update_backup_<folder>`, renames the
 staged checkout into place and loads it. If the new version does not load, the new
 folder is removed, the backup is renamed back and the old version is loaded again
-(500, "The update failed, so the version you had was put back."). Settings, keys and
+(500, "The update failed, so the version you had was put back."). If the backup
+cannot be renamed back or loaded, the engine's place in the list is still released and
+the answer is 500, "The update failed and the version you had could not be put back.
+Restart Studio; if the engine is still missing, add it again. Your settings and keys
+are kept." Startup puts an interrupted backup back. Settings, keys and
 voices live in `plugin_data/<id>/` and are not touched. The passed check is tied to
 the plugin version, so an updated engine is unverified; the page runs the check again
 for an engine that had passed.
