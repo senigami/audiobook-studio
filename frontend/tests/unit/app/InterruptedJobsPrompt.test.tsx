@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InterruptedJobsPrompt } from '@/app/InterruptedJobsPrompt';
 import { api } from '@/api';
+import { setStudioSocketConnected } from '@/store/studioSocketBus';
 import type { InterruptedJob } from '@/types';
 
 const job = (over: Partial<InterruptedJob> = {}): InterruptedJob => ({
@@ -65,5 +66,20 @@ describe('InterruptedJobsPrompt', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('That didn’t go through. Try again.');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
+  });
+
+  it('asks again when the connection comes back, so a tab open across a restart still gets the question', async () => {
+    const load = vi.spyOn(api, 'getInterruptedJobs').mockResolvedValueOnce([]).mockResolvedValue([job()]);
+    act(() => setStudioSocketConnected(true));
+    render(<InterruptedJobsPrompt />);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    act(() => setStudioSocketConnected(false));
+    expect(load).toHaveBeenCalledTimes(1);
+    act(() => setStudioSocketConnected(true));
+
+    expect(await screen.findByRole('dialog', { name: 'Pick up where you left off?' })).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

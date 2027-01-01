@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '@/api';
+import { useStudioSocketConnection } from '@/hooks/useStudioSocketConnection';
 import type { InterruptedJob } from '@/types';
 
 const KIND_LABEL: Record<string, string> = {
@@ -24,16 +25,22 @@ export function InterruptedJobsPrompt() {
   const [busy, setBusy] = useState<'resume' | 'discard' | null>(null);
   const [failed, setFailed] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const askedRef = useRef(false);
   const titleId = useId();
 
+  // Asked on load and again each time the connection comes back: a tab left
+  // open across a restart must still get the question.
+  const connected = useStudioSocketConnection();
   useEffect(() => {
+    if (!connected && askedRef.current) return undefined;
+    askedRef.current = true;
     let current = true;
     api.getInterruptedJobs().then(
       (found) => { if (current) setJobs(found); },
       () => undefined,
     );
     return () => { current = false; };
-  }, []);
+  }, [connected]);
 
   const open = jobs.length > 0;
   useEffect(() => {
