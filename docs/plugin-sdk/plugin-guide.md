@@ -219,7 +219,7 @@ Rules:
 
 **Verify** and **Run Test** on the Engines page both call this, and an engine can't be turned on until **Verify** passes. Render one short line and return a `VerificationResult`. `settings` holds what the user saved for your engine, so read an API key from there.
 
-- Write the audio to `assets/test_output.wav` in your plugin folder. Studio plays it from there.
+- Write the audio to `self.test_output_path()` (SDK 1.7). It is in your engine's plugin data folder, and Studio plays it from there. Never write into the plugin folder.
 - Return `VerificationResult(ok=False, message=...)` when it fails. People see that message.
 - If your engine needs a reference voice, ship one in `assets/` and let the SDK do the rest: `return super().run_test(asset_search_order=["voice.wav"], settings=settings)`.
 

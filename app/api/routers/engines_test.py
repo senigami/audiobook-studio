@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, FileResponse
 from ...engines.bridge import create_voice_bridge
-from ...engines.test_metadata import last_test_path as engine_last_test_path
+from ...engines.test_metadata import last_test_path as engine_last_test_path, engine_test_audio_path
 from ...utils.pathing import contained_path
 from .engines_shared import _check_engine_id, _safe_resolve_plugin_dir
 
@@ -52,7 +52,7 @@ def get_test_audio(engine_id: str):
     if err:
         return err
     try:
-        audio_path = contained_path(plugin_dir, "assets", "test_output.wav")
+        audio_path = engine_test_audio_path(engine_id, legacy_plugin_dir=plugin_dir)
     except ValueError:
         return JSONResponse({"ok": False, "message": "Could not resolve plugin directory"}, status_code=404)
 
@@ -86,13 +86,13 @@ def test_engine(engine_id: str):
         if err:
             return err
         try:
-            output_path = contained_path(plugin_dir, "assets", "test_output.wav")
+            output_path = engine_test_audio_path(engine_id, legacy_plugin_dir=plugin_dir)
             last_test_path = engine_last_test_path(engine_id)
         except ValueError:
             return JSONResponse({"ok": False, "message": "Could not resolve plugin directory"}, status_code=404)
 
         if not output_path.exists():
-             return JSONResponse({"ok": False, "message": "Test passed but output audio not found in plugin folder"}, status_code=404)
+             return JSONResponse({"ok": False, "message": "Test passed but no output audio was found"}, status_code=404)
 
         import json
         import time

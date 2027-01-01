@@ -36,11 +36,16 @@ def test_template_engine_writes_audio(tmp_path: Path):
     assert output_path.is_file()
 
 
-def test_run_test_writes_the_audio_studio_plays(tmp_path: Path):
+def test_run_test_writes_the_audio_studio_plays(tmp_path: Path, monkeypatch):
     copy = tmp_path / "plugin_copy"
     shutil.copytree(PLUGIN_DIR, copy)
+    engine = load_engine(copy)
+    output_path = tmp_path / "plugin_data" / "test_output.wav"
+    output_path.parent.mkdir()
+    monkeypatch.setattr(engine, "test_output_path", lambda: output_path)
 
-    result = load_engine(copy).run_test()
+    result = engine.run_test()
 
     assert result.ok is True, result.message
-    assert (copy / "assets" / "test_output.wav").is_file()
+    assert output_path.is_file()
+    assert not (copy / "assets" / "test_output.wav").exists()

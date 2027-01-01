@@ -683,12 +683,13 @@ def delete_engine(engine_id: str, delete_data: bool = False) -> dict[str, Any]:
             detail="Failed to delete plugin directory.",
         ) from exc
 
-    # 3. Drop Studio's record of this install's self-test (#477). It lives in
-    # plugin data, so it would otherwise outlive the folder and its test audio;
+    # 3. Drop this install's self-test result and audio. They live in
+    # plugin data, so they would otherwise outlive the folder;
     # the engine's settings in the same directory are kept on purpose.
-    from app.engines.test_metadata import last_test_path  # noqa: PLC0415
+    from app.engines.test_metadata import last_test_path, engine_test_audio_path  # noqa: PLC0415
     try:
         last_test_path(plugin.engine_id).unlink(missing_ok=True)
+        engine_test_audio_path(plugin.engine_id).unlink(missing_ok=True)
     except (ValueError, OSError) as exc:
         logger.warning("Could not remove the test result for %s: %s", engine_id, exc)
 

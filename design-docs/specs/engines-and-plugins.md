@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.22.2
-updated: 2026-12-31
+spec_version: 1.23.0
+updated: 2027-01-01
 status: active
 sources:
   - app/tts_server/server.py
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.23.0 | 2027-01-01 | **The engine test audio lives in plugin data (#647).** The SDK (1.7) writes `run_test` audio to `PLUGIN_DATA_DIR/<engine_id>/test_output.wav`, beside `last_test.json`, and leaves the plugin folder untouched. `POST /api/engines/{id}/test` and `GET /api/engines/{id}/test/audio` read it there (`app/engines/test_metadata.py`, `engine_test_audio_path`) and fall back to the plugin folder's `assets/test_output.wav` only when plugin data has none (an engine on an older SDK). Uninstall deletes it with `last_test.json`. Still to do outside this repo: ElevenLabs and Voxtral switch to `test_output_path()` and their registry pins move. |
 | 1.22.2 | 2026-12-31 | First start also checks an engine that is on but lost its verification (an update brings a new version), and leaves its switch alone. XTTS 1.0.2: a line of 120 characters or fewer that runs longer than `1.5 + characters / 10` seconds is said again, at most twice, keeping the first plausible or else the shortest take; a voice whose takes all run equally long is slow and is left alone (#790). |
 | 1.22.1  | 2026-12-31 | **Engine faults fixed for 2.0.1 (#676, #738, #739, #747, #779, #784).** `PUT /api/engines/{id}/settings` answers 409 while a verified engine still has lines to render (a change of `enabled` alone is let through), and passes the TTS Server's 4xx status and reason on. `GET /api/home` carries `system_info.engines_restarting`; the page keeps the last engine list while it is true, and once loaded backs its retries off from 1 to 30 seconds. A single-request render whose engine answers ok is failed when its audio file is missing or empty. A failed first check says "Voices can't speak yet" only when no other engine is on. |
 | 1.22.0 | 2026-12-31 | **Four more cloud engines in the official registry (#411 to #414).** `tts_fishaudio`, `tts_polly`, `tts_azurespeech` and `tts_googletts`, each pinned to a commit in its own `senigami/studio-tts-*` repo. All four carry "(Beta)" in their name, in the registry and in the manifest, until the owner has tested them with real accounts. No loader, contract or UI change. A synthesis setting must not be named `engine`: voice profiles store that field, and it overrides the setting. |
@@ -154,7 +155,7 @@ trusts it for production work.
    `PLUGIN_DATA_DIR/<engine_id>/state.json`. Status advances to `ready`.
    `run_test()` reads its reference voice from the plugin's own `assets/` folder, so
    verification never depends on a voice in the user's library. The SDK writes its output
-   to `assets/test_output.wav`, which each plugin's `.gitignore` keeps out of git.
+   to `PLUGIN_DATA_DIR/<engine_id>/test_output.wav`, never into the plugin folder.
    Studio records the latest test result in `PLUGIN_DATA_DIR/<engine_id>/last_test.json`,
    never in the plugin folder.
 4. **Verification invalidation:** a saved verification is also dropped at load when the

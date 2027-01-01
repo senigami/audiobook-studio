@@ -121,7 +121,8 @@ class CloudMockEngine(StudioTTSEngine):
         """Render one short line. Verify and Run Test both call this.
 
         An engine can't be turned on until this passes. Studio plays the result
-        from ``assets/test_output.wav``, so write it there. An engine that needs
+        from ``self.test_output_path()`` (in plugin data, never the plugin
+        folder), so write it there. An engine that needs
         a reference voice can ship one in ``assets/`` and call
         ``super().run_test(asset_search_order=["voice.wav"], settings=settings)``.
         """
@@ -134,7 +135,7 @@ class CloudMockEngine(StudioTTSEngine):
         result = self.synthesize(
             TTSRequest(
                 text=manifest.get("test_text") or "This is a verification test.",
-                output_path=str(plugin_dir / "assets" / "test_output.wav"),
+                output_path=str(self.test_output_path()),
                 settings=settings or {},
             )
         )

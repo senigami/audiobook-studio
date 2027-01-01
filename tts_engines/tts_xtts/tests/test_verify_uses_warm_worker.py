@@ -53,7 +53,13 @@ def _isolated_plugin_root(tmp_path: Path) -> Path:
     assets = root / "assets"
     assets.mkdir()
     (assets / "latent.pth").write_bytes(b"fake latent")
+    (root / "manifest.json").write_text('{"engine_id": "xtts"}', encoding="utf-8")
     return root
+
+
+@pytest.fixture(autouse=True)
+def _isolated_plugin_data(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.core.config.PLUGIN_DATA_DIR", tmp_path / "plugin_data")
 
 
 @pytest.fixture
@@ -90,7 +96,7 @@ def test_verification_runs_on_the_warm_worker_pool(tmp_path, warm_path_enabled, 
     assert len(manager.jobs) == 1
     job = manager.jobs[0]
     assert job["speaker_wav"] == str(root / "assets" / "latent.pth")
-    assert job["out_path"] == str(root / "assets" / "test_output.wav")
+    assert job["out_path"] == str(tmp_path / "plugin_data" / "xtts" / "test_output.wav")
 
 
 def _write_test_wav(out_path: str) -> None:

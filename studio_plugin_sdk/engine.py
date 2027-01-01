@@ -9,11 +9,16 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
+import tempfile
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
+from .plugin_utils import get_plugin_ctx
 from .types import TTSRequest, TTSResult, VerificationResult, VoiceProcessingHooks
+
+TEST_OUTPUT_FILENAME = "test_output.wav"
 
 
 class StudioTTSEngine(ABC):
@@ -102,6 +107,27 @@ class StudioTTSEngine(ABC):
             message="This engine does not implement non-rendering verification.",
         )
 
+    def _plugin_root(self) -> Path:
+        return Path(inspect.getfile(type(self))).parents[2]
+
+    def test_output_path(self) -> Path:
+        """Where ``run_test`` writes its audio: ``plugin_data/<engine_id>/test_output.wav``.
+
+        The plugin folder may be a pinned checkout, so nothing is written there.
+        An engine with its own ``run_test`` passes this as ``output_path``.
+        Added in SDK 1.7.
+        """
+        manifest = json.loads((self._plugin_root() / "manifest.json").read_text(encoding="utf-8"))
+        engine_id = str(manifest["engine_id"])
+        try:
+            data_dir = Path(get_plugin_ctx(engine_id).get_plugin_data_dir())
+        except ImportError:
+            # No Studio host: the engine's own test run.
+            configured = os.environ.get("STUDIO_PLUGIN_DATA_DIR")
+            data_dir = Path(configured) if configured else Path(tempfile.mkdtemp(prefix="studio_plugin_data_"))
+            data_dir.mkdir(parents=True, exist_ok=True)
+        return data_dir / TEST_OUTPUT_FILENAME
+
     def run_test(
         self,
         *,
@@ -155,9 +181,8 @@ class StudioTTSEngine(ABC):
         if not ok:
             return VerificationResult(ok=False, message=msg)
 
-        plugin_dir = Path(inspect.getfile(type(self))).parents[2]
+        plugin_dir = self._plugin_root()
         assets_dir = plugin_dir / "assets"
-        assets_dir.mkdir(exist_ok=True)
 
         voice_ref = None
         for name in asset_search_order:
@@ -169,7 +194,7 @@ class StudioTTSEngine(ABC):
         if not voice_ref:
             return VerificationResult(ok=False, message="No test assets found in assets/ folder.")
 
-        output_path = assets_dir / "test_output.wav"
+        output_path = self.test_output_path()
 
         manifest_path = plugin_dir / "manifest.json"
         test_text = default_text or "This is an internal verification test."

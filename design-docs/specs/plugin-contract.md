@@ -1,8 +1,8 @@
 # Plugin Contract
 
 ```
-spec_version: 1.29.0
-updated: 2026-12-30
+spec_version: 1.30.0
+updated: 2027-01-01
 status: active
 sources:
   - app/engines/voice/sdk.py
@@ -35,6 +35,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.30.0 | 2027-01-01 | **SDK 1.7: the engine test audio lives in plugin data (#647).** `StudioTTSEngine.test_output_path()` returns `plugin_data/<engine_id>/test_output.wav` (the id comes from the plugin's `manifest.json`; the folder is resolved by the host through `ctx.get_plugin_data_dir`, so it has the same containment). The shared `run_test` writes there and no longer creates or writes `assets/`; an engine with its own `run_test` passes `self.test_output_path()` as `output_path` and declares `"sdk_version": "1.7"`. With no Studio host (an engine repo's own tests) the path is `STUDIO_PLUGIN_DATA_DIR` when set, else a new temporary folder. Studio reads the audio from plugin data first and, only when it has none, from `assets/test_output.wav` in the plugin folder, so an engine still on SDK 1.6 or older (ElevenLabs and Voxtral until their pins move) keeps its Play button. The template and guide use the new path. Tests: `tests/engines/test_engine_test_audio_location.py` (revert-checked). |
 | 1.29.0 | 2026-12-30 | **Optional `resource.download_mb`.** Additive and information only, so no manifest or SDK version moves: a plugin that declares it loads unchanged on an older Studio, which ignores it, and nothing a plugin calls is new. |
 | 1.28.1 | 2026-12-30 | Corrections to the StudioPluginContext table: the bridge error type, forced job writes, and `update_queue_row` and `update_queue_item` defaults. |
 | 1.28.0 | 2026-12-30 | New "StudioPluginContext" section: every context method, written from `context.py`. |
@@ -204,7 +205,7 @@ All five methods MUST be implemented or plugin load fails:
 | `hooks` | `() -> VoiceProcessingHooks` | No-op hooks |
 | `preview` | `(req: TTSRequest) -> TTSResult` | Delegates to `synthesize` |
 | `verify` | `(req: TTSRequest) -> VerificationResult` | Skipped; engine treated as unverifiable |
-| `run_test` | `(settings: dict \| None) -> VerificationResult` | Engine can never reach `ready` status. Writes its audio to `assets/test_output.wav` |
+| `run_test` | `(settings: dict \| None) -> VerificationResult` | Engine can never reach `ready` status. Writes its audio to `self.test_output_path()` (`plugin_data/<engine_id>/test_output.wav`, SDK 1.7), never into the plugin folder |
 | `check_output` | `(req: TTSRequest, result: TTSResult) -> tuple[bool, str]` | Returns `(True, 'OK')` — accept all; called after synthesize() succeeds; return `(False, reason)` to reject artifact |
 | `shutdown` | `() -> None` | No cleanup on unload |
 | `list_voices` | `(settings: dict) -> list[dict]` | Only read when the manifest declares `stock_voices`; each item `{id, name, labels, preview_url, category}`. Not on the ABC (1.14.0) |
@@ -453,7 +454,7 @@ a per-engine limit.
 
 `sdk_version` is the one version field NOT checked against a literal allow-list.
 It is compared at load time against the installed
-`studio_plugin_sdk.SDK_VERSION`, currently `"1.6"`:
+`studio_plugin_sdk.SDK_VERSION`, currently `"1.7"`:
 
 - The **major** MUST match exactly.
 - The **minor** MUST be at or below the installed SDK's minor. A plugin written

@@ -116,10 +116,12 @@ def test_uninstall_drops_the_engine_test_result_but_keeps_settings(client):
     data_dir = tmp_path / "plugin_data" / "ordinary"
     data_dir.mkdir(parents=True)
     (data_dir / "last_test.json").write_text("{}")
+    (data_dir / "test_output.wav").write_bytes(b"wav")
     (data_dir / "settings.json").write_text("{}")
 
     with patch("app.core.config.PLUGIN_DATA_DIR", tmp_path / "plugin_data"):
         assert c.delete("/engines/ordinary").status_code == 200
 
     assert not (data_dir / "last_test.json").exists()
+    assert not (data_dir / "test_output.wav").exists()
     assert (data_dir / "settings.json").exists()
