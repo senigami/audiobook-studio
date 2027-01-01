@@ -1,7 +1,7 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.8.1
+spec_version: 1.8.2
 status: active
 created: 2026-06-10
 updated: 2027-01-01
@@ -21,6 +21,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.8.2 | 2027-01-01 | **A Help topic's own address is a build seam (#690).** `@/help/topicHref` is `/help/<topic>` in the app and `#/handbook/<topic>` in the public build, where a topic opened in a new tab has no `/help` page. |
 | 1.8.1 | 2027-01-01 | Section 3.8: `handle_voice_job` has no caller now that the SDK's `run_voice_job` and the `tts_xtts` `voice_adapter` are removed (#752). |
 | 1.8.0 | 2026-12-31 | **The public demo has real sound.** §5.1: recorded clips of the sample lines in the demo's three voices. |
 | 1.7.1 | 2026-12-30 | Plans and open work live on the GitHub board and in issues. |
@@ -286,6 +287,7 @@ Live-event test frames MUST use types from
 - Scenes live in `demo/scenes/` and are played by `demo/scenePlayer/`. A step targets a control by CSS selector (optionally `:text("Label")`), never by coordinates. A control that is missing, off the stage, covered or invisible ends the scene in `error`, naming scene, step and selector. At every width a scene page is two parts: a same-origin stage frame (1100 by 700, inert and `aria-hidden`) that runs the steps and draws the pointer, and a caption bar with Pause in the outer page. The stage is scaled to fit, never below 0.8, and pans to keep the control in use in sight; the two talk by `postMessage`. An embedding page sets the first theme with `theme=light|dark` in the scene's address and later changes with a `studio-scene` message.
 - The public build copies only the files listed in `frontend/demo-public-allowlist.json`.
 - Help lives in `frontend/src/help/`: one Markdown file per page under `pages/`, their order in `toc.ts`, a small parser that refuses anything outside its subset (`parseMarkdown.ts`), and `HelpReader`, which has no router. The app shows it at `/help/*` (`pages/Help/`, its own chunk); the public build shows it alone at `#/handbook/<section>/<page>`, with no "Open this screen". `docs/handbook/index.html` forwards old `#section/page` addresses there. How to add a page: `frontend/src/help/README.md`.
+- A Help topic link inside Studio carries the topic's own address for a new tab or a copied link: `@/help/topicHref` gives `/help/<topic>` in the app and, in the public build (`topicHref.demo.ts`, aliased in `vite.demo.config.ts`), `#/handbook/<topic>`, the demo page's own handbook.
 - A Help page shows a scene as a lazy frame at `<sceneBase>#/scene/<id>?embed=1&theme=light|dark`. `@/help/sceneBase` is `/demo/` in the app (served by `app/api/web.py`; the Vite dev server proxies it) and, in the public build, `./?scene-figure`: a browser refuses a frame whose address matches two of the pages around it, so the figure's address has to differ from the page's. A stage never touches the page that shows it (`scenePlayer/keepToStage.ts`): `scrollIntoView` moves only the stage's own scrollers, `focus()` and `select()` do nothing, and media plays muted. An embedded scene's caption is not announced, because it loops. `/demo/` answers 404 when the folder is missing, and its page is never cached. `tests/test_help_scenes_in_demo_build.py` fails when the committed build lacks a scene a page names, or the current text of any page.
 - Checks: `python scripts/check_demo_build.py`, `node scripts/demo_subpath_crawl.mjs <dist>`, and `DEMO_DIST=<dist> npx playwright test -c playwright.scenes.config.ts`; for Help, after `npm run build` and `npm run build:demo`, `npx playwright test -c playwright.help.config.ts`.
 
