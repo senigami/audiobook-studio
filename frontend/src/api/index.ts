@@ -1,4 +1,4 @@
-import type { BookTemplateSummary, InterruptedJob, LocalInsights, Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
+import type { BookTemplateSummary, InterruptedJob, LocalInsights, OutsideAppRequest, Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
 import type { ChapterLoudness, FinishingSettings, ProjectFinishing } from '@/types/finishing';
 import { DEFAULT_VOICE_SENTINEL } from '@/constants/api';
 import { ParallelCapRefusedError, readCapRefusal } from '@/api/capRefusal';
@@ -776,6 +776,11 @@ export const api = {
     const res = await fetch('/api/settings/tts-api');
     return parseApiResponse(res);
   },
+  fetchTtsApiRecentRequests: async (): Promise<OutsideAppRequest[]> => {
+    const res = await fetch('/api/settings/tts-api/requests', { cache: 'no-store' });
+    const data = await parseApiResponse(res);
+    return Array.isArray(data?.requests) ? data.requests : [];
+  },
   setTtsApiEnabled: async (enabled: boolean): Promise<void> => {
     const res = await fetch('/api/settings', {
       method: 'POST',
@@ -795,7 +800,10 @@ export const api = {
    * the key or any cookie. Resolves to the HTTP status.
    */
   probeTtsApi: async (): Promise<number> => {
-    const res = await fetch('/api/v1/tts/engines', { cache: 'no-store', credentials: 'omit' });
+    // The header names this check in the recent requests list.
+    const res = await fetch('/api/v1/tts/engines', {
+      cache: 'no-store', credentials: 'omit', headers: { 'X-Studio-Status-Check': '1' },
+    });
     return res.status;
   },
   regenerateTtsApiKey: async (): Promise<string> => {

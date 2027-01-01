@@ -110,6 +110,7 @@ The outside TTS API (`/api/v1/tts`) lets your own scripts and apps use Studio's 
 - **Allow outside apps:** the API is off until you turn this on. Turning it on makes an access key.
 - **Access key:** hidden until you press **Show**, with **Copy key**. **Reset key** makes a new key and stops the old one working (it asks first). There's no keyless mode, and only the computer running Studio can show or change the key.
 - **Status:** asks the server without your key and shows the answer: "Off · 403" while the switch is off, "On · key needed" when it's on. With the switch on, a note shows a `curl` line to try it from a terminal.
+- **Recent requests:** the last 50 requests other apps made since Studio started: which app, what it asked for, how long it took and what Studio answered (Answered, Wrong key, Refused, Too many, Bad request or Failed). Use it to see why a connection is failing. The text an app sent and the key are never kept, and the list is cleared when Studio restarts.
 - **Documentation:** the **Developer guide** (endpoints, security and examples, on the docs site) and the **API reference** served by your Studio. Queue priority is the `api_priority_mode` setting (see [[Queue and Jobs]]).
 
 ## What gets rendered

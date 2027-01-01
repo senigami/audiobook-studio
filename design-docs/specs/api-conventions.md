@@ -1,7 +1,7 @@
 # API Conventions
 
 ```
-spec_version: 1.9.1
+spec_version: 1.10.0
 status: active
 updated: 2027-01-01
 sources:
@@ -20,6 +20,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.10.0 | 2027-01-01 | **Recent outside requests (#743).** Every request to `/api/v1/tts`, refused ones included, is noted in memory; `GET /api/settings/tts-api/requests` lists the last 50. See External TTS API Endpoints, Recent requests. |
 | 1.9.1 | 2027-01-01 | **Failed lines count only spoken lines (#802).** `failed_segments_count` on a chapter and `failed_lines` in `needs_attention` leave out a failed line that is now a stage direction; a chapter whose only failure was such a line is not listed. |
 | 1.9.0 | 2026-12-29 | **`GET /api/projects` adds `needs_attention`** to each project: `[{chapter_id, title, failed_lines, total_lines, failed_at}]`. Generation routes answer 503 while engines are still starting. |
 | 1.8.0 | 2026-12-27 | **`POST /api/projects/{id}/assemble` takes `allow_stale_ids` (#575).** See §2. |
@@ -182,6 +183,18 @@ Mounted at `/api/v1/tts`. All routes require `verify_api_key` + `rate_limit`.
 |--------|------|-------|
 | `GET` | `/jobs/{job_id}` | Job status. Returns `{ job_id, status, message, progress }`; adds `download_url` once `status == "done"` (terminal success). `message` is a fixed caller-safe string — raw engine/bridge error text (which can carry internal paths) MUST NOT be surfaced. Unknown id → 404 |
 | `GET` | `/jobs/{job_id}/audio` | Download rendered audio. Only when `status == "done"` (else 400); the file is served from `TRANSIENT_DIR/api/<job_id>.<ext>` via the containment barrier (a non-API job id can never reach a Studio render's audio); missing file → 410 |
+
+### Recent requests
+
+A middleware on the sub-app notes every request after it is answered, including ones refused for the switch, the key or the rate limit. The list is a 50-entry ring in memory (`app/api/tts_request_log.py`): it is empty after a restart and is never written to disk or a log.
+
+`GET /api/settings/tts-api/requests` (main app, `Cache-Control: no-store`) returns `{ version: 1, requests: [...] }`, newest first. Each entry is `{ at, app, client, method, path, status, result, duration_ms }`:
+
+- `app` is the first product of the caller's `User-Agent`, printable ASCII only, 60 characters at most, or `Unknown app`. A request carrying `X-Studio-Status-Check` (the Outside apps pane's own keyless check) is named `Studio status check`.
+- `client` is the caller's address; `path` is the URL path with no query string.
+- `result` is `ok` (under 400), `wrong_key` (401), `refused` (403), `rate_limited` (429), `bad_request` (other 4xx) or `failed` (5xx).
+
+An entry MUST NOT hold the request body, the query string, any header other than the `User-Agent` product, or the key.
 
 ### Output Formats
 

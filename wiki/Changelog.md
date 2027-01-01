@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (outside apps)
+
+- **Recent requests.** The Outside apps pane lists the last 50 requests other apps made, with the app, the route, the time taken and the answer, so you can see why a connection fails. The text sent and the key are never kept.
+
 ### [Added] - 2027-01-01 (book templates)
 
 - **Templates for a series.** On a book's **Book** tab, **Save this book as a template** keeps its chapter titles, cast with their voices and settings. The New book sheet then offers **Start from**, so the next book begins set up. A template never holds your text or audio.

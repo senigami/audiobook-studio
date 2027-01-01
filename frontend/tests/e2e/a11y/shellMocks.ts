@@ -82,6 +82,10 @@ export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?
       repo_url: 'https://github.com/example/elevenlabs.git', tags: ['cloud'] },
   ]));
   await page.route('**/api/settings/tts-api', route => fulfillJson(route, { enabled: false, has_key: false }));
+  await page.route('**/api/settings/tts-api/requests', route => fulfillJson(route, {
+    version: 1,
+    requests: [{ at: 1766500000, app: 'curl/8.4', client: '127.0.0.1', method: 'GET', path: '/api/v1/tts/engines', status: 401, result: 'wrong_key', duration_ms: 3 }],
+  }));
   await page.route('**/api/speakers', route => fulfillJson(route, [
     { id: 'overflow-aria', name: 'Aria', default_profile_name: 'Aria' },
     { id: 'overflow-bram', name: 'Bram', default_profile_name: 'Bram' },

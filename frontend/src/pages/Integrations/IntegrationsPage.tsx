@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronRight, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ExternalApiCard } from '@/pages/Integrations/components/ExternalApiCard';
+import { RecentRequestsCard } from '@/pages/Integrations/components/RecentRequestsCard';
 import { SettingsGroup } from '@/pages/Settings/components/SettingsComponents';
 import '@/pages/Settings/components/SettingsComponents.css';
 
@@ -17,6 +18,8 @@ export const IntegrationsPage: React.FC<IntegrationsPageProps> = ({ onShowNotifi
     <h1 id="integrations-title" className="sr-only">Outside apps</h1>
 
     <ExternalApiCard onShowNotification={onShowNotification} />
+
+    <RecentRequestsCard />
 
     <SettingsGroup
       id="outside-apps-docs"

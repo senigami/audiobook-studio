@@ -1,9 +1,9 @@
 # Security
 
 ```
-spec_version: 1.8.2
+spec_version: 1.9.0
 status: active
-updated: 2026-12-30
+updated: 2027-01-01
 sources:
   - app/utils/pathing.py
   - app/core/security.py
@@ -31,6 +31,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.9.0 | 2027-01-01 | **Recent outside requests (#743).** The in-memory list of the last 50 `/api/v1/tts` requests holds time, the caller's User-Agent product, address, method, path, status and duration; never the text, the query string or the key (`api-conventions.md`, Recent requests). The pane's keyless status check now sends `X-Studio-Status-Check: 1` so the list can name it; it still sends no `Authorization` header and no cookies. |
 | 1.8.2 | 2026-12-30 | Removed a pointer to the deleted planning folder; no contract change. |
 | 1.8.1 | 2026-12-27 | Corrections: `is_relative_to` call sites, plugin import routes, how CodeQL runs. |
 | 1.8.0   | 2026-12-23 | **Try it probe and .docx import (#503).** (1) The Integrations "Try it" row asks `GET /api/v1/tts/engines` from the browser with no `Authorization` header and `credentials: 'omit'`, so the key is never sent anywhere new; `verify_api_key` answers it 403 (off) or 401 (on) before `rate_limit` runs, so the probe does not use up the rate limit. (2) Chapter import reads `.docx` with `zipfile` and `xml.etree`: a body over 64 MB unzipped is refused before it is read, a body that declares a DTD or entity, or is not UTF-8 (a UTF-16 body would hide a DTD from that byte check), is refused before parsing (no entity expansion), and any zip or parse error is a 400 with nothing stored. |

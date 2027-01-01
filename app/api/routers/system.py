@@ -438,6 +438,17 @@ def get_tts_api_status():
     }
 
 
+@router.get("/settings/tts-api/requests")
+def get_tts_api_recent_requests():
+    """The last requests outside apps made, newest first; memory only."""
+    from ..tts_request_log import REQUEST_LOG_VERSION, recent_requests  # noqa: PLC0415
+
+    return JSONResponse(
+        {"version": REQUEST_LOG_VERSION, "requests": recent_requests()},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @router.get("/settings/tts-api-key")
 def get_tts_api_key(request: Request):
     """Reveal the external API key (loopback only; the key is never logged)."""

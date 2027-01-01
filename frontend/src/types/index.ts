@@ -625,6 +625,18 @@ export interface GlobalState {
   };
 }
 
+/** One request an outside app made (GET /api/settings/tts-api/requests). Never the text or the key. */
+export interface OutsideAppRequest {
+  at: number;
+  app: string;
+  client: string;
+  method: string;
+  path: string;
+  status: number;
+  result: 'ok' | 'wrong_key' | 'refused' | 'rate_limited' | 'bad_request' | 'failed';
+  duration_ms: number;
+}
+
 /** A saved book template, as the template list describes it. */
 export interface BookTemplateSummary {
   id: string;
