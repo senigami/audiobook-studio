@@ -96,6 +96,40 @@ async def api_preview_manuscript_import(file: UploadFile = File(...)):
     return JSONResponse({"status": "ok", "word_count": get_text_stats(text)["word_count"]})
 
 
+@router.post("/chapters/epub-preview")
+async def api_preview_epub_import(request: Request, file: UploadFile = File(...)):
+    """Read an EPUB's own chapter list and return the text under each entry.
+
+    Nothing is stored. The Add Chapter sheet lists the chapters for review and
+    sends the ones kept through the ordinary chapter import.
+    """
+    from ...utils.text.epub_import import MAX_EPUB_UPLOAD_BYTES, epub_to_chapters, is_epub
+
+    if not is_epub(file.filename):
+        return JSONResponse({"status": "error", "message": "Choose an .epub file."}, status_code=400)
+    too_large = JSONResponse({"status": "error", "message": "This EPUB file is too large to import."}, status_code=413)
+    try:
+        if int(request.headers.get("content-length") or 0) > MAX_EPUB_UPLOAD_BYTES + 1024 * 1024:
+            return too_large
+    except ValueError:
+        pass
+    content = await file.read(MAX_EPUB_UPLOAD_BYTES + 1)
+    if len(content) > MAX_EPUB_UPLOAD_BYTES:
+        return too_large
+    try:
+        book = await anyio.to_thread.run_sync(epub_to_chapters, content)
+    except UnreadableManuscriptError as exc:
+        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+    return JSONResponse({
+        "status": "ok",
+        "title": book.title,
+        "chapters": [
+            {"title": chapter.title, "text": chapter.text, "word_count": get_text_stats(chapter.text)["word_count"]}
+            for chapter in book.chapters
+        ],
+    })
+
+
 @router.get("/chapters/{chapter_id}")
 def api_get_chapter_details(chapter_id: str, project_id: Optional[str] = None):
     c = get_chapter(chapter_id, project_id=project_id)

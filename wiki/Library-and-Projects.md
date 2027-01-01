@@ -36,6 +36,7 @@ Edit the book's title, author, series, description and cover here. These become 
 
 - **New chapter:** suggests the next chapter number and gives you three ways in: **Start blank** (opens the chapter in Write), **Upload**, or **Paste**.
 - **Add chapters from files:** drop several `.docx`, `.txt` or `.md` files on the Add chapters sheet or the import bar. Each file gets a row marked Ready, Reading or Not supported, and one button adds them all. Word files come in as plain paragraphs. Markdown marks such as `#` and `**` are left out so the narrator doesn't read them aloud.
+- **Add a whole book from an EPUB:** choose **Upload** on the New chapter sheet and drop an `.epub` file. Studio reads the book's own contents list and shows one row per chapter, with its title and word count. Remove the rows you don't want (front matter, for example), then add the rest in one go. Copy-protected EPUBs can't be read.
 - **Reorder:** drag a chapter's row into place.
 - **Chapter menu:** rename the chapter, render it, export a video sample, download its audio, reset its audio, or delete it (with Undo). While it renders, the menu offers only Rename.
 

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (EPUB import)
+
+- **Import an EPUB.** Drop an `.epub` on the New chapter sheet's Upload tab. Studio splits it into chapters from the book's own contents list and shows them for review before anything is added. Every row in that list now has a Remove button.
+
 ### [Added] - 2027-01-01 (resume or discard after a restart)
 
 - **Ask before resuming jobs.** A new switch in Settings. When it is on, Studio asks after a restart whether to resume or discard the jobs that were cut off, and shows how far each had got. It is off by default, so Studio still picks up by itself.

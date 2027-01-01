@@ -12,7 +12,7 @@ Each engine declares its own limit, so a cloud engine may allow more.
 
 | What | Formats |
 |------|---------|
-| Chapter text in | `.docx`, `.txt` (UTF-8), `.md`, or pasted text |
+| Chapter text in | `.docx`, `.txt` (UTF-8), `.md`, `.epub` (split into chapters, no copy protection), or pasted text |
 | Voice samples in | `.wav` |
 | Chapter audio | WAV |
 | Voice previews and bundles | MP3 |

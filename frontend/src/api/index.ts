@@ -313,6 +313,14 @@ export const api = {
     const body = await parseApiResponse(res);
     return Number(body.word_count) || 0;
   },
+  /** Reads an EPUB's own chapter list and the text under each entry. Nothing is stored. */
+  previewEpubImport: async (file: File): Promise<{ title: string; chapters: { title: string; text: string; word_count: number }[] }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch('/api/chapters/epub-preview', { method: 'POST', body: formData });
+    const body = await parseApiResponse(res);
+    return { title: String(body.title ?? ''), chapters: Array.isArray(body.chapters) ? body.chapters : [] };
+  },
   // base_revision is the text_revision the edit started from: the server refuses
   // the text write (409) when the stored text has moved on. keepalive lets the
   // request outlive a closing tab.
