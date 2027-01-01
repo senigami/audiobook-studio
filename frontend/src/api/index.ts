@@ -347,9 +347,12 @@ export const api = {
   },
   /** Reads an EPUB's own chapter list and the text under each entry. Nothing is stored. */
   previewEpubImport: async (file: File): Promise<{ title: string; chapters: { title: string; text: string; word_count: number }[] }> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/chapters/epub-preview', { method: 'POST', body: formData });
+    // The file is the body itself: the server counts it as it arrives and stops at its limit.
+    const res = await fetch('/api/chapters/epub-preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/epub+zip' },
+      body: file,
+    });
     const body = await parseApiResponse(res);
     return { title: String(body.title ?? ''), chapters: Array.isArray(body.chapters) ? body.chapters : [] };
   },

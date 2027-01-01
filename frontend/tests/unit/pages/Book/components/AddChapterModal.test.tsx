@@ -209,6 +209,8 @@ describe('AddChapterModal drop zone', () => {
       expect(screen.queryByText('salt-road.epub')).not.toBeInTheDocument();
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(fetchMock.mock.calls[0][0]).toBe('/api/chapters/epub-preview');
+      // The book is the request body itself, so the server can count it as it arrives.
+      expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body).toBeInstanceOf(File);
 
       fireEvent.click(screen.getByRole('button', { name: 'Remove Prologue' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Add 2 chapters' }));

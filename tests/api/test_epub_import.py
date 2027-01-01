@@ -269,11 +269,11 @@ def client():
     return TestClient(fastapi_app)
 
 
+EPUB_TYPE = {"Content-Type": "application/epub+zip"}
+
+
 def test_the_preview_route_returns_each_chapter_with_its_word_count_and_stores_nothing(client):
-    response = client.post(
-        "/api/chapters/epub-preview",
-        files={"file": ("book.epub", three_file_book(), "application/epub+zip")},
-    )
+    response = client.post("/api/chapters/epub-preview", content=three_file_book(), headers=EPUB_TYPE)
 
     assert response.status_code == 200
     body = response.json()
@@ -282,20 +282,55 @@ def test_the_preview_route_returns_each_chapter_with_its_word_count_and_stores_n
     assert body["chapters"][1]["text"] == "Two\n\nSecond chapter text."
 
 
-def test_the_preview_route_refuses_other_types_and_unreadable_files(client):
-    wrong = client.post("/api/chapters/epub-preview", files={"file": ("book.txt", b"hello", "text/plain")})
-    assert wrong.status_code == 400
-    assert wrong.json()["message"] == "Choose an .epub file."
-
-    broken = client.post("/api/chapters/epub-preview", files={"file": ("book.epub", b"nope", "application/epub+zip")})
+def test_the_preview_route_refuses_a_file_that_is_not_an_epub(client):
+    broken = client.post("/api/chapters/epub-preview", content=b"nope", headers=EPUB_TYPE)
     assert broken.status_code == 400
     assert broken.json()["message"] == "This EPUB file could not be opened."
 
 
 def test_the_preview_route_refuses_an_oversize_upload(client, monkeypatch):
     monkeypatch.setattr(epub_import, "MAX_EPUB_UPLOAD_BYTES", 100)
+    response = client.post("/api/chapters/epub-preview", content=three_file_book(), headers=EPUB_TYPE)
+    assert response.status_code == 413
+
+
+def test_the_preview_route_never_hands_the_upload_to_the_form_parser(client, monkeypatch):
+    # The form parser spools a file to disk before any handler can count it.
+    async def no_form(self, **kwargs):
+        raise AssertionError("the upload was parsed as a form")
+
+    monkeypatch.setattr("starlette.requests.Request.form", no_form)
+    monkeypatch.setattr("starlette.requests.Request._get_form", no_form)
+
+    response = client.post("/api/chapters/epub-preview", content=three_file_book(), headers=EPUB_TYPE)
+
+    assert response.status_code == 200
+
+
+def test_an_upload_with_no_declared_length_stops_being_read_at_the_limit():
+    import anyio
+
+    from app.api.routers.chapters import _read_body_up_to
+
+    taken = []
+
+    class ChunkedRequest:
+        async def stream(self):
+            for index in range(1000):
+                taken.append(index)
+                yield b"x" * 40
+
+    assert anyio.run(_read_body_up_to, ChunkedRequest(), 100) is None
+    assert taken == [0, 1, 2]
+
+
+def test_a_chunked_upload_with_no_declared_length_is_refused_by_the_route(client, monkeypatch):
+    monkeypatch.setattr(epub_import, "MAX_EPUB_UPLOAD_BYTES", 100)
+    book = three_file_book()
+
     response = client.post(
-        "/api/chapters/epub-preview",
-        files={"file": ("book.epub", three_file_book(), "application/epub+zip")},
+        "/api/chapters/epub-preview", content=(book[i:i + 64] for i in range(0, len(book), 64)), headers=EPUB_TYPE,
     )
+
+    assert "content-length" not in {k.lower() for k in response.request.headers}
     assert response.status_code == 413

@@ -89,7 +89,8 @@ Runs only when a chapter is created from an uploaded file (`POST /api/projects/{
 ### EPUB: one chapter per contents entry
 
 **Module:** `app/utils/text/epub_import.py`, `epub_to_chapters(data)`. **Route:** `POST /api/chapters/epub-preview`
-(multipart `file`, name ending `.epub`), which answers `{status, title, chapters: [{title, text, word_count}]}`
+(the file is the request body itself, not a form field, so the upload is counted as it arrives and
+reading stops at the limit even when no length is declared), which answers `{status, title, chapters: [{title, text, word_count}]}`
 and stores nothing.
 
 - Standard library only: `zipfile`, `xml.etree` for `META-INF/container.xml`, the package file and an NCX,
@@ -114,7 +115,7 @@ and stores nothing.
   member, `META-INF/rights.xml`, or an `encryption.xml` entry other than the two font-obfuscation
   algorithms answers "This EPUB is copy-protected, so Studio can't read it."
 - Every refusal is an `UnreadableManuscriptError` and a 400 with its sentence; an upload over the size
-  limit is a 413.
+  limit is a 413. The Contents list is counted against the 2,000 limit before any text is cut.
 - The Add Chapter sheet (Upload) sends a dropped or browsed `.epub` to the route and replaces its row with
   one row per chapter (title, word count, Ready). Every row in the sheet has a Remove button. The kept rows
   are handed to the existing multi-file import as text files named for their titles. The Contents import
