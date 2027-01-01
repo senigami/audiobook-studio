@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.30.0
+spec_version: 1.31.0
 updated: 2027-01-01
 status: active
 sources:
@@ -35,6 +35,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.31.0 | 2027-01-01 | **`ctx.run_voice_job` is removed in SDK 1.7 (#752).** It passed `job.extra` (a dict) to a handler that reads job attributes, so it failed for every caller, and no task reached it: its one caller was the `tts_xtts` `voice_job_dispatch_adapter`, registered for the `voice_build`, `voice_test` and `voice_task` kinds that no task produces. The method, its fake in `studio_plugin_sdk.testing`, the XTTS adapter and those three `kind_handlers` entries are gone. `JobSpec` and `JobResult` stay. The XTTS plugin version does not move, so its passed check is kept. Test: `tests/engines/test_sdk_voice_job_removed.py`. |
 | 1.30.0 | 2027-01-01 | **SDK 1.7: the engine test audio lives in plugin data (#647).** `StudioTTSEngine.test_output_path()` returns `plugin_data/<engine_id>/test_output.wav` (the id comes from the plugin's `manifest.json`; the folder is resolved by the host through `ctx.get_plugin_data_dir`, so it has the same containment). The shared `run_test` writes there and no longer creates or writes `assets/`; an engine with its own `run_test` passes `self.test_output_path()` as `output_path` and declares `"sdk_version": "1.7"`. With no Studio host (an engine repo's own tests) the path is `STUDIO_PLUGIN_DATA_DIR` when set, else a new temporary folder. Studio reads the audio from plugin data first and, only when it has none, from `assets/test_output.wav` in the plugin folder, so an engine still on SDK 1.6 or older (ElevenLabs and Voxtral until their pins move) keeps its Play button. The template and guide use the new path. Tests: `tests/engines/test_engine_test_audio_location.py` (revert-checked). |
 | 1.29.0 | 2026-12-30 | **Optional `resource.download_mb`.** Additive and information only, so no manifest or SDK version moves: a plugin that declares it loads unchanged on an older Studio, which ignores it, and nothing a plugin calls is new. |
 | 1.28.1 | 2026-12-30 | Corrections to the StudioPluginContext table: the bridge error type, forced job writes, and `update_queue_row` and `update_queue_item` defaults. |
@@ -373,7 +374,6 @@ context. Each method is a thin wrapper over a host function;
 | Job | `update_job_progress(job_id, ...)` | Writes the job fields passed (`None` means unchanged). Listeners are told whenever a field changes. `broadcast=True` (the default) is a forced write: it also tells them when nothing changed, and it skips the guards against moving status or progress backwards. On a finished job it can change fields or the final status, but it never puts the job back to running (a `queued` or `preparing` status resets a finished job, forced or not). |
 | Job | `update_job_fields(job_id, broadcast=False, ...)` | Writes any job fields, for render tracking that `update_job_progress` does not cover. |
 | Job | `is_cancelled(job_id)` | True when the job's status is `cancelled`; poll it at the top of each render loop. |
-| Job | `run_voice_job(job)` | Runs the shared voice build/test handler, passing it `job.extra`, and returns a `JobResult`. |
 | Events | `emit_segment_progress(chapter_id, segment_id, job_id, progress)` | Sends a `segments.progress` frame (0.0 to 1.0 within the segment). |
 | Events | `emit_segment_started(chapter_id, segment_id, job_id)`, `emit_segment_saved(..., audio_file_path, duration_sec)` | Pass an `event` field to the job broadcaster. They do not send a `segments.progress` frame: they send `jobs.lifecycle` and `chapters.progress` frames with status `queued`. No bundled plugin calls them. |
 | Events | `broadcast_segments_updated(chapter_id)` | Tells browsers to reload the chapter's segments. |

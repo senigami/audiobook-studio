@@ -1,10 +1,10 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.8.0
+spec_version: 1.8.1
 status: active
 created: 2026-06-10
-updated: 2026-12-30
+updated: 2027-01-01
 sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/core/boot.py, app/core/config.py, app/core/security.py,
          app/db/state.py, app/engines/bridge.py, app/engines/registry.py,
@@ -21,6 +21,7 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.8.1 | 2027-01-01 | Section 3.8: `handle_voice_job` has no caller now that the SDK's `run_voice_job` and the `tts_xtts` `voice_adapter` are removed (#752). |
 | 1.8.0 | 2026-12-31 | **The public demo has real sound.** §5.1: recorded clips of the sample lines in the demo's three voices. |
 | 1.7.1 | 2026-12-30 | Plans and open work live on the GitHub board and in issues. |
 | 1.7.0 | 2026-12-28 | **Help in the app, and the handbook is the same pages (#675).** `frontend/src/help/` holds the pages (Markdown), their order and the one reader; §5.1 gains `#/handbook` and how a scene figure is addressed. The jQuery handbook, its JSON content and its build script are deleted; `docs/handbook/index.html` only forwards. |
@@ -180,8 +181,8 @@ untrusted and routed through a helper from this module.
 manifests (`worker_logic`): it maps an engine id, then a job kind, to a
 handler, with the `voice_task` and `standard` kind fallbacks after that. The
 host registers no handlers of its own, so a task whose engine has none runs its
-own `run()`. `handle_voice_job` stays only as the target the SDK wraps for the
-`tts_xtts` `voice_adapter`. The v1 worker loop is gone. Studio 2.0 routes all
+own `run()`. Nothing calls `handle_voice_job` since the SDK's `run_voice_job` and the
+`tts_xtts` `voice_adapter` were removed (#752); it is left for a later cleanup. The v1 worker loop is gone. Studio 2.0 routes all
 background work through `app/orchestration/`, which calls the registry from its
 dispatch step.
 

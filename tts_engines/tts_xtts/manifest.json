@@ -17,11 +17,6 @@
   "worker_logic": {
     "engine_handlers": {
       "xtts": "interface:xtts_dispatch_adapter"
-    },
-    "kind_handlers": {
-      "voice_build": "interface:voice_job_dispatch_adapter",
-      "voice_test": "interface:voice_job_dispatch_adapter",
-      "voice_task": "interface:voice_job_dispatch_adapter"
     }
   },
   "behavior": {
