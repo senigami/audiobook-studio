@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.23.0
+spec_version: 1.24.0
 updated: 2027-01-01
 status: active
 sources:
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.24.0 | 2027-01-01 | **A failed first check can be dismissed (#764).** The "couldn't get ready" callout on the Engines page has **Leave it off** beside **Try again**. It sends `PUT /api/engines/{id}/settings` with `{"enabled": false}`, the same saved choice as the switch, so the callout goes away, stays away after a restart, and first start no longer checks that engine; switching it on later works as before. UI only, no route change. Tests: `frontend/tests/unit/pages/Engines/EnginesPanelFirstStart.test.tsx`, `tests/engines/test_first_start.py::test_leaving_a_failed_engine_off_hides_its_failed_check_across_restarts`. |
 | 1.23.0 | 2027-01-01 | **The engine test audio lives in plugin data (#647).** The SDK (1.7) writes `run_test` audio to `PLUGIN_DATA_DIR/<engine_id>/test_output.wav`, beside `last_test.json`, and leaves the plugin folder untouched. `POST /api/engines/{id}/test` and `GET /api/engines/{id}/test/audio` read it there (`app/engines/test_metadata.py`, `engine_test_audio_path`) and fall back to the plugin folder's `assets/test_output.wav` only when plugin data has none (an engine on an older SDK). Uninstall deletes it with `last_test.json`. Still to do outside this repo: ElevenLabs and Voxtral switch to `test_output_path()` and their registry pins move. |
 | 1.22.2 | 2026-12-31 | First start also checks an engine that is on but lost its verification (an update brings a new version), and leaves its switch alone. XTTS 1.0.2: a line of 120 characters or fewer that runs longer than `1.5 + characters / 10` seconds is said again, at most twice, keeping the first plausible or else the shortest take; a voice whose takes all run equally long is slow and is left alone (#790). |
 | 1.22.1  | 2026-12-31 | **Engine faults fixed for 2.0.1 (#676, #738, #739, #747, #779, #784).** `PUT /api/engines/{id}/settings` answers 409 while a verified engine still has lines to render (a change of `enabled` alone is let through), and passes the TTS Server's 4xx status and reason on. `GET /api/home` carries `system_info.engines_restarting`; the page keeps the last engine list while it is true, and once loaded backs its retries off from 1 to 30 seconds. A single-request render whose engine answers ok is failed when its audio file is missing or empty. A failed first check says "Voices can't speak yet" only when no other engine is on. |
@@ -232,6 +233,8 @@ start Studio checks it in the background instead (#635, ADR-0016).
   the same engine version reads as `failed` while the engine is off and no user choice is stored.
   Each change sends one `system.events` message (live-events.md). No percent and no time are
   reported: neither is known.
+- **Leave it off:** beside Try again on the failed callout. It saves `enabled: false` through
+  the settings route, which records the user's choice (above), so the callout is not shown again.
 - **Try again:** `POST /api/engines/{id}/first-start/retry` starts the check again on its own
   thread and returns at once, with the engine already `checking`. It ignores the failed-check
   count; a user choice still wins. 404 for an engine first start does not own.

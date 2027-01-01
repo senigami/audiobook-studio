@@ -120,6 +120,13 @@
   font-weight: 600;
 }
 
+.settings-callout__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
 .settings-callout__detail {
   color: var(--text-secondary);
   font-size: var(--type-caption);
@@ -133,6 +140,10 @@
 
   .settings-callout {
     flex-wrap: wrap;
+  }
+
+  .settings-callout__actions {
+    width: 100%;
   }
 
   .settings-callout .settings-row-btn {

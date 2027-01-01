@@ -325,6 +325,16 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
     }
   };
 
+  // The same saved choice as switching the engine off, so its first check stops running.
+  const leaveEngineOff = async (engine: TtsEngine) => {
+    try {
+      await api.updateEngineSettings(engine.engine_id, { enabled: false });
+    } catch {
+      onShowNotification?.(`Couldn't save that for ${engine.display_name || engine.engine_id}.`);
+    }
+    await refreshAppState();
+  };
+
   const turnOnEngine = async (engine: TtsEngine, verifyFirst: boolean) => {
     const name = engine.display_name || engine.engine_id;
     if (verifyFirst) {
@@ -418,7 +428,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
         </div>
       )}
       {/* After a failed load the list is empty for the wrong reason; say nothing about it. */}
-      {!error && <NoEngineBanner engines={engines} onTurnOn={turnOnEngine} onRetry={retryFirstStart} />}
+      {!error && <NoEngineBanner engines={engines} onTurnOn={turnOnEngine} onRetry={retryFirstStart} onLeaveOff={leaveEngineOff} />}
       {/* Same rule and wording as the app-wide banner, from this page's live list (#568). */}
       <EngineVerifyNotice engines={engines} onRefresh={refreshAppState} onEnginesPage />
 

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/api';
@@ -28,6 +28,22 @@ describe('EnginesPanel during first start', () => {
     expect(await screen.findByText('Ready')).toBeTruthy();
     expect(screen.queryByText('Alpha (Local) is getting ready')).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers Leave it off beside Try again after a failed check, and saves the engine as off', async () => {
+    const failed = entry({ first_start: { version: 1, state: 'failed', error: null } });
+    vi.spyOn(api, 'fetchEngines')
+      .mockResolvedValueOnce([failed] as never)
+      .mockResolvedValue([entry({ first_start: null })] as never);
+    const save = vi.spyOn(api, 'updateEngineSettings').mockResolvedValue({} as never);
+    render(<EnginesPanel />);
+
+    expect(await screen.findByText("Alpha (Local) couldn't get ready")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave it off' }));
+
+    await waitFor(() => expect(screen.queryByText("Alpha (Local) couldn't get ready")).toBeNull());
+    expect(save).toHaveBeenCalledWith('alpha', { enabled: false });
   });
 
   it('keeps the newest answer when an older reload lands last', async () => {
