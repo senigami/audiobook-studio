@@ -171,6 +171,38 @@ def _validate_min_studio(*, manifest: dict[str, Any], folder_name: str) -> None:
         )
 
 
+LOGO_FORMATS = ("svg", "png")
+
+
+def logo_asset_path(value: Any, fmt: str) -> str | None:
+    """Return ``value`` when it names a ``.<fmt>`` file under ``assets/``, else None.
+
+    The path comes from a plugin, so it must be relative, use forward slashes
+    and never step out of ``assets/``.
+    """
+    if not isinstance(value, str) or "\\" in value:
+        return None
+    parts = value.split("/")
+    if len(parts) < 2 or parts[0] != "assets" or any(part in ("", ".", "..") for part in parts):
+        return None
+    return value if value.lower().endswith(f".{fmt}") else None
+
+
+def _validate_logo(*, manifest: dict[str, Any], folder_name: str) -> None:
+    logo = manifest.get("logo")
+    if logo is None:
+        return
+    if not isinstance(logo, dict):
+        raise PluginLoadError(f"logo must be an object with 'svg' and/or 'png' in {folder_name}")
+    for fmt, value in logo.items():
+        if fmt not in LOGO_FORMATS:
+            raise PluginLoadError(f"logo has an unknown key {fmt!r} in {folder_name}; use 'svg' or 'png'")
+        if logo_asset_path(value, fmt) is None:
+            raise PluginLoadError(
+                f"logo.{fmt} must be a .{fmt} file inside the plugin's assets/ folder in {folder_name}, got {value!r}"
+            )
+
+
 def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
     """Validate required manifest fields.
 
@@ -265,6 +297,8 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
                 f"but this loader only supports {sorted(supported)}. "
                 "Update the plugin manifest or install a compatible version of Studio."
             )
+
+    _validate_logo(manifest=manifest, folder_name=folder_name)
 
     resource = manifest.get("resource", {})
     download_mb = resource.get("download_mb", 0) if isinstance(resource, dict) else 0

@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.31.0
+spec_version: 1.32.0
 updated: 2027-01-01
 status: active
 sources:
@@ -35,6 +35,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.32.0 | 2027-01-01 | **`logo` paths are checked at load (#484).** The optional `logo` object (`svg`, `png`) is what the Engines page shows as the engine's icon; it was never validated. Now `logo` must be an object with only those two keys, and each value a relative, forward-slash path to a file of that type inside the plugin's `assets/` folder (no `..`, no empty part, no leading `/`): anything else is a `PluginLoadError` naming the key. The engine list skips a logo that fails the same check, so one refused plugin (listed as `invalid_config`) can no longer break `GET /engines`; before, a `logo` that was a string raised there. No version field moves: the field and its shape are unchanged. An engine's icon is a file committed in its own repository and is never fetched from a vendor's site. Tests: `tests/engines/test_manifest_logo.py`. |
 | 1.31.0 | 2027-01-01 | **`ctx.run_voice_job` is removed in SDK 1.7 (#752).** It passed `job.extra` (a dict) to a handler that reads job attributes, so it failed for every caller, and no task reached it: its one caller was the `tts_xtts` `voice_job_dispatch_adapter`, registered for the `voice_build`, `voice_test` and `voice_task` kinds that no task produces. The method, its fake in `studio_plugin_sdk.testing`, the XTTS adapter and those three `kind_handlers` entries are gone. `JobSpec` and `JobResult` stay. The XTTS plugin version does not move, so its passed check is kept. Test: `tests/engines/test_sdk_voice_job_removed.py`. |
 | 1.30.0 | 2027-01-01 | **SDK 1.7: the engine test audio lives in plugin data (#647).** `StudioTTSEngine.test_output_path()` returns `plugin_data/<engine_id>/test_output.wav` (the id comes from the plugin's `manifest.json`; the folder is resolved by the host through `ctx.get_plugin_data_dir`, so it has the same containment). The shared `run_test` writes there and no longer creates or writes `assets/`; an engine with its own `run_test` passes `self.test_output_path()` as `output_path` and declares `"sdk_version": "1.7"`. With no Studio host (an engine repo's own tests) the path is `STUDIO_PLUGIN_DATA_DIR` when set, else a new temporary folder. Studio reads the audio from plugin data first and, only when it has none, from `assets/test_output.wav` in the plugin folder, so an engine still on SDK 1.6 or older (ElevenLabs and Voxtral until their pins move) keeps its Play button. The template and guide use the new path. Tests: `tests/engines/test_engine_test_audio_location.py` (revert-checked). |
 | 1.29.0 | 2026-12-30 | **Optional `resource.download_mb`.** Additive and information only, so no manifest or SDK version moves: a plugin that declares it loads unchanged on an older Studio, which ignores it, and nothing a plugin calls is new. |
@@ -168,7 +169,7 @@ All keys live inside an optional `resource` object (exposed in Studio as `manife
 |---------------|--------|---------|
 | `test_text`   | string | Short text used by `run_test()` |
 | `test_sample` | string | Path (relative to plugin dir) to reference audio sample |
-| `logo`        | object | `{svg: path, png: path}` relative to plugin dir |
+| `logo`        | object | `{svg: path, png: path}`, each a file inside the plugin's `assets/` folder (for example `assets/logo.svg`); checked at load. The Engines page shows it as the engine's icon, SVG first, and falls back to the engine's first letter |
 
 ### Optional fields — advanced wiring
 

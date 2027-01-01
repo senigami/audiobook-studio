@@ -345,23 +345,15 @@ def _inject_sanitize_overrides_schema(schema: dict[str, Any], manifest: dict[str
 
 
 def _resolve_logo_url(plugin: "LoadedPlugin") -> str | None:
-    manifest = plugin.manifest
-    logo_config = manifest.get("logo")
-    if not logo_config:
+    """The address of the plugin's logo (SVG first), or None when it has none that is safe to serve."""
+    from app.tts_server.plugin_manifest import LOGO_FORMATS, logo_asset_path  # noqa: PLC0415
+
+    logo_config = plugin.manifest.get("logo")
+    if not isinstance(logo_config, dict):
         return None
-
-    # Prefer SVG
-    svg_path = logo_config.get("svg")
-    if svg_path:
-        full_svg = plugin.plugin_dir / svg_path
-        if full_svg.is_file():
-            return f"/api/engines/{plugin.engine_id}/assets/{svg_path}"
-
-    # Fallback to PNG
-    png_path = logo_config.get("png")
-    if png_path:
-        full_png = plugin.plugin_dir / png_path
-        if full_png.is_file():
-            return f"/api/engines/{plugin.engine_id}/assets/{png_path}"
-
+    for fmt in LOGO_FORMATS:
+        # A refused plugin is still listed, so its paths are checked again here.
+        path = logo_asset_path(logo_config.get(fmt), fmt)
+        if path and (plugin.plugin_dir / path).is_file():
+            return f"/api/engines/{plugin.engine_id}/assets/{path}"
     return None
