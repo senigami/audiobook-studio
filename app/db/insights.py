@@ -53,7 +53,8 @@ def _render_speed() -> List[Dict[str, Any]]:
                     COUNT(*) AS renders,
                     COALESCE(SUM(chars), 0) AS chars,
                     COALESCE(SUM(COALESCE(audio_duration_seconds, 0)), 0) AS audio_seconds,
-                    COALESCE(SUM(duration_seconds), 0) AS render_seconds
+                    COALESCE(SUM(duration_seconds), 0) AS render_seconds,
+                    COALESCE(SUM(CASE WHEN COALESCE(audio_duration_seconds, 0) > 0 THEN duration_seconds ELSE 0 END), 0) AS measured_render_seconds
                 FROM render_performance_samples
                 WHERE {_PRODUCTION_SAMPLE}
                 GROUP BY engine
@@ -65,6 +66,8 @@ def _render_speed() -> List[Dict[str, Any]]:
     for row in rows:
         audio = float(row.get("audio_seconds") or 0.0)
         spent = float(row.get("render_seconds") or 0.0)
+        # Only the renders whose audio was measured: the rest would drag the speed down.
+        measured = float(row.get("measured_render_seconds") or 0.0)
         speeds.append({
             "engine": row.get("engine"),
             "renders": int(row.get("renders") or 0),
@@ -72,7 +75,7 @@ def _render_speed() -> List[Dict[str, Any]]:
             "render_seconds": spent,
             # Seconds of audio made per second of rendering; None when either
             # side was never measured, so the page never shows a made-up speed.
-            "speed_ratio": round(audio / spent, 2) if audio > 0 and spent > 0 else None,
+            "speed_ratio": round(audio / measured, 2) if audio > 0 and measured > 0 else None,
             "chars_per_second": round(float(row.get("chars") or 0) / spent, 1) if spent > 0 else None,
         })
     return speeds

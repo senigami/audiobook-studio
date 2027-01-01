@@ -87,6 +87,16 @@ def test_a_render_with_no_measured_audio_has_no_speed(empty_dbs, client):
     assert speed["chars_per_second"] == 10.0
 
 
+def test_a_render_with_no_measured_audio_does_not_slow_the_measured_ones(empty_dbs, client):
+    _sample("fast", "Aria", audio=100.0, spent=10.0)
+    record_render_sample(engine="fast", chars=100, segment_count=1, duration_seconds=10.0, synthesis_duration_seconds=10.0)
+
+    speed = client.get("/api/system/insights").json()["render_speed"][0]
+
+    assert speed["renders"] == 2
+    assert speed["speed_ratio"] == 10.0
+
+
 def test_voice_usage_totals_each_voice_and_leaves_out_engine_checks(empty_dbs, client):
     _sample("fast", "Aria", audio=120.0, spent=60.0, words=300)
     _sample("fast", "Aria", audio=60.0, spent=30.0, words=150)
