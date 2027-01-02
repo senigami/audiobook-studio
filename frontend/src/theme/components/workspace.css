@@ -1152,7 +1152,7 @@
 .casting-choice--first,
 .casting-choice--first:hover:not(:disabled) {
   background: var(--action-primary);
-  color: var(--text-on-accent, #fff);
+  color: var(--text-on-accent);
 }
 
 .casting-choice:disabled {

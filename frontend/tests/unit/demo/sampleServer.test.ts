@@ -117,7 +117,7 @@ describe('sample server', () => {
     const reply = server.handle('GET', '/api/chapters/any-chapter/casting-suggestions');
 
     expect(reply.status).toBe(200);
-    expect(reply.body).toEqual({ version: 1, characters: [], lines: [] });
+    expect(reply.body).toEqual({ version: 2, characters: [], lines: [] });
     expect(window.__demoMisses).toEqual([]);
     expect(server.handle('POST', '/api/chapters/any-chapter/casting-suggestions/accept', { suggestion_ids: ['a'] }).status).toBe(403);
   });
