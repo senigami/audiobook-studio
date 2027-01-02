@@ -191,7 +191,7 @@ A middleware on the sub-app notes every request after it is answered, including 
 `GET /api/settings/tts-api/requests` (main app, `Cache-Control: no-store`) returns `{ version: 1, requests: [...] }`, newest first. Each entry is `{ at, app, client, method, path, status, result, duration_ms }`:
 
 - `app` is the first product of the caller's `User-Agent`, printable ASCII only, 60 characters at most, or `Unknown app`. A request carrying `X-Studio-Status-Check` (the Outside apps pane's own keyless check) is named `Studio status check`.
-- `client` is the caller's address; `path` is the URL path with no query string.
+- `client` is the caller's address; `path` is the URL path with no query string, printable ASCII only, 200 characters at most.
 - `result` is `ok` (under 400), `wrong_key` (401), `refused` (403), `rate_limited` (429), `bad_request` (other 4xx) or `failed` (5xx).
 
 An entry MUST NOT hold the request body, the query string, any header other than the `User-Agent` product, or the key.
