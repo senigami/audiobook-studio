@@ -1,4 +1,4 @@
-import{j as s,r as f,R as D,a6 as B}from"./index-qogHiFbG.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
+import{j as s,r as f,R as D,a6 as B}from"./index-CyP9RBoa.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
 title: Authentication & Rate Limiting
 summary: Every gateway route needs the key, and every caller is rate-limited.
 ---
@@ -1353,39 +1353,7 @@ Developer mode in Settings > General is separate: it shows the Developer tab and
 ## The dev panel
 
 **On the Engines page, an engine card shows a dev console** that lists the plugin's scenarios and runs them, so you can check behavior without a full render.
-`,Fe=`---
-title: Engine Contract & Hooks
-summary: An engine implements a small, published contract: five required methods and a few optional ones.
----
-
-> At a glance
-> - \`info / check_env / check_request / synthesize / settings_schema\`.
-> - Optional: \`preview\`, \`check_output\`, \`shutdown\`.
-> - Signatures are checked when the plugin loads.
-
-## The five required methods
-
-\`\`\`
-class MyEngine(StudioTTSEngine):
-    def info(self): ...             # metadata for the registry
-    def check_env(self): ...        # can this engine run here?
-    def check_request(self, req): ...  # check a request before running it
-    def synthesize(self, req): ...  # write audio to req.output_path
-    def settings_schema(self): ...  # JSON Schema for the settings form
-\`\`\`
-
-## Optional overrides
-
-- \`preview(req)\`: a quick preview (defaults to \`synthesize\`).
-- \`check_output(req, result)\`: reject bad audio with a reason (defaults to accepting it).
-- \`shutdown()\`: clean up on unload (defaults to doing nothing).
-
-An engine with ready-made voices declares the \`stock_voices\` feature and lists them with \`list_voices(settings)\`.
-
-## Rules
-
-**Engines run in the TTS Server, not the app.** Don't import app modules, start background threads at import, or write outside the plugin's folders and the output path. Voice building goes through the same contract.
-`,Ge=`---
+`,Fe="---\ntitle: Engine Contract & Hooks\nsummary: An engine implements a small, published contract: five required methods and a few optional ones.\n---\n\n> At a glance\n> - `info / check_env / check_request / synthesize / settings_schema`.\n> - Optional: `preview`, `check_output`, `shutdown`.\n> - Signatures are checked when the plugin loads.\n\n## The five required methods\n\n```\nclass MyEngine(StudioTTSEngine):\n    def info(self): ...             # metadata for the registry\n    def check_env(self): ...        # can this engine run here?\n    def check_request(self, req): ...  # check a request before running it\n    def synthesize(self, req): ...  # write audio to req.output_path\n    def settings_schema(self): ...  # JSON Schema for the settings form\n```\n\n## Optional overrides\n\n- `preview(req)`: a quick preview (defaults to `synthesize`).\n- `check_output(req, result)`: reject bad audio with a reason (defaults to accepting it).\n- `shutdown()`: clean up on unload (defaults to doing nothing).\n\nAn engine with ready-made voices declares the `stock_voices` feature and lists them with `list_voices(settings)`.\n\nAn engine that can tell how much of an account's allowance is spent declares the `account_usage` feature and returns an `AccountUsage` from `account_usage(settings)` (SDK 1.8). When the allowance is gone, put an `AllowanceExhaustedError` in `TTSResult.exception` so Studio says so in plain words.\n\n## Rules\n\n**Engines run in the TTS Server, not the app.** Don't import app modules, start background threads at import, or write outside the plugin's folders and the output path. Voice building goes through the same contract.\n",Ge=`---
 title: Installing Engines
 summary: Engines install from the Engines page in three ways. Each shows you what you're installing before any code runs.
 screen: /engines
