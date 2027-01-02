@@ -2,6 +2,7 @@ from __future__ import annotations
 import re
 import time
 import uuid
+from contextlib import nullcontext
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
@@ -19,6 +20,7 @@ from app.utils.render_trace import trace
 from app.utils.text.textops import compute_chapter_metrics
 from . import helpers, speaker_record
 from .performance_schema import decode_performance_data, encode_performance_data
+from .row_batch import RowBatch
 
 
 class MergeChunkLimitExceeded(Exception):
@@ -237,142 +239,150 @@ def save_script_assignments(
                 now = {s["id"]: s.get("text_content") or "" for s in helpers._load_segment_rows(conn, chapter_id)}
                 range_assignments = [_same_range(entry, seen, now) for entry in range_assignments]
 
-            for range_req, text_limit in zip(range_assignments or [], range_limits):
-                _apply_range_assignment(conn, chapter_id, range_req, text_limit)
+            # One lock and one commit for the whole save: an error anywhere
+            # leaves every line as it was.
+            with chapter_lock(conn, chapter_id, held_by="save_script_assignments"):
+                batch = RowBatch(conn, chapter_id)
 
-            # performance_data is written only when the entry carries the key:
-            # painting a voice must not wipe a cue already on the line, while
-            # an explicit null clears it. Validated before any row is touched.
-            flat_assignments: list[tuple[str | None, str | None, int, str | None, str]] = []
-            records: dict[str, tuple[str | None, int]] = {}
-            rows_now = {str(s["id"]): s for s in helpers._load_segment_rows(conn, chapter_id)}
-            for entry in assignments:
-                char_id = helpers._clean_optional_text(entry.get("character_id"))
-                prof_name = helpers._clean_optional_text(entry.get("speaker_profile_name"))
-                write_perf = 1 if "performance_data" in entry else 0
-                perf_json = encode_performance_data(entry.get("performance_data")) if write_perf else None
-                span_ids = entry.get("span_ids") or []
-                for sid in span_ids:
-                    row = rows_now.get(str(sid))
-                    if row is None:
-                        continue
-                    if speaker_record.is_protected(entry, row):
-                        # A person chose this line: keep their speaker and their cue.
-                        flat_assignments.append(
-                            (row.get("character_id"), row.get("speaker_profile_name"), 0, None, str(sid))
+                for range_req, text_limit in zip(range_assignments or [], range_limits):
+                    _apply_range_assignment(conn, chapter_id, range_req, text_limit, batch)
+
+                # performance_data is written only when the entry carries the key:
+                # painting a voice must not wipe a cue already on the line, while
+                # an explicit null clears it. Validated before any row is touched.
+                flat_assignments: list[tuple[str | None, str | None, int, str | None, str]] = []
+                records: dict[str, tuple[str | None, int]] = {}
+                rows_now = {str(s["id"]): s for s in helpers._load_segment_rows(conn, chapter_id)}
+                for entry in assignments:
+                    char_id = helpers._clean_optional_text(entry.get("character_id"))
+                    prof_name = helpers._clean_optional_text(entry.get("speaker_profile_name"))
+                    write_perf = 1 if "performance_data" in entry else 0
+                    perf_json = encode_performance_data(entry.get("performance_data")) if write_perf else None
+                    span_ids = entry.get("span_ids") or []
+                    for sid in span_ids:
+                        row = rows_now.get(str(sid))
+                        if row is None:
+                            continue
+                        if speaker_record.is_protected(entry, row):
+                            # A person chose this line: keep their speaker and their cue.
+                            flat_assignments.append(
+                                (row.get("character_id"), row.get("speaker_profile_name"), 0, None, str(sid))
+                            )
+                            continue
+                        basis, review = speaker_record.record_for(
+                            entry, row, (char_id, prof_name),
+                            spoken=speaker_record.is_spoken(perf_json if write_perf else row.get("performance_data")),
                         )
-                        continue
-                    basis, review = speaker_record.record_for(
-                        entry, row, (char_id, prof_name),
-                        spoken=speaker_record.is_spoken(perf_json if write_perf else row.get("performance_data")),
-                    )
-                    records[str(sid)] = (basis, review)
-                    flat_assignments.append((char_id, prof_name, write_perf, perf_json, str(sid)))
-                    # A later entry for the same line is judged against this one.
-                    rows_now[str(sid)] = {
-                        **row, "character_id": char_id, "speaker_profile_name": prof_name,
-                        "speaker_basis": basis, "needs_review": review,
-                        **({"performance_data": perf_json} if write_perf else {}),
-                    }
+                        records[str(sid)] = (basis, review)
+                        flat_assignments.append((char_id, prof_name, write_perf, perf_json, str(sid)))
+                        # A later entry for the same line is judged against this one.
+                        rows_now[str(sid)] = {
+                            **row, "character_id": char_id, "speaker_profile_name": prof_name,
+                            "speaker_basis": basis, "needs_review": review,
+                            **({"performance_data": perf_json} if write_perf else {}),
+                        }
 
-            # Collect the stale audio paths for segments whose voice is actually
-            # changing (audio_status='done' AND different character/profile) so we
-            # can delete those files from disk after the lock is released.
-            repainted = _rows_repainted(conn, chapter_id, flat_assignments)
-            stale_segment_ids: list[str] = []
-            stale_audio_files: list[str] = []
-            if flat_assignments:
-                span_id_list = [sid for *_, sid in flat_assignments]
-                current_map = {}
-                # In batches: SQLite limits how many values one statement binds.
-                for first in range(0, len(span_id_list), 900):
-                    batch = span_id_list[first:first + 900]
-                    placeholders = ",".join("?" * len(batch))
-                    cursor.execute(
-                        f"""
-                        SELECT id, character_id, speaker_profile_name, performance_data, audio_file_path
-                        FROM chapter_segments
-                        WHERE id IN ({placeholders}) AND chapter_id = ? AND audio_status = 'done'
-                        """,
-                        batch + [chapter_id],
-                    )
-                    current_map.update({row["id"]: dict(row) for row in cursor.fetchall()})
-                for new_char_id, new_prof_name, write_perf, perf_json, sid in flat_assignments:
-                    cur = current_map.get(sid)
-                    if cur is None:
-                        continue
-                    cur_char = cur["character_id"]
-                    cur_prof = cur["speaker_profile_name"] or ""
-                    new_prof = new_prof_name or ""
-                    perf_changed = bool(write_perf) and cur["performance_data"] != perf_json
-                    if cur_char != new_char_id or cur_prof != new_prof or perf_changed:
-                        stale_segment_ids.append(sid)
-                        if cur["audio_file_path"]:
-                            stale_audio_files.append(cur["audio_file_path"])
-
-            cursor.executemany(
-                    """
-                    UPDATE chapter_segments
-                    SET character_id = ?,
-                        speaker_profile_name = ?,
-                        performance_data = CASE WHEN ? THEN ? ELSE performance_data END,
-                        audio_status = CASE
-                            WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '') OR (? AND performance_data IS NOT ?)) THEN 'unprocessed'
-                            ELSE audio_status
-                        END,
-                        audio_file_path = CASE
-                            WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '') OR (? AND performance_data IS NOT ?)) THEN NULL
-                            ELSE audio_file_path
-                        END,
-                        audio_generated_at = CASE
-                            WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '') OR (? AND performance_data IS NOT ?)) THEN NULL
-                            ELSE audio_generated_at
-                        END
-                    WHERE id = ? AND chapter_id = ?
-                    """,
-                    [
-                        (
-                            char_id, prof_name, write_perf, perf_json,
-                            char_id, prof_name, write_perf, perf_json,
-                            char_id, prof_name, write_perf, perf_json,
-                            char_id, prof_name, write_perf, perf_json,
-                            span_id, chapter_id,
+                # Collect the stale audio paths for segments whose voice is actually
+                # changing (audio_status='done' AND different character/profile) so we
+                # can delete those files from disk after the lock is released.
+                repainted = _rows_repainted(conn, chapter_id, flat_assignments)
+                stale_segment_ids: list[str] = []
+                stale_audio_files: list[str] = []
+                if flat_assignments:
+                    span_id_list = [sid for *_, sid in flat_assignments]
+                    current_map = {}
+                    # In batches: SQLite limits how many values one statement binds.
+                    for first in range(0, len(span_id_list), 900):
+                        chunk = span_id_list[first:first + 900]
+                        placeholders = ",".join("?" * len(chunk))
+                        cursor.execute(
+                            f"""
+                            SELECT id, character_id, speaker_profile_name, performance_data, audio_file_path
+                            FROM chapter_segments
+                            WHERE id IN ({placeholders}) AND chapter_id = ? AND audio_status = 'done'
+                            """,
+                            chunk + [chapter_id],
                         )
-                        for char_id, prof_name, write_perf, perf_json, span_id in flat_assignments
-                    ],
-                )
+                        current_map.update({row["id"]: dict(row) for row in cursor.fetchall()})
+                    for new_char_id, new_prof_name, write_perf, perf_json, sid in flat_assignments:
+                        cur = current_map.get(sid)
+                        if cur is None:
+                            continue
+                        cur_char = cur["character_id"]
+                        cur_prof = cur["speaker_profile_name"] or ""
+                        new_prof = new_prof_name or ""
+                        perf_changed = bool(write_perf) and cur["performance_data"] != perf_json
+                        if cur_char != new_char_id or cur_prof != new_prof or perf_changed:
+                            stale_segment_ids.append(sid)
+                            if cur["audio_file_path"]:
+                                stale_audio_files.append(cur["audio_file_path"])
 
-            # Written apart from the statement above: a changed record alone
-            # never touches a line's audio.
-            if records and speaker_record.has_columns(conn):
                 cursor.executemany(
-                    "UPDATE chapter_segments SET speaker_basis = ?, needs_review = ? WHERE id = ? AND chapter_id = ?",
-                    [(basis, review, sid, chapter_id) for sid, (basis, review) in records.items()],
-                )
+                        """
+                        UPDATE chapter_segments
+                        SET character_id = ?,
+                            speaker_profile_name = ?,
+                            performance_data = CASE WHEN ? THEN ? ELSE performance_data END,
+                            audio_status = CASE
+                                WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '') OR (? AND performance_data IS NOT ?)) THEN 'unprocessed'
+                                ELSE audio_status
+                            END,
+                            audio_file_path = CASE
+                                WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '') OR (? AND performance_data IS NOT ?)) THEN NULL
+                                ELSE audio_file_path
+                            END,
+                            audio_generated_at = CASE
+                                WHEN audio_status = 'done' AND (character_id IS NOT ? OR IFNULL(speaker_profile_name, '') IS NOT IFNULL(?, '') OR (? AND performance_data IS NOT ?)) THEN NULL
+                                ELSE audio_generated_at
+                            END
+                        WHERE id = ? AND chapter_id = ?
+                        """,
+                        [
+                            (
+                                char_id, prof_name, write_perf, perf_json,
+                                char_id, prof_name, write_perf, perf_json,
+                                char_id, prof_name, write_perf, perf_json,
+                                char_id, prof_name, write_perf, perf_json,
+                                span_id, chapter_id,
+                            )
+                            for char_id, prof_name, write_perf, perf_json, span_id in flat_assignments
+                        ],
+                    )
 
-            if stale_segment_ids:
-                # The chapter audio no longer matches its lines: mark it stale
-                # the way a text edit does, and keep the file until a new
-                # render replaces it (#527). Deleting it here lost a finished
-                # chapter on one repainted line, with nothing to undo.
-                cursor.execute(
-                    """
-                    UPDATE chapters
-                       SET text_last_modified = ?,
-                           audio_status = CASE WHEN audio_status = 'done' THEN 'unprocessed' ELSE audio_status END
-                     WHERE id = ?
-                    """,
-                    (time.time(), chapter_id),
-                )
+                # Written apart from the statement above: a changed record alone
+                # never touches a line's audio.
+                if records and speaker_record.has_columns(conn):
+                    cursor.executemany(
+                        "UPDATE chapter_segments SET speaker_basis = ?, needs_review = ? WHERE id = ? AND chapter_id = ?",
+                        [(basis, review, sid, chapter_id) for sid, (basis, review) in records.items()],
+                    )
 
-            # A sentence painted back to one voice becomes one line again. Not
-            # when the rows don't match the text: the merge would refuse, after
-            # the paint was saved.
-            can_join = bool(repainted) and not rows_drifted(conn, chapter_id)
-            for entry, text_limit in zip(assignments if can_join else [], flat_limits):
-                ids = [str(sid) for sid in entry.get("span_ids") or [] if str(sid) in repainted]
-                if ids:
-                    _join_painted_words(conn, chapter_id, ids, text_limit)
+                if stale_segment_ids:
+                    # The chapter audio no longer matches its lines: mark it stale
+                    # the way a text edit does, and keep the file until a new
+                    # render replaces it (#527). Deleting it here lost a finished
+                    # chapter on one repainted line, with nothing to undo.
+                    cursor.execute(
+                        """
+                        UPDATE chapters
+                           SET text_last_modified = ?,
+                               audio_status = CASE WHEN audio_status = 'done' THEN 'unprocessed' ELSE audio_status END
+                         WHERE id = ?
+                        """,
+                        (time.time(), chapter_id),
+                    )
+
+                # A sentence painted back to one voice becomes one line again. Not
+                # when the rows don't match the text: the merge would refuse, after
+                # the paint was saved.
+                can_join = bool(repainted) and not rows_drifted(conn, chapter_id)
+                for entry, text_limit in zip(assignments if can_join else [], flat_limits):
+                    ids = [str(sid) for sid in entry.get("span_ids") or [] if str(sid) in repainted]
+                    if ids:
+                        _join_painted_words(conn, chapter_id, ids, text_limit, batch)
+
+                batch.finish(has_epoch=_has_render_epoch_column(conn))
+                conn.commit()
 
             project_id = chapter_row.get("project_id")
 
@@ -597,9 +607,12 @@ def _plan_script_view_merges(segments: Sequence[Mapping[str, Any]]) -> list[dict
     return merges
 
 
-def _merge_right_into_left(conn, chapter_id: str, m: Mapping[str, Any], has_offsets: bool) -> None:
+def _merge_right_into_left(
+    conn, chapter_id: str, m: Mapping[str, Any], has_offsets: bool, batch: RowBatch | None = None
+) -> None:
     """Write one planned merge: the left row takes the right row's text and end
-    offset, and both rows' audio is dropped. Call inside ``chapter_lock``."""
+    offset, and both rows' audio is dropped. Call inside ``chapter_lock``.
+    With a ``batch`` the later rows are moved by it, not here."""
     cursor = conn.cursor()
     left_id, right_id = m["left_id"], m["right_id"]
     if has_offsets:
@@ -648,10 +661,14 @@ def _merge_right_into_left(conn, chapter_id: str, m: Mapping[str, Any], has_offs
             """,
             (m["combined_text"], left_id),
         )
-    cursor.execute(
-        "UPDATE chapter_segments SET segment_order = segment_order - 1 WHERE chapter_id = ? AND segment_order > ?",
-        (chapter_id, m["right_order"]),
-    )
+    if batch is None:
+        cursor.execute(
+            "UPDATE chapter_segments SET segment_order = segment_order - 1 WHERE chapter_id = ? AND segment_order > ?",
+            (chapter_id, m["right_order"]),
+        )
+    else:
+        batch.join(left_id, right_id)
+        batch.reshaped = batch.reshaped or has_offsets
     for old_file in (m["left_audio_file_path"], m["right_audio_file_path"]):
         if old_file:
             write_tombstone(conn, chapter_id, old_file)
@@ -772,8 +789,13 @@ def _range_text_limit(range_req: Mapping[str, Any]) -> int:
     return get_text_chunk_limit(resolve_profile_engine(profile, "unknown"))
 
 
-def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any], text_limit: int):
-    """Surgically split segments and apply assignment to a character range."""
+def _apply_range_assignment(
+    conn, chapter_id: str, range_req: Mapping[str, Any], text_limit: int, batch: RowBatch
+):
+    """Surgically split segments and apply assignment to a character range.
+
+    Part of the caller's transaction, under its ``chapter_lock``.
+    """
     cursor = conn.cursor()
 
     start_span_id = range_req["start_span_id"]
@@ -785,20 +807,26 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any],
     write_perf = 1 if "performance_data" in range_req else 0
     perf_json = encode_performance_data(range_req.get("performance_data")) if write_perf else None
 
-    cursor.execute("SELECT id FROM chapter_segments WHERE chapter_id = ? ORDER BY segment_order ASC", (chapter_id,))
-    initial_ids = [row[0] for row in cursor.fetchall()]
-
     try:
-        start_idx = initial_ids.index(start_span_id)
-        end_idx = initial_ids.index(end_span_id)
+        start_idx = batch.ids.index(start_span_id)
+        end_idx = batch.ids.index(end_span_id)
     except ValueError:
         return
 
     if start_idx > end_idx:
         return
 
-    covered = initial_ids[start_idx : end_idx + 1]
-    rows = {str(r["id"]): r for r in helpers._load_segment_rows(conn, chapter_id)}
+    covered = batch.ids[start_idx : end_idx + 1]
+    rows = batch.load(covered)
+    added: list[str] = []
+
+    def split(segment_id: str, offset: int) -> str:
+        """Split a row and return the id of its second half."""
+        _, right_id = _split_segment_at_offset(conn, chapter_id, segment_id, offset, batch)
+        if right_id != segment_id:
+            added.append(right_id)
+        return right_id
+
     if any(speaker_record.is_protected(range_req, rows[str(sid)]) for sid in covered):
         return
 
@@ -825,11 +853,10 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any],
 
         left_id = start_span_id
         if 0 < end_offset < len(text):
-            _split_segment_at_offset(conn, chapter_id, left_id, end_offset)
+            split(left_id, end_offset)
 
         if 0 < start_offset < len(text):
-            _, mid_id = _split_segment_at_offset(conn, chapter_id, left_id, start_offset)
-            assign_ids = [mid_id]
+            assign_ids = [split(left_id, start_offset)]
         else:
             assign_ids = [left_id]
     else:
@@ -839,7 +866,7 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any],
         end_offset = _snap_offset_to_word_boundary(end_text, end_offset, "end")
         _, end_offset = _take_blank_edges(end_text, 0, end_offset)
         if 0 < end_offset < len(end_text):
-            _split_segment_at_offset(conn, chapter_id, end_span_id, end_offset)
+            split(end_span_id, end_offset)
 
         cursor.execute("SELECT text_content FROM chapter_segments WHERE id = ?", (start_span_id,))
         row = cursor.fetchone()
@@ -848,20 +875,17 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any],
         start_offset, _ = _take_blank_edges(start_text, start_offset, len(start_text))
         target_start_id = start_span_id
         if 0 < start_offset < len(start_text):
-            _, res_right_id = _split_segment_at_offset(conn, chapter_id, start_span_id, start_offset)
-            target_start_id = res_right_id
+            target_start_id = split(start_span_id, start_offset)
 
-        cursor.execute("SELECT id FROM chapter_segments WHERE chapter_id = ? ORDER BY segment_order ASC", (chapter_id,))
-        ordered_ids = [row[0] for row in cursor.fetchall()]
         try:
-            s_idx = ordered_ids.index(target_start_id)
-            e_idx = ordered_ids.index(end_span_id)
-            assign_ids = ordered_ids[s_idx : e_idx + 1]
+            s_idx = batch.ids.index(target_start_id)
+            e_idx = batch.ids.index(end_span_id)
+            assign_ids = batch.ids[s_idx : e_idx + 1]
         except ValueError:
             return
 
     if assign_ids:
-        after_split = {str(r["id"]): r for r in helpers._load_segment_rows(conn, chapter_id)}
+        after_split = batch.load([*covered, *added, *assign_ids])
         records = []
         for sid in assign_ids:
             row = after_split[str(sid)]
@@ -893,11 +917,11 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any],
                 # Words left beside the quotation, with no quotation of their
                 # own, are narration: nobody needs to decide who says them.
                 for sid, row in after_split.items():
-                    if sid in {str(a) for a in assign_ids} or (sid in rows and sid not in {str(c) for c in covered}):
+                    if sid in {str(a) for a in assign_ids}:
                         continue
                     if not any(mark in (row.get("text_content") or "") for mark in '"\u201c\u201d'):
                         cursor.execute("UPDATE chapter_segments SET needs_review = 0 WHERE id = ?", (sid,))
-        _join_painted_words(conn, chapter_id, assign_ids, text_limit, keep_audio=record_only)
+        _join_painted_words(conn, chapter_id, assign_ids, text_limit, batch, keep_audio=record_only)
 
 
 _SENTENCE_END = re.compile(r"[.!?\u2026][\"'\u201d\u2019)\]]*\s*$")
@@ -905,7 +929,7 @@ _TITLE_BEFORE_A_NAME = re.compile(r"\b(?:Mr|Mrs|Ms|Mx|Dr|Prof|Rev|Fr|Capt|Lt|Sgt
 
 
 def _join_painted_words(
-    conn, chapter_id: str, painted_ids: Sequence[str], text_limit: int, *, keep_audio: bool = False
+    conn, chapter_id: str, painted_ids: Sequence[str], text_limit: int, batch: RowBatch, *, keep_audio: bool = False
 ) -> None:
     """Merge the painted rows with same-voice neighbours in the same sentence.
 
@@ -913,61 +937,51 @@ def _join_painted_words(
     their own clip. Rows stay apart at a sentence end or line break, when their
     performance data differs, and when the engine could not read them at once.
     ``keep_audio`` also leaves rendered rows apart, since a join drops their audio.
+    Part of the caller's transaction, under its ``chapter_lock``.
     """
-    # chapter_lock opens its own transaction, so the paint must be saved first.
-    conn.commit()
-    rows = [dict(row) for row in helpers._load_segment_rows(conn, chapter_id)]
-    has_offsets = _has_render_block_columns(conn) and all(
-        row.get("start_offset") is not None and row.get("end_offset") is not None for row in rows
-    )
-    painted = set(painted_ids)
-    merges: list[dict] = []
-    i = 0
-    while i < len(rows) - 1:
-        left, right = rows[i], rows[i + 1]
-        left_text, right_text = left.get("text_content") or "", right.get("text_content") or ""
-        joins = (
-            (left["id"] in painted or right["id"] in painted)
-            and helpers._segment_assignment(left) == helpers._segment_assignment(right)
-            and left.get("performance_data") == right.get("performance_data")
-            and bool(left.get("needs_review")) == bool(right.get("needs_review"))
-            and not helpers._segment_contains_paragraph_break(left)
-            and right_text.strip()
-            and (left_text[-1:].isspace() or right_text[0].isspace())
-            and (not _SENTENCE_END.search(left_text) or _TITLE_BEFORE_A_NAME.search(left_text))
-            and len(left_text + right_text) <= text_limit
-            and not (keep_audio and (left.get("audio_file_path") or right.get("audio_file_path")))
-        )
-        if not joins:
-            i += 1
-            continue
-        merges.append({
-            "left_id": left["id"],
-            "right_id": right["id"],
-            "combined_text": left_text + right_text,
-            "right_order": right["segment_order"],
-            "left_audio_file_path": left.get("audio_file_path"),
-            "right_audio_file_path": right.get("audio_file_path"),
-        })
-        painted.add(left["id"])
-        left["text_content"] = left_text + right_text
-        left["audio_file_path"] = None
-        rows.pop(i + 1)
-        for row in rows[i + 1:]:
-            row["segment_order"] -= 1
-
-    if not merges:
-        return
-    with chapter_lock(conn, chapter_id, held_by="join_painted_words"):
-        for merge in merges:
-            _merge_right_into_left(conn, chapter_id, merge, has_offsets)
-        if has_offsets:
-            assert_chapter_contiguity(conn, chapter_id)
-            if _has_render_epoch_column(conn):
-                conn.execute(
-                    "UPDATE chapters SET render_epoch = render_epoch + 1 WHERE id = ?", (chapter_id,)
-                )
-        conn.commit()
+    has_offsets = _has_render_block_columns(conn) and batch.all_have_offsets()
+    painted = {str(sid) for sid in painted_ids}
+    # Only pairs with a painted row can join, so only those and their neighbours are read.
+    starts = [i for i, sid in enumerate(batch.ids) if sid in painted]
+    near = {batch.ids[j] for i in starts for j in (i - 1, i, i + 1) if 0 <= j < len(batch.ids)}
+    rows = batch.load(list(near))
+    for first_id in [batch.ids[i] for i in starts]:
+        if first_id not in batch:
+            continue  # already joined into the line before it
+        i = max(batch.ids.index(first_id) - 1, 0)
+        while i < len(batch.ids) - 1:
+            left_id, right_id = batch.ids[i], batch.ids[i + 1]
+            if left_id not in painted and right_id not in painted:
+                break
+            missing = [sid for sid in (left_id, right_id) if sid not in rows]
+            if missing:
+                rows.update(batch.load(missing))
+            left, right = rows[left_id], rows[right_id]
+            left_text, right_text = left.get("text_content") or "", right.get("text_content") or ""
+            joins = (
+                helpers._segment_assignment(left) == helpers._segment_assignment(right)
+                and left.get("performance_data") == right.get("performance_data")
+                and bool(left.get("needs_review")) == bool(right.get("needs_review"))
+                and not helpers._segment_contains_paragraph_break(left)
+                and right_text.strip()
+                and (left_text[-1:].isspace() or right_text[0].isspace())
+                and (not _SENTENCE_END.search(left_text) or _TITLE_BEFORE_A_NAME.search(left_text))
+                and len(left_text + right_text) <= text_limit
+                and not (keep_audio and (left.get("audio_file_path") or right.get("audio_file_path")))
+            )
+            if not joins:
+                i += 1
+                continue
+            _merge_right_into_left(conn, chapter_id, {
+                "left_id": left_id,
+                "right_id": right_id,
+                "combined_text": left_text + right_text,
+                "left_audio_file_path": left.get("audio_file_path"),
+                "right_audio_file_path": right.get("audio_file_path"),
+            }, has_offsets, batch)
+            painted.add(left_id)
+            left["text_content"] = left_text + right_text
+            left["audio_file_path"] = None
 
 
 def _take_blank_edges(text: str, start: int, end: int) -> tuple[int, int]:
@@ -1020,7 +1034,9 @@ def _snap_offset_to_word_boundary(text: str, offset: int, boundary: Literal["sta
     return start if boundary == "start" else end
 
 
-def _split_segment_at_offset(conn, chapter_id: str, segment_id: str, offset: int) -> tuple[str, str]:
+def _split_segment_at_offset(
+    conn, chapter_id: str, segment_id: str, offset: int, batch: RowBatch | None = None
+) -> tuple[str, str]:
     """Splits a segment into two parts at a character offset. Returns (left_id, right_id).
 
     #232 Task 006: also derives start_offset/end_offset for both halves from
@@ -1034,6 +1050,10 @@ def _split_segment_at_offset(conn, chapter_id: str, segment_id: str, offset: int
     end_offset populated (a bare pre-migration schema, or a row that never
     went through sync_chapter_segments) -- falls back to the pre-Task-006
     behavior for that row, exactly as before.
+
+    With a ``batch`` the split is part of that save's transaction: its caller
+    holds the lock, and moves the later rows, checks INV-1, bumps the epoch
+    and commits once for the whole save.
     """
     cursor = conn.cursor()
     cursor.execute(
@@ -1070,7 +1090,7 @@ def _split_segment_at_offset(conn, chapter_id: str, segment_id: str, offset: int
         left_hash = segment_text_hash(left_text)
         right_hash = segment_text_hash(right_text)
 
-    with chapter_lock(conn, chapter_id, held_by="split_segment"):
+    with nullcontext() if batch else chapter_lock(conn, chapter_id, held_by="split_segment"):
         if has_offsets:
             cursor.execute(
                 """
@@ -1086,10 +1106,12 @@ def _split_segment_at_offset(conn, chapter_id: str, segment_id: str, offset: int
                 "UPDATE chapter_segments SET text_content = ?, audio_status = 'unprocessed', audio_file_path = NULL, audio_generated_at = NULL WHERE id = ?",
                 (left_text, segment_id)
             )
-        cursor.execute(
-            "UPDATE chapter_segments SET segment_order = segment_order + 1 WHERE chapter_id = ? AND segment_order > ?",
-            (chapter_id, order)
-        )
+        if batch is None:
+            cursor.execute(
+                "UPDATE chapter_segments SET segment_order = segment_order + 1 "
+                "WHERE chapter_id = ? AND segment_order > ?",
+                (chapter_id, order)
+            )
         if has_offsets:
             cursor.execute(
                 """
@@ -1133,14 +1155,18 @@ def _split_segment_at_offset(conn, chapter_id: str, segment_id: str, offset: int
         if old_audio_file:
             write_tombstone(conn, chapter_id, old_audio_file)
 
-        if has_offsets:
-            assert_chapter_contiguity(conn, chapter_id)
-            if _has_render_epoch_column(conn):
-                cursor.execute(
-                    "UPDATE chapters SET render_epoch = render_epoch + 1 WHERE id = ?",
-                    (chapter_id,),
-                )
-        conn.commit()
+        if batch is not None:
+            batch.split(segment_id, right_id)
+            batch.reshaped = batch.reshaped or has_offsets
+        else:
+            if has_offsets:
+                assert_chapter_contiguity(conn, chapter_id)
+                if _has_render_epoch_column(conn):
+                    cursor.execute(
+                        "UPDATE chapters SET render_epoch = render_epoch + 1 WHERE id = ?",
+                        (chapter_id,),
+                    )
+            conn.commit()
 
     return segment_id, right_id
 

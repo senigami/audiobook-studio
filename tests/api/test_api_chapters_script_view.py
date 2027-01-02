@@ -25,6 +25,8 @@ def clean_db(tmp_path):
 
     importlib.reload(app.db.core)
     init_db()
+    from app.core.boot import run_schema_migrations
+    run_schema_migrations()
     yield
     if os.path.exists(db_path):
         os.unlink(db_path)

@@ -331,8 +331,6 @@ def test_a_line_a_person_decided_is_not_offered_again(client, chapter):
     assert "\u201cWho goes there?\u201d" not in _by_quote(_suggestions(client, chapter))
 
 
-# Slow on purpose: each quotation inside a sentence is split in the database.
-@pytest.mark.timeout(300)
 def test_a_whole_large_chapter_is_accepted_in_one_request(client, clean_db):
     from app.db.chapters import create_chapter
     from app.db.projects import create_project
