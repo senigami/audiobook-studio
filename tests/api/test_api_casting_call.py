@@ -461,3 +461,53 @@ def test_other_requests_are_answered_while_an_accept_is_running(clean_db, chapte
     assert answered_during_accept
     assert other.status_code == 200
     assert accepted.status_code == 200, accepted.text
+
+
+def test_an_accept_that_is_refused_never_takes_back_a_speaker_another_accept_saved(client, chapter, monkeypatch):
+    import threading
+
+    from app.domain.chapters import casting_call
+    from app.domain.chapters.helpers import RevisionMismatch
+
+    line = _by_quote(_suggestions(client, chapter))["\u201cWho goes there?\u201d"]["id"]
+    real_save = casting_call.save_script_assignments
+    other_result = []
+    other = threading.Thread(
+        target=lambda: other_result.append(casting_call.accept_casting_suggestions(chapter["id"], [line]))
+    )
+
+    def refused_while_the_other_runs(*_args, **_kwargs):
+        monkeypatch.setattr(casting_call, "save_script_assignments", real_save)
+        other.start()
+        other.join(timeout=0.5)
+        raise RevisionMismatch("old", "new")
+
+    monkeypatch.setattr(casting_call, "save_script_assignments", refused_while_the_other_runs)
+    with pytest.raises(RevisionMismatch):
+        casting_call.accept_casting_suggestions(chapter["id"], [line])
+    other.join(timeout=10)
+
+    assert other_result and other_result[0]["applied"] == 1
+    assert [name for _, name in _rows(chapter) if name] == ["Marcus"]
+    assert _dangling_speakers(chapter) == []
+
+
+def test_a_refused_accept_keeps_a_new_character_a_cast_save_has_since_used(client, chapter, monkeypatch):
+    from app.db.characters import get_characters
+    from app.domain.chapters import casting_call
+    from app.domain.chapters.helpers import RevisionMismatch
+
+    line = _by_quote(_suggestions(client, chapter))["\u201cWho goes there?\u201d"]["id"]
+    real_save = casting_call.save_script_assignments
+
+    def cast_save_then_refused(chapter_id, *, assignments, range_assignments, base_revision_id, **_kwargs):
+        real_save(chapter_id, assignments=assignments, range_assignments=range_assignments,
+                  base_revision_id=base_revision_id)
+        raise RevisionMismatch("old", "new")
+
+    monkeypatch.setattr(casting_call, "save_script_assignments", cast_save_then_refused)
+    with pytest.raises(RevisionMismatch):
+        casting_call.accept_casting_suggestions(chapter["id"], [line])
+
+    assert [name for _, name in _rows(chapter) if name] == ["Marcus"]
+    assert [c["name"] for c in get_characters(chapter["project_id"])] == ["Marcus"]

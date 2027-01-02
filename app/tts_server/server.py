@@ -699,7 +699,8 @@ def delete_engine(engine_id: str, delete_data: bool = False) -> dict[str, Any]:
             logger.warning("Shutdown failed during deletion for %s: %s", engine_id, exc)
 
     # 2. Delete the directory.
-    from app.tts_server.plugin_staging import delete_tree  # noqa: PLC0415
+    from app.tts_server.plugin_staging import delete_tree, discard_update_backup  # noqa: PLC0415
+    discard_update_backup(plugin.plugin_dir.parent, plugin.plugin_dir.name)
     try:
         if plugin.plugin_dir.exists():
             delete_tree(plugin.plugin_dir)

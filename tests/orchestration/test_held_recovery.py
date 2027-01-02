@@ -212,3 +212,16 @@ def test_a_resume_that_fails_part_way_holds_only_the_jobs_not_submitted(
     assert [c.task_id for c in load_held_record()] == ["part-2", "part-3"]
     assert orchestrator.discard_held_recovery() == ["part-2", "part-3"]
     assert _row_status("part-1") == "running"
+
+
+def test_a_resumed_job_that_cannot_be_started_is_shown_as_failed(clean_db, orchestrator, progress_service, monkeypatch):
+    upsert_queue_row("no-start", status="cancelled", custom_title="no-start", engine="xtts")
+
+    def cannot_rebuild(_context):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(orchestrator, "_reconstruct_task", cannot_rebuild)
+    orchestrator.hold_recovery([_render("no-start")])
+    orchestrator.resume_held_recovery()
+
+    assert _row_status("no-start") == "failed"

@@ -84,6 +84,19 @@ def delete_character(character_id: str) -> bool:
             conn.commit()
             return cursor.rowcount > 0
 
+def delete_character_if_unused(character_id: str) -> bool:
+    """Delete a character no line uses, checked and deleted as one step; False when a line has it."""
+    with _db_lock:
+        with get_connection() as conn:
+            cursor = conn.execute(
+                "DELETE FROM characters WHERE id = ? "
+                "AND NOT EXISTS (SELECT 1 FROM chapter_segments WHERE character_id = characters.id)",
+                (character_id,),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+
+
 def promote_character(character_id: str) -> bool:
     """Promote a chapter-scoped temp character to book scope by clearing chapter_id."""
     with _db_lock:

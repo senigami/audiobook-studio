@@ -145,6 +145,13 @@ def _discard_folder(plugins_dir: Path, folder: Path) -> None:
         logger.warning("Could not delete %s; startup will try again", aside.name)
 
 
+def discard_update_backup(plugins_dir: Path, folder: str) -> None:
+    """Delete the old version an update left behind, so startup cannot put it back."""
+    backup = plugins_dir / f"{UPDATE_BACKUP_PREFIX}{folder}"
+    if backup.is_dir() and not backup.is_symlink():
+        _discard_folder(plugins_dir, backup)
+
+
 def clear_leftover_folder(plugins_dir: Path, target_dir: Path) -> None:
     """Remove ``target_dir`` when it is only leftovers (no ``manifest.json``); 409 when it is a real install.
 

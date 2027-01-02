@@ -9,9 +9,10 @@ the person chose for it.
 
 from __future__ import annotations
 
+import threading
 from typing import Any, Mapping, Sequence
 
-from app.db.characters import create_character, delete_character, get_characters
+from app.db.characters import create_character, delete_character_if_unused, get_characters
 from app.db.core import _db_lock, get_connection
 from app.domain.text.casting_call import (
     CASTING_CALL_VERSION,
@@ -25,6 +26,10 @@ from . import helpers, speaker_record
 from .operations import save_script_assignments
 
 MAX_LIKELY = 3
+
+# One accept at a time: each may create characters, then take them back when its
+# save is refused. Always taken before the database lock.
+_accept_lock = threading.Lock()
 
 
 def _read(chapter_id: str) -> dict[str, Any]:
@@ -139,8 +144,11 @@ def accept_casting_suggestions(
     KeyError for an unknown chapter and RevisionMismatch when the chapter
     changes between that reading and the save.
     """
-    wanted = set(suggestion_ids)
-    choices = choices or {}
+    with _accept_lock:
+        return _accept(chapter_id, set(suggestion_ids), choices or {})
+
+
+def _accept(chapter_id: str, wanted: set[str], choices: Mapping[str, Mapping[str, str]]) -> dict[str, Any]:
     state = _read(chapter_id)
     by_id = {character["id"]: character for character in state["characters"]}
 
@@ -204,9 +212,10 @@ def accept_casting_suggestions(
             on_commit=lambda: committed.append(True),
         )
     except Exception:
-        # Nothing was assigned, so the characters made for it go too.
+        # Nothing was assigned here, so the characters made for it go too,
+        # unless another save has given one a line since.
         if not committed:
             for character_id in created_ids:
-                delete_character(character_id)
+                delete_character_if_unused(character_id)
         raise
     return result

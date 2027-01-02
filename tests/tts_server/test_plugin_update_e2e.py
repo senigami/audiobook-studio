@@ -736,3 +736,18 @@ def test_a_partial_backup_is_never_put_in_place_and_is_deleted(installed, target
     assert not backup.exists()
     assert not (env.folder / "engine.py").exists() or (env.folder / "manifest.json").is_file()
     assert (env.folder / "manifest.json").is_file() == (target == "unverified")
+
+
+def test_an_uninstalled_engine_does_not_come_back_from_a_leftover_backup(installed):
+    import shutil
+
+    from app.tts_server import plugin_staging
+
+    env = installed
+    shutil.copytree(env.folder, env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix")
+
+    assert env.server.delete("/engines/updfix").status_code == 200
+    plugin_staging.sweep_orphaned_staging_dirs(env.plugins)
+
+    assert not env.folder.exists()
+    assert _no_scratch_left(env)

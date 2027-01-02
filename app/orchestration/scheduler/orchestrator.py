@@ -902,6 +902,16 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                     )
             except Exception:
                 logger.exception("Recovery: task %s — failed to trigger re-submission.", task_id)
+                # Never started: say so, instead of leaving it out of the queue unseen.
+                try:
+                    self._settle_recovered_terminal(
+                        context,
+                        status="failed",
+                        message="This job could not be resumed after the restart.",
+                        reason_code="recovery_submission_failed",
+                    )
+                except Exception:
+                    logger.exception("Recovery: task %s — failed to publish recovery failure event.", task_id)
 
             recovered_ids.append(task_id)
 
