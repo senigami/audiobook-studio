@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.42.3
+spec_version: 1.42.4
 status: active
 updated: 2027-01-02
 sources:
@@ -44,6 +44,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.42.4 | 2027-01-02 | **A cast save is one transaction, and a plugin write never leaves a stale basis (#810).** `save_script_assignments` commits all of its splits, paints and joins once, under one `chapter_lock`, with one contiguity check and one `render_epoch` bump; any error rolls back every row. A plugin SDK write that changes a line's speaker clears `speaker_basis`. |
 | 1.42.3 | 2027-01-02 | **Only a real speaker choice is stored as `you` (#810); `state.json` holds unanswered interrupted jobs.** A cue edit that repeats the speaker and a plugin SDK write record nothing; an empty `character_id` is stored as NULL; later entries in one batch are judged against earlier ones; a protected automatic entry leaves `performance_data` alone. |
 | 1.42.2 | 2027-01-02 | **An unlabelled record write cannot replace a person's choice (#810).** A write that sends `needs_review` without `basis: "you"` counts as automatic, so it leaves a `you` line alone. |
 | 1.42.1 | 2027-01-02 | **Joining lines keeps notes and, for a record-only write, audio (#450, #810).** A note on a line that is joined into the one before it moves to the joined line. A range that only records how a line was decided no longer joins rendered lines. |
@@ -254,7 +255,7 @@ Managed by `app/db/`. The DB MUST NOT auto-migrate on import — callers invoke 
 
 `PUT /api/chapters/{id}/script-view/assignments` takes optional `basis` (`you`, `text`, `ai`, `pronoun`, and `empty`, `""` or null for nobody knows) and `needs_review` on each assignment and range assignment; `script-view` returns both on every span (`basis` is `""` when empty). An unknown value, or `needs_review: true` with a character, a voice or `basis: "you"`, is refused (422) before anything is written.
 
-- An entry that sends neither field is a person's choice: naming or changing a speaker stores `you`, taking the speaker away stores nothing, and either clears `needs_review`. A cue edit that repeats the line's speaker keeps the record. `PUT /api/segments/{id}` and `POST /api/segments/bulk-update` follow the same rule. A plugin SDK write (`StudioPluginContext.update_segment`) is not a person and records nothing. An empty `character_id` is stored as NULL.
+- An entry that sends neither field is a person's choice: naming or changing a speaker stores `you`, taking the speaker away stores nothing, and either clears `needs_review`. A cue edit that repeats the line's speaker keeps the record. `PUT /api/segments/{id}` and `POST /api/segments/bulk-update` follow the same rule. A plugin SDK write (`StudioPluginContext.update_segment`) is not a person: one that changes a line's speaker clears the basis (NULL), and one that does not leaves it. An empty `character_id` is stored as NULL.
 - A line with no speaker needs review when `needs_review` is sent true, or when `basis` `empty`, `pronoun` or `ai` is sent without `needs_review`. A line with a speaker, or one the audiobook does not read, never does.
 - A write that sends either field without `basis: "you"`, or sends `needs_review: true`, is automatic and MUST NOT change a line whose basis is `you`: that line keeps its speaker, record and `performance_data`. A range that touches such a line is skipped whole. Entries in one request are judged in order, each against the result of the ones before it.
 - A change to the record alone MUST NOT drop audio. A range that only records and covers rendered text is applied to the whole rows instead of splitting them, and never joins a rendered row to its neighbour.

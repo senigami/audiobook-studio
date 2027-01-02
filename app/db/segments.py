@@ -152,6 +152,14 @@ def _record_hand_choice(
     )
 
 
+def _forget_changed_basis(cursor, segment_id: str, before: Dict[str, tuple]) -> None:
+    """A writer that is not a person changed the speaker: nobody chose this one (#810)."""
+    if _line_speakers(cursor, [segment_id]) == before:
+        return
+    if "speaker_basis" in {row[1] for row in cursor.execute("PRAGMA table_info(chapter_segments)")}:
+        cursor.execute("UPDATE chapter_segments SET speaker_basis = NULL WHERE id = ?", (segment_id,))
+
+
 def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
     request_started_at = time.perf_counter()
     with _db_lock:
@@ -453,11 +461,14 @@ def update_segment(segment_id: str, broadcast: bool = True, record_choice: bool 
                 fields.append(f"{k} = ?")
                 values.append(v)
             values.append(segment_id)
-            before = _line_speakers(cursor, [segment_id]) if "performance_data" in updates else {}
+            compare = "performance_data" in updates or not record_choice
+            before = _line_speakers(cursor, [segment_id]) if compare else {}
             cursor.execute(f"UPDATE chapter_segments SET {', '.join(fields)} WHERE id = ?", values)
             changed = cursor.rowcount > 0
             if record_choice:
                 _record_hand_choice(cursor, [segment_id], updates, before)
+            else:
+                _forget_changed_basis(cursor, segment_id, before)
             conn.commit()
             trace(
                 "segments.update_segment.db",

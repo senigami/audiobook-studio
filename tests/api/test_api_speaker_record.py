@@ -307,15 +307,27 @@ def test_a_cue_edit_on_the_line_routes_is_not_a_speaker_choice(client, book, rou
     assert _record(client, book, "Who goes") == (book["ann"], "ai", False)
 
 
-def test_a_plugin_write_is_not_a_speaker_choice(client, book):
+@pytest.mark.parametrize("basis", ["you", "ai"])
+def test_a_plugin_write_that_changes_the_speaker_leaves_no_basis(client, book, basis):
     from studio_plugin_sdk.context import StudioPluginContext
 
-    _put(client, book, "Who goes", character_id=book["ann"], basis="ai")
+    _put(client, book, "Who goes", character_id=book["ann"], basis=basis)
     line = _line(_view(client, book), "Who goes")
 
     StudioPluginContext.update_segment(None, line["id"], character_id=book["ben"])
 
-    assert _record(client, book, "Who goes") == (book["ben"], "ai", False)
+    assert _record(client, book, "Who goes") == (book["ben"], "", False)
+
+
+def test_a_plugin_write_that_repeats_the_speaker_keeps_the_basis(client, book):
+    from studio_plugin_sdk.context import StudioPluginContext
+
+    _put(client, book, "Who goes", character_id=book["ann"], basis="you")
+    line = _line(_view(client, book), "Who goes")
+
+    StudioPluginContext.update_segment(None, line["id"], character_id=book["ann"])
+
+    assert _record(client, book, "Who goes") == (book["ann"], "you", False)
 
 
 def test_an_empty_character_is_stored_as_none_and_claims_nothing(client, book):
