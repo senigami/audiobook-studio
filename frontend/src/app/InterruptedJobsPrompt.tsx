@@ -84,6 +84,8 @@ export function InterruptedJobsPrompt() {
     answersRef.current += 1;
     try {
       await api.answerInterruptedJobs(action);
+      // Again: a reconnect while this was being sent asked for the old list.
+      answersRef.current += 1;
       setJobs([]);
     } catch {
       setFailed(true);

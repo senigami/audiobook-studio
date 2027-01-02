@@ -136,6 +136,25 @@ describe('InterruptedJobsPrompt', () => {
     }
   });
 
+  it('ignores a list asked for while the answer was still being sent', async () => {
+    let late: (value: ReturnType<typeof answerOf>) => void = () => {};
+    let sent: (value: { job_ids: string[] }) => void = () => {};
+    vi.spyOn(api, 'getInterruptedJobs')
+      .mockResolvedValueOnce(answerOf([job()]))
+      .mockImplementation(() => new Promise((resolve) => { late = resolve; }));
+    vi.spyOn(api, 'answerInterruptedJobs').mockImplementation(() => new Promise((resolve) => { sent = resolve; }));
+    act(() => setStudioSocketConnected(true));
+    render(<InterruptedJobsPrompt />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+
+    act(() => setStudioSocketConnected(false));
+    act(() => setStudioSocketConnected(true));
+    await act(async () => { sent({ job_ids: ['j1'] }); });
+    await act(async () => { late(answerOf([job()])); });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('asks less and less often while the request fails, never more than 30 seconds apart', async () => {
     vi.useFakeTimers();
     try {
