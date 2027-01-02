@@ -105,44 +105,6 @@ describe('QueueStats', () => {
         expect(screen.getByText('Finishing...')).toBeDefined();
     });
 
-    it('counts a remaining-time estimate down from when it was made, so it ends with the bar (#770)', () => {
-        const madeAt = Date.now() / 1000;
-        const queue = [{ id: '1', status: 'running' } as any];
-        const jobs = {
-            '1': {
-                id: '1',
-                status: 'running',
-                progress: 0.75,
-                eta_seconds: 2,
-                eta_basis: 'remaining_from_update',
-                eta_updated_at: madeAt,
-            } as any,
-        };
-        render(<QueueStats queue={queue} jobs={jobs} />);
-        expect(screen.getByText('1m remaining')).toBeDefined();
-
-        act(() => {
-            vi.advanceTimersByTime(3000);
-        });
-
-        expect(screen.getByText('Finishing...')).toBeDefined();
-    });
-
-    it('does not count a waiting job\'s estimate down while it waits', () => {
-        const madeAt = Date.now() / 1000;
-        const queue = [{ id: '1', status: 'queued' } as any];
-        const jobs = {
-            '1': { id: '1', status: 'queued', eta_seconds: 60, eta_basis: 'remaining_from_update', eta_updated_at: madeAt } as any,
-        };
-        render(<QueueStats queue={queue} jobs={jobs} />);
-
-        act(() => {
-            vi.advanceTimersByTime(120000);
-        });
-
-        expect(screen.getByText('1m remaining')).toBeDefined();
-    });
-
     it('returns null when a waiting_for_resources job has no eta_seconds, like a queued one', () => {
         const queue = [
             { id: '1', status: 'running' } as any,

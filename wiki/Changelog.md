@@ -69,7 +69,6 @@ All notable changes to this project will be documented in this file.
 - **A rendering chapter reads "Processing..." on Contents,** as it does in the queue, in place of the word "running".
 - **A chapter whose lines are all rendered reads "Ready to stitch" on Contents** when only its finished file is missing. It used to read "Not rendered" beside a full ring.
 - **The ring on a Contents row fills as lines finish.** It used to wait for the whole chapter.
-- **The time left at the top of the queue ends with the row's countdown.** It no longer reads "1m remaining" beside a row at 0:00; it reads "Finishing...".
 - **No countdown while a voice model loads for the first time.** A chapter no longer reads 100% with an ETA of 0:00 before its first line is done. That chapter shows its percent with no countdown; the countdown is back from the next one.
 
 ### [Fixed] - 2027-01-01 (small fixes after 2.0.1)

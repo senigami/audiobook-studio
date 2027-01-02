@@ -1,7 +1,7 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.11
+spec_version: 1.17.12
 updated: 2027-01-01
 status: active
 sources:
@@ -43,6 +43,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.12 | 2027-01-01 | **1.17.10 withdrawn (#770).** In live renders the queue total still read "1m remaining" beside a row at "ETA: 0:00": the row's bar reaches its end before the server's estimate does, so counting the total on the estimate's own clock changed nothing a person could see. `QueueStats` is back to its earlier sums. |
 | 1.17.11 | 2027-01-01 | **The countdown stays off for the whole chapter when the load time is unknown (#770).** 1.17.8 brought the estimate back at the first finished line. That first late estimate reached the page one frame ahead of its update time, so the bar anchored it to the job's start and read "ETA: 0:00" for the rest of the chapter. The chapter now shows its real percent and no countdown; the next chapter, with the engine warm, counts down as usual (§2.6). |
 | 1.17.10 | 2027-01-01 | **The queue total counts a remaining-time estimate from when it was made (#770).** For a job in progress whose `eta_basis` is `remaining_from_update`, `QueueStats` subtracts the time since `eta_updated_at` (else `updated_at`) from `eta_seconds`, on the progress clock. It used to scale the estimate by the unfinished fraction, which never reaches zero, so the header read "1m remaining" beside a row at "ETA: 0:00". It now reads the existing "Finishing..." then. Waiting jobs and jobs with a start time are summed as before (§4A). |
 | 1.17.9 | 2027-01-01 | **The Contents row names a job in progress in the queue row's words (#770).** `ChapterTable` passed the raw status (`running`, `preparing`, `finalizing`) as the bar label. It now shows "Processing...", "Preparing..." and "Finalizing...", as `QueueItem` does. The bar's status and state are unchanged. |
@@ -260,7 +261,7 @@ The floor outlives the bar (1.15.0). It lives in `progressMemory.ts`, keyed by `
 
 ### 3.6 Paused queue (the progress clock)
 
-All prediction reads `progressClock.ts`: wall time minus time spent paused. With no pause it is the wall clock. `PredictiveProgressBar`, `useAnimatedSegmentProgress` and the queue total countdown (`QueueStats`) use it, and server anchors (`updatedAt`, `startedAt`, `estimatedEndAt`) are mapped onto it. `estimatedEndAt` is shifted by the offset in force at `updatedAt`. The clock is told the pause state by the Pause button (`useGlobalQueue`), the `queue_paused` event and `/api/home`, which is refetched after a websocket reconnect. A `/api/home` response older than the newest request is ignored. If the server is still starting or the request fails, it is retried every second until it answers ready. For a job in progress with a `remaining_from_update` estimate, the queue total takes what is left as `eta_seconds` less the progress-clock time since `eta_updated_at` (else `updated_at`), so it reaches "Finishing..." when the row's countdown reaches 0:00.
+All prediction reads `progressClock.ts`: wall time minus time spent paused. With no pause it is the wall clock. `PredictiveProgressBar`, `useAnimatedSegmentProgress` and the queue total countdown (`QueueStats`) use it, and server anchors (`updatedAt`, `startedAt`, `estimatedEndAt`) are mapped onto it. `estimatedEndAt` is shifted by the offset in force at `updatedAt`. The clock is told the pause state by the Pause button (`useGlobalQueue`), the `queue_paused` event and `/api/home`, which is refetched after a websocket reconnect. A `/api/home` response older than the newest request is ignored. If the server is still starting or the request fails, it is retried every second until it answers ready.
 
 - While paused, bar, countdown and highlight hold. On resume they continue from the same values.
 - A server update during a pause (the line in flight finishing) shows at once, never lower than what is on screen.
