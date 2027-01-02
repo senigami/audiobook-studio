@@ -285,6 +285,10 @@ class VoiceBridge:
         """Return the voices an engine offers (engines declaring ``stock_voices``)."""
         return self.remote.list_engine_voices(engine_id)
 
+    def engine_account_usage(self, engine_id: str) -> dict[str, Any]:
+        """Return an engine's account usage (engines declaring ``account_usage``)."""
+        return self.remote.engine_account_usage(engine_id)
+
     def get_logs(self, engine_id: str) -> dict[str, Any]:
         """Fetch recent logs for an engine."""
         from .watchdog import get_watchdog # noqa: PLC0415

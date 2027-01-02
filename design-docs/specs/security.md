@@ -1,7 +1,7 @@
 # Security
 
 ```
-spec_version: 1.9.0
+spec_version: 1.10.0
 status: active
 updated: 2027-01-01
 sources:
@@ -31,6 +31,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.10.0 | 2027-01-01 | **A fifth synthesis failure code, `quota_exceeded`, and the account usage route (#806).** `POST /synthesize` and `POST /preview` answer `detail: {code: "quota_exceeded", message, correlation_id}` when the engine's `TTSResult.exception` (or a raised exception) is a `studio_plugin_sdk.errors.AllowanceExhaustedError`. The choice is still made from the exception TYPE only and `message` is a fixed sentence ("This engine's allowance for this period is used up. Wait for it to reset or upgrade your plan with the engine's service."); the engine's own text is logged under the correlation id and never sent. `GET /engines/{id}/usage` returns only validated numbers and short plain strings (plugin-contract.md 1.33.0); a failed lookup is `502 {code: "usage_unavailable", message, correlation_id}` with the engine's error logged only. The Status Payload Rule is unchanged. The job-side `FAILURE_CODES` set in `app/orchestration/failure_message.py` does not list the new code yet, so a failed line's `reason_code` stays absent for it while the job message carries the fixed sentence. |
 | 1.9.0 | 2027-01-01 | **Recent outside requests (#743).** The in-memory list of the last 50 `/api/v1/tts` requests holds time, the caller's User-Agent product, address, method, path, status and duration; never the text, the query string or the key (`api-conventions.md`, Recent requests). The pane's keyless status check now sends `X-Studio-Status-Check: 1` so the list can name it; it still sends no `Authorization` header and no cookies. |
 | 1.8.2 | 2026-12-30 | Removed a pointer to the deleted planning folder; no contract change. |
 | 1.8.1 | 2026-12-27 | Corrections: `is_relative_to` call sites, plugin import routes, how CodeQL runs. |

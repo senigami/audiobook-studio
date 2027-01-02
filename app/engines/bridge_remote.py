@@ -201,6 +201,10 @@ class RemoteBridgeHandler:
         """Return the engine's own voices via the TTS Server."""
         return self._get_tts_client().get_engine_voices(engine_id)
 
+    def engine_account_usage(self, engine_id: str) -> dict[str, Any]:
+        """Return the engine's account usage via the TTS Server."""
+        return self._get_tts_client().get_engine_usage(engine_id)
+
     def _get_tts_client(self) -> Any:
         """Connect to global watchdog client."""
         if self._tts_client_factory is not None:

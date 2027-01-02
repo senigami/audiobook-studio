@@ -47,7 +47,7 @@ from app.tts_server.settings_store import (
 )
 from app.tts_server.verification import verify_plugin
 from app.tts_server.stock_voices import StockVoicesNotOffered, list_stock_voices
-from app.tts_server import plugin_staging
+from app.tts_server import account_usage, plugin_staging
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,10 @@ _SYNTHESIS_ERROR_MESSAGES = {
     "invalid_request": "The synthesis request was not valid for this engine.",
     "timeout": "Synthesis timed out.",
     "synthesis_failed": "Synthesis failed.",
+    "quota_exceeded": (
+        "This engine's allowance for this period is used up. "
+        "Wait for it to reset or upgrade your plan with the engine's service."
+    ),
 }
 
 
@@ -71,6 +75,10 @@ _VALIDATION_ERROR_MESSAGES = {
 
 def _classify_synthesis_exception(exc: BaseException) -> str:
     """Pick a failure category from the exception TYPE only, never its message."""
+    from studio_plugin_sdk.errors import AllowanceExhaustedError  # noqa: PLC0415
+
+    if isinstance(exc, AllowanceExhaustedError):
+        return "quota_exceeded"
     if isinstance(exc, TimeoutError):
         return "timeout"
     if isinstance(exc, (ImportError, FileNotFoundError, ConnectionError)):
@@ -223,6 +231,9 @@ def _plugin_by_id(engine_id: str) -> LoadedPlugin:
             if p.engine_id == engine_id:
                 return p
     raise HTTPException(status_code=404, detail=f"Engine not found: {engine_id}")
+
+
+app.include_router(account_usage.build_router(lambda engine_id: _plugin_by_id(engine_id)))
 
 
 # ---------------------------------------------------------------------------
@@ -1054,6 +1065,10 @@ def preview(body: PreviewRequest) -> dict[str, Any]:
 
     if not result.ok:
         logger.error("Preview failed for engine %s: %s", body.engine_id, result.error)
+        caught = getattr(result, "exception", None)
+        if isinstance(caught, BaseException) and _classify_synthesis_exception(caught) == "quota_exceeded":
+            # The one preview failure a person can act on, so it keeps its code.
+            raise _synthesis_failure("quota_exceeded", uuid.uuid4().hex[:12])
         raise HTTPException(
             status_code=500,
             detail="Preview failed.",

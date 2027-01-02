@@ -308,6 +308,8 @@ def update_engine_settings(engine_id: str, settings: dict[str, Any] = Body(...))
         # A new API key can change which voices the engine lists.
         from .engines_voices import clear_voice_cache
         clear_voice_cache(engine_id)
+        from .engines_usage import clear_usage_cache
+        clear_usage_cache(engine_id)
         return JSONResponse(result)
     except EngineUnavailableError:
         logger.warning("TTS Server unavailable while updating settings for %r", engine_id, exc_info=True)

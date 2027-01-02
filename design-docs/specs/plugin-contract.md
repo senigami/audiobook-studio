@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.32.0
+spec_version: 1.33.0
 updated: 2027-01-01
 status: active
 sources:
@@ -12,6 +12,8 @@ sources:
   - app/tts_server/plugin_manifest.py
   - app/tts_server/server.py
   - app/tts_server/stock_voices.py
+  - app/tts_server/account_usage.py
+  - studio_plugin_sdk/errors.py
   - app/engines/registry.py
   - app/engines/engine_ids.py
   - app/version.py
@@ -35,6 +37,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.33.0 | 2027-01-01 | **SDK 1.8: optional account usage, and a typed "allowance used up" failure (#806).** (1) An engine that can say how much of its account's allowance is spent declares the `account_usage` feature and implements `account_usage(settings) -> AccountUsage \| None` (default on the ABC: `None`). `AccountUsage` (`studio_plugin_sdk.types`) is `{used, limit, unit, resets_at, plan, fetched_at, version}` with `version` = `ACCOUNT_USAGE_VERSION` = 1; a plain dict of the same keys is accepted. The TTS Server validates the answer before it leaves (`app/tts_server/account_usage.py`): `used` and `limit` are finite, non-negative numbers (`limit` may be null for "no cap"), `unit` matches `^[a-z][a-z ]{0,23}$`, `plan` keeps letters, digits, space and `-_.` up to 40 characters, `resets_at` and `fetched_at` are Unix seconds or dropped (the server fills `fetched_at`), unknown keys are dropped, and any other version or shape is a failed lookup. The method is only called from `GET /engines/{id}/usage`, which a person triggers; nothing polls. (2) `studio_plugin_sdk.errors.AllowanceExhaustedError`: an engine puts it in `TTSResult.exception` when the account has nothing left, and `/synthesize` and `/preview` answer with the new code `quota_exceeded` and a fixed sentence (security.md 1.10.0). Additive: an engine that does neither is unaffected, and `sdk_version` values up to `"1.8"` load. Tests: `tests/tts_server/test_account_usage.py`, `tests/tts_server/test_synthesize_error_detail.py`. |
 | 1.32.0 | 2027-01-01 | **`logo` paths are checked at load (#484).** The optional `logo` object (`svg`, `png`) is what the Engines page shows as the engine's icon; it was never validated. Now `logo` must be an object with only those two keys, and each value a relative, forward-slash path to a file of that type inside the plugin's `assets/` folder (no `..`, no empty part, no leading `/`): anything else is a `PluginLoadError` naming the key. The engine list skips a logo that fails the same check, so one refused plugin (listed as `invalid_config`) can no longer break `GET /engines`; before, a `logo` that was a string raised there. No version field moves: the field and its shape are unchanged. An engine's icon is a file committed in its own repository and is never fetched from a vendor's site. Tests: `tests/engines/test_manifest_logo.py`. |
 | 1.31.0 | 2027-01-01 | **`ctx.run_voice_job` is removed in SDK 1.7 (#752).** It passed `job.extra` (a dict) to a handler that reads job attributes, so it failed for every caller, and no task reached it: its one caller was the `tts_xtts` `voice_job_dispatch_adapter`, registered for the `voice_build`, `voice_test` and `voice_task` kinds that no task produces. The method, its fake in `studio_plugin_sdk.testing`, the XTTS adapter and those three `kind_handlers` entries are gone. `JobSpec` and `JobResult` stay. The XTTS plugin version does not move, so its passed check is kept. Test: `tests/engines/test_sdk_voice_job_removed.py`. |
 | 1.30.0 | 2027-01-01 | **SDK 1.7: the engine test audio lives in plugin data (#647).** `StudioTTSEngine.test_output_path()` returns `plugin_data/<engine_id>/test_output.wav` (the id comes from the plugin's `manifest.json`; the folder is resolved by the host through `ctx.get_plugin_data_dir`, so it has the same containment). The shared `run_test` writes there and no longer creates or writes `assets/`; an engine with its own `run_test` passes `self.test_output_path()` as `output_path` and declares `"sdk_version": "1.7"`. With no Studio host (an engine repo's own tests) the path is `STUDIO_PLUGIN_DATA_DIR` when set, else a new temporary folder. Studio reads the audio from plugin data first and, only when it has none, from `assets/test_output.wav` in the plugin folder, so an engine still on SDK 1.6 or older (ElevenLabs and Voxtral until their pins move) keeps its Play button. The template and guide use the new path. Tests: `tests/engines/test_engine_test_audio_location.py` (revert-checked). |
@@ -126,7 +129,7 @@ All keys live inside an optional `behavior` object:
 | `text_split_target`  | int     | Preferred split size (must be ≤ `text_chunk_limit` when both present) |
 | `progress_pattern`   | string  | Regex the engine logs against for progress extraction |
 | `timing_markers`     | object  | Named timing event labels emitted during synthesis |
-| `features`           | array   | Feature-flag strings consumed by Studio UI. `stock_voices` (1.14.0): the engine implements `list_voices(settings)`; Voice Lab then shows a searchable voice picker |
+| `features`           | array   | Feature-flag strings consumed by Studio UI. `stock_voices` (1.14.0): the engine implements `list_voices(settings)`; Voice Lab then shows a searchable voice picker. `account_usage` (1.33.0): the engine implements `account_usage(settings)`; the Engines page shows how much allowance is left |
 | `sanitize_categories`| array   | Ordered subset of sanitization category names to apply (absent → all; unknown name → load error). Valid names: `quotes`, `acronyms`, `fractions`, `dashes`, `punct_spacing`, `ascii`, `terminal` |
 | `required_settings`  | array   | `[{name, message}]` — settings that must be populated before synthesis |
 | `synthesis_settings` | array   | Names of settings that are switchable per-synthesis call |
@@ -211,6 +214,7 @@ All five methods MUST be implemented or plugin load fails:
 | `check_output` | `(req: TTSRequest, result: TTSResult) -> tuple[bool, str]` | Returns `(True, 'OK')` — accept all; called after synthesize() succeeds; return `(False, reason)` to reject artifact |
 | `shutdown` | `() -> None` | No cleanup on unload |
 | `list_voices` | `(settings: dict) -> list[dict]` | Only read when the manifest declares `stock_voices`; each item `{id, name, labels, preview_url, category}`. Not on the ABC (1.14.0) |
+| `account_usage` | `(settings: dict) -> AccountUsage \| None` | Returns `None`: nothing to report. Only called when the manifest declares `account_usage`; raise on a failed lookup. On the ABC since SDK 1.8 (1.33.0) |
 | `model_warm` | `() -> bool` | Reported as `model_warm: null`: nothing to load, so the Engines page says nothing. True when the model is already in memory; false means the next synthesis, verification included, starts by loading it. Not on the ABC (1.22.0) |
 
 ---
@@ -455,7 +459,7 @@ a per-engine limit.
 
 `sdk_version` is the one version field NOT checked against a literal allow-list.
 It is compared at load time against the installed
-`studio_plugin_sdk.SDK_VERSION`, currently `"1.7"`:
+`studio_plugin_sdk.SDK_VERSION`, currently `"1.8"`:
 
 - The **major** MUST match exactly.
 - The **minor** MUST be at or below the installed SDK's minor. A plugin written

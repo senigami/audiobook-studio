@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (cloud allowance)
+
+- **The Engines page shows how much of a cloud account's allowance is left.** An engine that can tell (ElevenLabs, once its plugin is updated) shows a line such as "2,500 of 10,000 characters used · resets 14 January" on its row and in its settings, with a **Refresh** link. It warns when under a tenth is left and says "Your characters for this period are used up" when nothing is. Studio asks only when you open the page or press Refresh.
+- **Running out of allowance no longer looks like a wrong key.** A render or preview that fails because the account has nothing left says the allowance for this period is used up.
+
 ### [Added] - 2027-01-01 (engines for one system)
 
 - **Available to add shows only engines that work on your computer.** An engine made for one system, such as a Mac-only one, is listed only when Studio runs on that system.

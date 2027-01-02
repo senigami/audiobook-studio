@@ -100,6 +100,21 @@
   transform: rotate(90deg);
 }
 
+/* Account allowance (EngineUsageLine): quiet until it runs low. */
+.engine-usage--detail {
+  margin: 0 0 1.25rem 0;
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+}
+
+.engine-usage--low {
+  color: var(--warning-text);
+}
+
+.engine-usage--empty {
+  color: var(--error-text-strong);
+}
+
 /* Per-engine "Concurrent renders" (EngineCapControl). */
 .engine-cap {
   display: flex;

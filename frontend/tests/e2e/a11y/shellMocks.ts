@@ -50,12 +50,16 @@ export const profile = (name: string, speakerId: string, engineId: string) => ({
 
 // One home payload for every page: a book, a chapter, two engines (one off, so the
 // voices banner shows), two voices and a TTS server row for the Engines pane.
-export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?: string | null } = {}) => {
+export const mockShell = async (
+  page: Page,
+  { previewUrl = null, extraEngines = [] }: { previewUrl?: string | null; extraEngines?: Array<ReturnType<typeof engine>> } = {},
+) => {
   await mockEmptyJobsWebSocket(page);
   const engines = [
     engine('xtts', 'XTTS (Local)'),
     engine('voxtral', 'Voxtral', { enabled: false, status: 'unverified', verified: false, can_enable: false, cloud: true, local: false }),
     engine('mixed', 'Mixed Synthesis', { enabled: false, behavior: { features: ['delegation_only'] } }),
+    ...extraEngines,
   ];
   await page.route('**/api/home', route => fulfillJson(route, {
     jobs: {}, settings: { safe_mode: true, default_engine: 'xtts' }, engines, paused: false,
@@ -76,6 +80,7 @@ export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?
   }));
   const noUpdates = { status_version: 1, updates: [], checked_at: null, last_check_failed: false };
   await page.route('**/api/engines/updates', route => fulfillJson(route, noUpdates));
+  await page.route('**/api/engines/*/usage*', route => fulfillJson(route, { engine_id: 'xtts', usage: null }));
   await page.route('**/api/engines/updates/check', route => fulfillJson(route, { ...noUpdates, downloaded: false }));
   await page.route('**/api/engines/registry', route => fulfillJson(route, [
     { id: 'tts_elevenlabs', name: 'ElevenLabs', summary: 'Cloud voices.', trust_level: 'official',

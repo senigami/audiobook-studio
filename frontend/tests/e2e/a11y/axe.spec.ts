@@ -245,6 +245,7 @@ const setupSettingsPanes = async (page: Page) => {
   }));
   const noUpdates = { status_version: 1, updates: [], checked_at: null, last_check_failed: false };
   await page.route('**/api/engines/updates', route => fulfillJson(route, noUpdates));
+  await page.route('**/api/engines/*/usage*', route => fulfillJson(route, { engine_id: 'xtts', usage: null }));
   await page.route('**/api/engines/updates/check', route => fulfillJson(route, { ...noUpdates, downloaded: false }));
   await page.route('**/api/engines/registry', route => fulfillJson(route, [
     { id: 'tts_elevenlabs', name: 'ElevenLabs', summary: 'Cloud voices.', trust_level: 'official',

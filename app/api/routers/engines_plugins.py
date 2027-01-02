@@ -162,6 +162,8 @@ def _run_plugin_update(bridge, engine_id: str):
         _forget_cached_manifests()
         from .engines_voices import clear_voice_cache
         clear_voice_cache(engine_id)
+        from .engines_usage import clear_usage_cache
+        clear_usage_cache(engine_id)
         return result
     except RegistryError:
         logger.exception("Official plugin registry is invalid")

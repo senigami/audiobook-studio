@@ -25,6 +25,7 @@ _INSTALL_TIMEOUT = 900.0  # seconds — pip installs can be slow
 # Tighter timeout for heartbeat checks.
 _HEARTBEAT_TIMEOUT = 3.0
 _LIST_TIMEOUT = 10.0  # seconds for registry/plugin list
+_USAGE_TIMEOUT = 30.0  # seconds; one remote account lookup
 _VOICES_TIMEOUT = 45.0  # seconds; an engine may page through a remote voice list
 
 
@@ -131,6 +132,10 @@ class TtsClient:
     def get_engine_voices(self, engine_id: str) -> dict[str, Any]:
         """GET /engines/{engine_id}/voices — the engine's own (stock) voices."""
         return self._get(f"/engines/{_safe_id(engine_id)}/voices", timeout=_VOICES_TIMEOUT)
+
+    def get_engine_usage(self, engine_id: str) -> dict[str, Any]:
+        """GET /engines/{engine_id}/usage: how much of the account's allowance is spent."""
+        return self._get(f"/engines/{_safe_id(engine_id)}/usage", timeout=_USAGE_TIMEOUT)
 
     # ------------------------------------------------------------------
     # Settings

@@ -18,6 +18,16 @@ describe('sample server', () => {
     window.removeEventListener('demo-blocked-action', blocked);
   });
 
+  it('answers an engine allowance lookup quietly, with nothing to report', () => {
+    const server = createSampleServer();
+
+    const reply = server.handle('GET', '/api/engines/elevenlabs/usage?refresh=true');
+
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ engine_id: 'elevenlabs', usage: null });
+    expect(window.__demoMisses).toEqual([]);
+  });
+
   it('has no engine updates, and says so without a "switched off" notice', () => {
     const server = createSampleServer();
     const blocked = vi.fn();

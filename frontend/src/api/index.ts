@@ -79,6 +79,19 @@ export interface PluginUpdate {
   whats_new: string;
 }
 
+/** An engine's account allowance, as validated by the server (answer version 1). */
+export interface EngineAccountUsage {
+  version: number;
+  used: number;
+  /** null when the plan has no cap. */
+  limit: number | null;
+  unit: string;
+  /** Unix seconds. */
+  resets_at: number | null;
+  plan: string | null;
+  fetched_at: number;
+}
+
 export interface PluginUpdateStatus {
   status_version: number;
   updates: PluginUpdate[];
@@ -644,6 +657,10 @@ export const api = {
   },
   fetchEngineVoices: async (engineId: string): Promise<{ engine_id: string; voices: any[] }> => {
     const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/voices`);
+    return parseApiResponse(res);
+  },
+  fetchEngineUsage: async (engineId: string, refresh = false): Promise<{ engine_id: string; usage: EngineAccountUsage | null }> => {
+    const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/usage${refresh ? '?refresh=true' : ''}`);
     return parseApiResponse(res);
   },
   updateEngineSettings: async (engineId: string, settings: Record<string, any>): Promise<any> => {

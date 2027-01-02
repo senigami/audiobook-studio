@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .plugin_utils import get_plugin_ctx
-from .types import TTSRequest, TTSResult, VerificationResult, VoiceProcessingHooks
+from .types import AccountUsage, TTSRequest, TTSResult, VerificationResult, VoiceProcessingHooks
 
 TEST_OUTPUT_FILENAME = "test_output.wav"
 
@@ -281,6 +281,16 @@ class StudioTTSEngine(ABC):
             (False, reason) when it must be discarded.
         """
         return True, "OK"  # default: accept all
+
+    def account_usage(self, settings: dict[str, Any]) -> AccountUsage | None:
+        """How much of the account's allowance is spent, or ``None`` when unknown.
+
+        Only asked of an engine whose manifest declares the ``account_usage``
+        feature, and only when a person opens the Engines page or presses
+        Refresh. Raise on a failed lookup; the host shows a quiet "could not
+        check" and logs the error. Added in SDK 1.8.
+        """
+        return None
 
     def shutdown(self) -> None:
         """Optional cleanup when the engine is unloaded.

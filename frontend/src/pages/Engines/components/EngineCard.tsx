@@ -17,6 +17,8 @@ import { EngineSettingsForm } from '@/pages/Engines/components/EngineSettingsFor
 import { EngineTestSample } from '@/pages/Engines/components/EngineTestSample';
 import { EngineLogoTile } from '@/pages/Engines/components/EngineLogoTile';
 import { EngineSetupNotices } from '@/pages/Engines/components/EngineSetupNotices';
+import { EngineUsageLine } from '@/pages/Engines/components/EngineUsageLine';
+import { useEngineUsage } from '@/pages/Engines/components/useEngineUsage';
 import { MODEL_LOADING_NOTE, verificationReason } from '@/utils/engineVerification';
 import '@/pages/Engines/components/EngineCard.css';
 
@@ -47,6 +49,7 @@ export const EngineCard: React.FC<{
   /** Logo Studio ships for this engine's registry entry; used when the plugin has none of its own. */
   registryLogoUrl?: string | null;
 }> = ({ engine, onUpdate, onShowNotification, settings, safeMax, hardMax, effectiveCap, requestedCap, limitedBy, memoryMeasurable = true, onLimitsRefresh, websiteUrl, registryLogoUrl }) => {
+  const usage = useEngineUsage(engine);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
@@ -294,6 +297,7 @@ export const EngineCard: React.FC<{
             {displayEngine.dev?.enabled && <span className="engine-card__dev-badge">Dev</span>}
           </span>
           <span className="inset-nav-row__sub" id={subId}>{subtitle}</span>
+          <EngineUsageLine model={usage} engineName={displayEngine.display_name} />
           {/* Calibration chip row, visible in the collapsed row */}
           <EngineCalibrationChip
             engine={displayEngine}
@@ -407,6 +411,8 @@ export const EngineCard: React.FC<{
         {displayEngine.first_start?.state === 'failed' && displayEngine.first_start.error && (
           <p className="inset-footnote">First check: {displayEngine.first_start.error}</p>
         )}
+
+        <EngineUsageLine model={usage} engineName={displayEngine.display_name} detail />
 
         <EngineSettingsForm
           engine={displayEngine}
