@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any, Callable
@@ -34,6 +35,8 @@ NORMALIZE_LRA = 11.0
 # Digital silence measures as -inf; it is stored as this floor.
 MEASUREMENT_FLOOR_DB = -120.0
 MEASURE_TIMEOUT_SECONDS = 300
+# EBU R128 leaves out anything quieter, so at or below it there is no loudness to adjust.
+UNMEASURABLE_LUFS = -70.0
 
 _ASTATS_LINE = re.compile(r"\]\s*(RMS level dB|Noise floor dB):\s*(\S+)")
 _LOUDNORM_JSON = re.compile(r"\{[^{}]*\"input_i\"[^{}]*\}", re.DOTALL)
@@ -53,16 +56,28 @@ def _loudnorm_filter(extra: str = "") -> str:
     return f"loudnorm=I={NORMALIZE_TARGET_LUFS}:TP={NORMALIZE_TRUE_PEAK_DB}:LRA={NORMALIZE_LRA}{extra}"
 
 
-def parse_loudness_output(stderr: str) -> dict[str, float] | None:
-    """Measurements from the ffmpeg analysis pass's output; None when any is missing."""
+def _loudnorm_result(stderr: str) -> dict[str, Any] | None:
     match = None
     for match in _LOUDNORM_JSON.finditer(stderr):
         pass
     if match is None:
         return None
     try:
-        loudnorm = json.loads(match.group(0))
+        return json.loads(match.group(0))
     except ValueError:
+        return None
+
+
+def _has_no_loudness(stderr: str) -> bool:
+    """True when ffmpeg did measure, and the audio is silent or too short to have a loudness."""
+    integrated = _db((_loudnorm_result(stderr) or {}).get("input_i"))
+    return integrated is not None and integrated <= UNMEASURABLE_LUFS
+
+
+def parse_loudness_output(stderr: str) -> dict[str, float] | None:
+    """Measurements from the ffmpeg analysis pass's output; None when any is missing."""
+    loudnorm = _loudnorm_result(stderr)
+    if loudnorm is None:
         return None
     stats: dict[str, float | None] = {}
     # The Overall block comes last, so the last value of each kind wins.
@@ -82,8 +97,8 @@ def parse_loudness_output(stderr: str) -> dict[str, float] | None:
     return measured  # type: ignore[return-value]
 
 
-def measure_loudness(path: Path) -> dict[str, float] | None:
-    """Measure one audio file. None when ffmpeg is missing, fails, times out or prints nothing usable."""
+def _run_loudness_analysis(path: Path) -> str | None:
+    """What the ffmpeg analysis pass prints; None when ffmpeg is missing, fails or times out."""
     cmd = [
         "ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-vn",
         "-af", "astats=measure_perchannel=none:measure_overall=RMS_level+Noise_floor," + _loudnorm_filter(":print_format=json"),
@@ -96,7 +111,13 @@ def measure_loudness(path: Path) -> dict[str, float] | None:
         return None
     if out.returncode != 0:
         return None
-    return parse_loudness_output(out.stderr or "")
+    return out.stderr or ""
+
+
+def measure_loudness(path: Path) -> dict[str, float] | None:
+    """Measure one audio file. None when ffmpeg is missing, fails, times out or prints nothing usable."""
+    printed = _run_loudness_analysis(path)
+    return None if printed is None else parse_loudness_output(printed)
 
 
 def _range_check(check_id: str, value: float, minimum: float | None, maximum: float | None) -> dict[str, Any]:
@@ -176,11 +197,19 @@ def normalize_chapter_wav(
     on_output: Callable[[str], None],
     cancel_check: Callable[[], bool],
 ) -> int:
-    """Write ``dest`` as ``source`` brought to the normalization target (two-pass EBU R128)."""
+    """Write ``dest`` as ``source`` brought to the normalization target (two-pass EBU R128).
+
+    Audio with no loudness to measure (silent, or a fraction of a second) is copied as it is.
+    """
     from .audiobook_utils import _probe_sample_rate  # noqa: PLC0415
     from .proc_utils import run_cmd_stream  # noqa: PLC0415
 
-    measured = measure_loudness(source)
+    printed = _run_loudness_analysis(source)
+    if printed is not None and _has_no_loudness(printed):
+        on_output(f"{source.name} is silent or too short to normalize; left as it is\n")
+        shutil.copyfile(source, dest)
+        return 0
+    measured = None if printed is None else parse_loudness_output(printed)
     if measured is None:
         on_output(f"Could not measure loudness of {source.name}\n")
         return 1

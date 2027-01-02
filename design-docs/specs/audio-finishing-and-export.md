@@ -1,7 +1,7 @@
 # Audio Finishing and Export Contract
 
 ```
-spec_version: 1.2.0
+spec_version: 1.2.1
 status: active
 sources:
   - app/engines/export_presets.py
@@ -24,6 +24,7 @@ sources:
 
 | Version | Date | Change |
 |---------|------|--------|
+| 1.2.1 | 2027-01-02 | A chapter with no measurable loudness (silent, or too short) is assembled as it is instead of failing the run when normalization is on. |
 | 1.2.0 | 2027-01-01 | ACX loudness check per chapter (cached sidecar, asset route, `acx_status` on the chapter list, a capsule with measurements) and optional loudness normalization at assembly. Off by default. |
 | 1.1.0 | 2027-01-01 | Silence trim at assembly, with a per-book strength (off, light, medium, strong). Off by default. |
 | 1.0.0 | 2027-01-01 | Initial spec: per-book finishing settings and named export presets (M4B, ACX, Podcast, Custom). |

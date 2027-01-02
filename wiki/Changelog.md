@@ -13,6 +13,8 @@ All notable changes to this project will be documented in this file.
 - **If resuming interrupted jobs fails part way, only the ones not yet started are asked about again.**
 - **Accepting a Casting Call in two windows at once no longer clears a speaker** the other window just saved.
 - **A removed engine no longer comes back after a restart,** and an interrupted job that can't be restarted now shows as failed.
+- **A silent or very short chapter no longer stops an export** when loudness normalization is on.
+- **Refresh plugins waits for an engine update to finish,** so an engine is not listed twice.
 
 ### [Fixed] - 2027-01-02 (second pass on the release review fixes)
 

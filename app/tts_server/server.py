@@ -1136,15 +1136,23 @@ def refresh_plugins() -> dict[str, Any]:
 
     Refused with 409 while any synthesis is running: shutting an engine down
     mid-render would kill it, so the old plugins stay loaded until it finishes.
+    Refused with 409 while an engine is being updated too.
     """
     global _plugins  # noqa: PLW0603
     with _state_lock:
         current_dir = _plugins_dir
         busy = _active_syntheses > 0
+        updating = bool(_update_slots)
     if busy:
         raise HTTPException(
             status_code=409,
             detail="A render is in progress. Try again when it has finished.",
+        )
+    if updating:
+        # An engine being updated is unlisted until it is put back; loading it here lists it twice.
+        raise HTTPException(
+            status_code=409,
+            detail="An engine update is in progress. Try again when it has finished.",
         )
 
     on_disk = {

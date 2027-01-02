@@ -217,3 +217,27 @@ def test_real_ffmpeg_quiet_audio_fails_acx_then_normalizes_into_the_window(tmp_p
         check=True, capture_output=True, text=True, timeout=30,
     )
     assert probe.stdout.strip() == "24000"
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("sound, seconds", [("anullsrc=r=24000:cl=mono", "2"), ("sine=frequency=220", "0.2")])
+@pytest.mark.parametrize("trim", ["off", "medium"])
+def test_real_ffmpeg_a_chapter_with_no_loudness_is_left_as_it_is(tmp_path, sound, seconds, trim):
+    source = tmp_path / "chapter.wav"
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", sound, "-t", seconds, "-ar", "24000", str(source)],
+        check=True, timeout=30,
+    )
+    work = tmp_path / "work"
+    work.mkdir()
+
+    out = finish_chapters(
+        [{"filename": str(source), "title": "One"}], work, silence_trim=trim,
+        normalize_loudness=True, on_output=lambda _l: None, cancel_check=lambda: False,
+    )
+
+    assert out is not None
+    result = Path(out[0]["filename"])
+    assert result.parent == work
+    if trim == "off":
+        assert result.read_bytes() == source.read_bytes()

@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.34.3
+spec_version: 1.34.4
 updated: 2027-01-02
 status: active
 sources:
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.34.4 | 2027-01-02 | **Refresh plugins answers 409 while an engine is being updated,** so the engine is never listed twice. |
 | 1.34.3 | 2027-01-02 | **Uninstalling also discards the update backup.** An old version an update could not delete is removed with the engine, so startup never puts it back. |
 | 1.34.2 | 2027-01-02 | **A version outside a requirement's range blocks updates only; plugin folders with read-only files delete.** At load it is a logged warning and the engine stays ready. Every plugin folder delete clears read-only flags. A backup that cannot be deleted no longer blocks the next update, and a backup without `manifest.json` is deleted, never put in place. |
 | 1.34.1 | 2027-01-02 | **A bad plugin folder is renamed away before it is deleted; a failed keyed call logs no vendor text.** Rollback and startup recovery move the new folder to a `.preview_<hex>` scratch name, put the backup in place, then delete. A linked backup is unlinked, never followed. Voice listing and `check_env` failures log the exception type, HTTP status and correlation id only. |

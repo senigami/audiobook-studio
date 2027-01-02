@@ -33,6 +33,7 @@ _REFRESH_BUSY_MESSAGE = (
     "Plugins can't be refreshed while a render is in progress. "
     "Try again when the queue is idle."
 )
+_REFRESH_REFUSED_MESSAGE = "An engine is rendering or being updated. Try again when it has finished."
 
 
 # Kept equal to ``app.tts_server.plugin_staging`` by a test, for the reason above.
@@ -85,7 +86,7 @@ def refresh_plugins():
         return JSONResponse(result)
     except TtsServerResponseError as exc:
         if exc.status_code == 409:
-            return JSONResponse({"status": "error", "message": _REFRESH_BUSY_MESSAGE}, status_code=409)
+            return JSONResponse({"status": "error", "message": _REFRESH_REFUSED_MESSAGE}, status_code=409)
         logger.exception("Plugin refresh failed")
         return JSONResponse({"status": "error", "message": "Failed to refresh plugins"}, status_code=500)
     except EngineUnavailableError:
