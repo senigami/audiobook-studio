@@ -520,3 +520,109 @@ def test_a_staged_version_that_is_not_the_promised_newer_one_is_refused(installe
     assert refused.status_code == 409
     assert "promised newer version" in refused.json()["detail"]
     _is_untouched(env)
+
+
+class _Killed(BaseException):
+    """Stands in for the process dying: no ``except Exception`` sees it, and nothing later runs."""
+
+
+def _kill_at(monkeypatch, step: int):
+    """Count file operations once armed; the ``step``-th and every later one never happens."""
+    import os
+
+    state = {"armed": False, "count": 0, "killed": False}
+    for name in ("rename", "unlink", "rmdir"):
+        def faked(*args, _real=getattr(os, name), **kwargs):
+            if state["armed"]:
+                state["count"] += 1
+                if state["count"] >= step:
+                    state["killed"] = True
+                    raise _Killed()
+            return _real(*args, **kwargs)
+
+        monkeypatch.setattr(os, name, faked)
+    return state
+
+
+def _next_start(env) -> None:
+    from app.tts_server import plugin_staging
+
+    env.server_mod._update_slots.clear()
+    plugin_staging.sweep_orphaned_staging_dirs(env.plugins)
+    env.server_mod.load_plugins(env.plugins)
+
+
+def test_a_kill_at_any_file_step_of_a_rollback_leaves_a_working_engine(installed, monkeypatch):
+    from app.tts_server import plugin_staging
+
+    env = installed
+    env.release("1.2.0")
+    real_load = plugin_staging._load_one
+    for step in range(1, 500):
+        with monkeypatch.context() as patched:
+            state = _kill_at(patched, step)
+
+            def load(*args, **kwargs):
+                loaded = real_load(*args, **kwargs)
+                state["armed"] = True  # the new version failed; what follows is the rollback
+                return loaded
+
+            patched.setattr(plugin_staging, "_load_one", load)
+            try:
+                plugin_staging.update_installed_plugin(
+                    engine_id="updfix", git_url=REPO_URL, commit=env.commits["1.2.0"], plugins_dir=env.plugins
+                )
+            except (_Killed, plugin_staging.HTTPException):
+                pass
+        _next_start(env)
+        _is_untouched(env)
+        if not state["killed"]:
+            break
+    assert step > 2 and not state["killed"]
+
+
+def test_a_kill_at_any_file_step_of_startup_recovery_leaves_a_working_engine(installed, monkeypatch):
+    import shutil
+
+    from app.tts_server import plugin_staging
+
+    env = installed
+    for step in range(1, 500):
+        backup = env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"
+        env.folder.rename(backup)
+        shutil.copytree(backup, env.folder)
+        (env.folder / "engine.py").write_text("raise RuntimeError('never loaded')\n", encoding="utf-8")
+        (env.folder / ".studio_unverified").write_text("", encoding="utf-8")
+        with monkeypatch.context() as patched:
+            state = _kill_at(patched, step)
+            state["armed"] = True
+            try:
+                plugin_staging.sweep_orphaned_staging_dirs(env.plugins)
+            except _Killed:
+                pass
+        _next_start(env)
+        _is_untouched(env)
+        if not state["killed"]:
+            break
+    assert step > 2 and not state["killed"]
+
+
+def test_a_linked_backup_is_unlinked_and_never_deleted_through(installed):
+    from app.tts_server import plugin_staging
+
+    env = installed
+    elsewhere = env.plugins / "kept_elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "precious.txt").write_text("keep", encoding="utf-8")
+    backup = env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"
+
+    backup.symlink_to(elsewhere, target_is_directory=True)
+    plugin_staging.settle_interrupted_updates(env.plugins)
+    assert not backup.is_symlink()
+
+    env.release("1.1.0")
+    backup.symlink_to(elsewhere, target_is_directory=True)
+    assert env.studio.post("/api/engines/updfix/update").status_code == 200
+
+    assert not backup.is_symlink()
+    assert (elsewhere / "precious.txt").read_text(encoding="utf-8") == "keep"

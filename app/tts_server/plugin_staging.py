@@ -294,15 +294,39 @@ def _parse_requirements(req_text: str) -> list[str]:
     return lines
 
 
+def _swap_in_backup(plugins_dir: Path, target: Path, backup: Path) -> None:
+    """Put ``backup`` at ``target``, then delete whatever was there.
+
+    The bad folder is renamed to a scratch name first. Deleting it in place could be
+    killed after its marker went and before its manifest did, and the next start
+    would then trust it and delete the good backup.
+    """
+    import shutil as _shutil
+    import uuid
+
+    # The staging prefix: never loaded, and swept at startup if this delete is cut short.
+    discard = plugins_dir / f".preview_{uuid.uuid4().hex}"
+    if target.exists() or target.is_symlink():
+        target.rename(discard)
+    backup.rename(target)
+    _shutil.rmtree(discard, ignore_errors=True)
+
+
 def _finish_interrupted_update(plugins_dir: Path, backup: Path) -> None:
     """Settle an update that stopped mid-swap: keep a new install that loaded, else put the old one back."""
     import shutil as _shutil
 
     folder = backup.name[len(UPDATE_BACKUP_PREFIX):]
-    if backup.is_symlink() or not backup.is_dir() or not PLUGIN_FOLDER_RE.match(folder):
+    if not PLUGIN_FOLDER_RE.match(folder):
         return
     target = plugins_dir / folder
     try:
+        # Only the link goes; what it points at is not ours to restore or delete.
+        if backup.is_symlink():
+            backup.unlink()
+            return
+        if not backup.is_dir():
+            return
         if (target / "manifest.json").is_file() and not target.is_symlink():
             if not (target / UPDATE_UNVERIFIED_MARKER).exists():
                 _shutil.rmtree(backup)
@@ -310,10 +334,10 @@ def _finish_interrupted_update(plugins_dir: Path, backup: Path) -> None:
             if not (backup / "manifest.json").is_file():
                 logger.warning("Kept %s and its backup: the backup is not a complete install", folder)
                 return
-            _shutil.rmtree(target)
+            _swap_in_backup(plugins_dir, target, backup)
         else:
             clear_leftover_folder(plugins_dir, target)
-        backup.rename(target)
+            backup.rename(target)
         logger.warning("Put back %s after an update that did not finish", folder)
     except (OSError, HTTPException) as exc:
         logger.warning("Could not settle the interrupted update of %s: %s", folder, exc)
@@ -885,12 +909,9 @@ def _restore_previous(
     plugins_dir: Path, folder: str, target: Path, backup: Path, others: dict[str, str], *, moved: bool
 ) -> Any | None:
     """Put the old folder back where the update took it from, and load it."""
-    import shutil
-
     if moved:
         # The old install is the backup, so whatever is at the target is the new one.
-        shutil.rmtree(target, ignore_errors=True)
-        backup.rename(target)
+        _swap_in_backup(plugins_dir, target, backup)
     return _load_one(plugins_dir, folder, others)
 
 
@@ -918,6 +939,10 @@ def update_installed_plugin(
         raise HTTPException(status_code=400, detail="Pinned commit must be a full 40-character SHA.")
     url = _normalize_github_repo_url(git_url)
     folder = f"tts_{engine_id}"
+    # Before the containment guard, which follows links: a linked backup would be deleted through.
+    backup_entry = plugins_dir / f"{UPDATE_BACKUP_PREFIX}{folder}"
+    if backup_entry.is_symlink():
+        backup_entry.unlink()
     try:
         target = secure_join_flat(plugins_dir, folder)
         backup = secure_join_flat(plugins_dir, f"{UPDATE_BACKUP_PREFIX}{folder}")
@@ -964,7 +989,7 @@ def update_installed_plugin(
             try:
                 try:
                     _shutdown_quietly(old)
-                    if backup.exists() and not backup.is_symlink():
+                    if backup.exists():
                         shutil.rmtree(backup)
                     (staging_dir / UPDATE_UNVERIFIED_MARKER).write_text("", encoding="utf-8")
                     target.rename(backup)
