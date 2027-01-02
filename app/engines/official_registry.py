@@ -6,6 +6,9 @@ repository is one this project owns, and the entry pins an exact commit, so an
 install can never follow a moving branch. An entry that breaks either rule makes
 the whole file invalid, with the entry named in the error.
 
+An entry may also name a ``logo``: a file in ``registry_logos/`` beside this
+module. A logo that fails its checks is dropped and the entry stays.
+
 Nothing is read at import time; each public function reads the file when called.
 """
 
@@ -19,11 +22,18 @@ from typing import Any
 from urllib.parse import urlparse
 
 from app.engines.engine_ids import PLUGIN_FOLDER_RE
+from app.utils.pathing import secure_join_flat
 
 logger = logging.getLogger(__name__)
 
 REGISTRY_PATH = Path(__file__).with_name("official_registry.json")
 REGISTRY_VERSION = "1.0"
+
+# Vendor marks shipped with Studio, named by an entry's optional ``logo``.
+LOGO_DIR = Path(__file__).with_name("registry_logos")
+LOGO_MEDIA_TYPES = {".svg": "image/svg+xml", ".png": "image/png"}
+LOGO_MAX_BYTES = 64 * 1024
+_LOGO_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*\.(?:svg|png)$")
 
 # GitHub accounts whose repositories may carry the "official" label.
 OWNED_GITHUB_OWNERS = frozenset({"senigami"})
@@ -97,6 +107,35 @@ def _check_entry(entry: Any, index: int, seen_ids: set[str]) -> None:
     seen_ids.add(entry["id"])
 
 
+def registry_logo_file(value: Any) -> Path | None:
+    """The shipped image an entry's ``logo`` names, or None when it names none that is safe to serve.
+
+    The value must be a plain lower-case file name ending in .svg or .png, the
+    file must sit in ``LOGO_DIR`` itself and be no larger than ``LOGO_MAX_BYTES``.
+    """
+    if not isinstance(value, str):
+        return None
+    try:
+        path = secure_join_flat(LOGO_DIR, value)
+    except ValueError:
+        return None
+    if not _LOGO_NAME_RE.fullmatch(value):
+        return None
+    try:
+        if not path.is_file() or path.stat().st_size > LOGO_MAX_BYTES:
+            return None
+    except OSError:
+        return None
+    return path
+
+
+def _drop_bad_logo(entry: dict[str, Any]) -> None:
+    """Remove a ``logo`` that fails its checks, so the entry is listed with its letter tile."""
+    if "logo" in entry and registry_logo_file(entry["logo"]) is None:
+        logger.warning("Official registry: ignoring the logo of %s (%r)", entry["id"], entry["logo"])
+        del entry["logo"]
+
+
 def load_registry(path: Path | None = None) -> list[dict[str, Any]]:
     """Read and validate the registry file, returning its plugin entries.
 
@@ -130,6 +169,7 @@ def validate_registry_document(document: Any) -> list[dict[str, Any]]:
     seen_ids: set[str] = set()
     for index, entry in enumerate(plugins):
         _check_entry(entry, index, seen_ids)
+        _drop_bad_logo(entry)
     return plugins
 
 

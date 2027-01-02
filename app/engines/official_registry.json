@@ -12,7 +12,8 @@
       "homepage": "https://github.com/senigami/studio-tts-elevenlabs",
       "tags": ["cloud"],
       "min_studio": "2.0.0",
-      "requirements": ["ElevenLabs API key"]
+      "requirements": ["ElevenLabs API key"],
+      "logo": "elevenlabs.svg"
     },
     {
       "id": "tts_voxtral",
@@ -25,7 +26,8 @@
       "homepage": "https://github.com/senigami/studio-tts-voxtral",
       "tags": ["cloud"],
       "min_studio": "2.0.0",
-      "requirements": ["Mistral API key with billing"]
+      "requirements": ["Mistral API key with billing"],
+      "logo": "mistral.svg"
     },
     {
       "id": "tts_fishaudio",

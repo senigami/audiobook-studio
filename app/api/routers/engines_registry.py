@@ -56,10 +56,45 @@ def get_official_registry_list():
     """Return the official plugin registry."""
     from ...engines.official_registry import RegistryError, get_official_registry
     try:
-        return JSONResponse(get_official_registry())
+        entries = get_official_registry()
     except RegistryError:
         logger.exception("Official plugin registry is invalid")
         return JSONResponse({"status": "error", "message": "Plugin registry is unavailable"}, status_code=500)
+    # ``logo`` survives loading only when its file passed the checks.
+    return JSONResponse(
+        [{**e, "logo_url": f"/api/engines/registry/{e['id']}/logo"} if e.get("logo") else e for e in entries]
+    )
+
+
+@router.get("/registry/{plugin_id}/logo")
+def get_official_registry_logo(plugin_id: str):
+    """Send the shipped logo of one registry entry.
+
+    The file is found from the checked registry entry, never from the request.
+    """
+    from pathlib import Path
+    from fastapi.responses import Response
+    from ...engines.official_registry import (
+        LOGO_MEDIA_TYPES,
+        RegistryError,
+        get_official_registry,
+        registry_logo_file,
+    )
+    try:
+        entry = next((e for e in get_official_registry() if e["id"] == plugin_id), None)
+    except RegistryError:
+        entry = None
+    path: Path | None = registry_logo_file(entry.get("logo")) if entry else None
+    if path is None:
+        return JSONResponse({"status": "error", "message": "No logo for this plugin"}, status_code=404)
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=3600"}
+    if path.suffix == ".svg":
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
+    try:
+        content = path.read_bytes()
+    except OSError:
+        return JSONResponse({"status": "error", "message": "No logo for this plugin"}, status_code=404)
+    return Response(content=content, media_type=LOGO_MEDIA_TYPES[path.suffix], headers=headers)
 
 
 def _resolved_global_cap(global_safe: int, cap_is_auto: bool) -> int:
