@@ -65,9 +65,9 @@ describe('Casting Call', () => {
 
     const marcus = screen.getByRole('region', { name: 'Marcus' });
     const jane = screen.getByRole('region', { name: 'Jane' });
-    expect(within(marcus).getByText('Already in your cast · 2 lines')).toBeInTheDocument();
+    expect(within(marcus).getByText('Marcus is already in your cast')).toBeInTheDocument();
     expect(within(marcus).getByText('In cast')).toBeInTheDocument();
-    expect(within(jane).getByText('Would be added to your cast · 2 lines')).toBeInTheDocument();
+    expect(within(jane).getByText('Jane would be added to your cast')).toBeInTheDocument();
     expect(within(jane).getByText('New')).toBeInTheDocument();
     expect(within(marcus).getByText('“Stop,”')).toBeInTheDocument();
     expect(api.fetchCastingSuggestions).toHaveBeenCalledWith('c1');

@@ -1037,6 +1037,8 @@
   max-width: 62ch;
   margin: 0 auto;
   padding: var(--space-4) var(--space-3) var(--space-8);
+  /* A list of choices, not the manuscript: the canvas's reading face stays on the quotations only. */
+  font-family: var(--font-ui, system-ui, sans-serif);
 }
 
 .casting-call__intro {
@@ -1060,6 +1062,7 @@
 }
 
 .casting-call__quote {
+  font-family: var(--font-reading);
   font-weight: 400;
 }
 

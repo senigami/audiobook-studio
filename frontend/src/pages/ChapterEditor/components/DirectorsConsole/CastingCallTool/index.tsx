@@ -117,10 +117,9 @@ const CastingCallBody: React.FC = () => {
                 onChange={() => toggle(ids, on !== ids.length)}
               />
               <span className="inset-nav-row__text">
-                <span className="inset-nav-row__title">{character.name}</span>
+                <span className="inset-nav-row__title">{plural(lines.length, 'line', 'lines')}</span>
                 <span className="inset-nav-row__sub">
-                  {character.character_id ? 'Already in your cast' : 'Would be added to your cast'}
-                  {' · '}{plural(lines.length, 'line', 'lines')}
+                  {character.character_id ? `${character.name} is already in your cast` : `${character.name} would be added to your cast`}
                 </span>
               </span>
               <span className="inset-nav-row__trail">
