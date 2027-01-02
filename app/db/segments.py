@@ -99,7 +99,12 @@ def update_segments_status_bulk(segment_ids: List[str], chapter_id: str, status:
             logger.warning("Failed to clean up chapter audio after bulk segment reset", exc_info=True)
 
 def _encode_segment_updates(updates: Dict[str, Any]) -> Dict[str, Any]:
-    """Route performance_data through its validator before it becomes a bind value."""
+    """Route performance_data through its validator before it becomes a bind value.
+
+    A blank ``character_id`` means no character and is stored as NULL.
+    """
+    if "character_id" in updates and not str(updates["character_id"] or "").strip():
+        updates = {**updates, "character_id": None}
     if "performance_data" not in updates:
         return updates
     from ..domain.chapters.performance_schema import encode_performance_data  # noqa: PLC0415 -- db must not import domain at module load
@@ -108,10 +113,29 @@ def _encode_segment_updates(updates: Dict[str, Any]) -> Dict[str, Any]:
     return encoded
 
 
-def _record_hand_choice(cursor, segment_ids: List[str], updates: Dict[str, Any]) -> None:
-    """A speaker set through the line routes was set by a person (#810)."""
+def _line_speakers(cursor, segment_ids: List[str]) -> Dict[str, tuple]:
+    placeholders = ",".join(["?"] * len(segment_ids))
+    cursor.execute(
+        f"SELECT id, character_id, speaker_profile_name FROM chapter_segments WHERE id IN ({placeholders})",
+        segment_ids,
+    )
+    return {row["id"]: (row["character_id"] or None, row["speaker_profile_name"] or None) for row in cursor.fetchall()}
+
+
+def _record_hand_choice(
+    cursor, segment_ids: List[str], updates: Dict[str, Any], before: Dict[str, tuple]
+) -> None:
+    """A speaker set through the line routes was set by a person (#810).
+
+    A cue edit that repeats the line's speaker is not a choice of speaker.
+    """
     if "character_id" not in updates and "speaker_profile_name" not in updates:
         return
+    if "performance_data" in updates:
+        after = _line_speakers(cursor, segment_ids)
+        segment_ids = [sid for sid in segment_ids if after.get(sid) != before.get(sid)]
+        if not segment_ids:
+            return
     if "speaker_basis" not in {row[1] for row in cursor.execute("PRAGMA table_info(chapter_segments)")}:
         return
     placeholders = ",".join(["?"] * len(segment_ids))
@@ -395,7 +419,8 @@ def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> str:
     return new_text
 
 
-def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
+def update_segment(segment_id: str, broadcast: bool = True, record_choice: bool = True, **updates) -> bool:
+    """Write one line. ``record_choice=False`` is for writers that are not a person."""
     if not updates: return False
     updates = _encode_segment_updates(updates)
     if updates.get("text_content") is not None:
@@ -428,9 +453,11 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
                 fields.append(f"{k} = ?")
                 values.append(v)
             values.append(segment_id)
+            before = _line_speakers(cursor, [segment_id]) if "performance_data" in updates else {}
             cursor.execute(f"UPDATE chapter_segments SET {', '.join(fields)} WHERE id = ?", values)
             changed = cursor.rowcount > 0
-            _record_hand_choice(cursor, [segment_id], updates)
+            if record_choice:
+                _record_hand_choice(cursor, [segment_id], updates, before)
             conn.commit()
             trace(
                 "segments.update_segment.db",
@@ -546,9 +573,10 @@ def update_segments_bulk(segment_ids: List[str], **updates) -> bool:
 
             placeholders = ",".join(["?"] * len(segment_ids))
             query = f"UPDATE chapter_segments SET {', '.join(fields)} WHERE id IN ({placeholders})"
+            before = _line_speakers(cursor, segment_ids) if "performance_data" in updates else {}
             cursor.execute(query, values + segment_ids)
             updated = cursor.rowcount > 0
-            _record_hand_choice(cursor, segment_ids, updates)
+            _record_hand_choice(cursor, segment_ids, updates, before)
             conn.commit()
 
             # A line write never touches chapters.audio_generated_at: that is

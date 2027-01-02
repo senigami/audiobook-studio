@@ -256,16 +256,24 @@ def save_script_assignments(
                     row = rows_now.get(str(sid))
                     if row is None:
                         continue
-                    speaker = (char_id, prof_name)
                     if speaker_record.is_protected(entry, row):
-                        # A person chose this line: keep their speaker.
-                        speaker = (row.get("character_id"), row.get("speaker_profile_name"))
-                    else:
-                        records[str(sid)] = speaker_record.record_for(
-                            entry, row, (char_id, prof_name),
-                            spoken=speaker_record.is_spoken(perf_json if write_perf else row.get("performance_data")),
+                        # A person chose this line: keep their speaker and their cue.
+                        flat_assignments.append(
+                            (row.get("character_id"), row.get("speaker_profile_name"), 0, None, str(sid))
                         )
-                    flat_assignments.append((*speaker, write_perf, perf_json, str(sid)))
+                        continue
+                    basis, review = speaker_record.record_for(
+                        entry, row, (char_id, prof_name),
+                        spoken=speaker_record.is_spoken(perf_json if write_perf else row.get("performance_data")),
+                    )
+                    records[str(sid)] = (basis, review)
+                    flat_assignments.append((char_id, prof_name, write_perf, perf_json, str(sid)))
+                    # A later entry for the same line is judged against this one.
+                    rows_now[str(sid)] = {
+                        **row, "character_id": char_id, "speaker_profile_name": prof_name,
+                        "speaker_basis": basis, "needs_review": review,
+                        **({"performance_data": perf_json} if write_perf else {}),
+                    }
 
             # Collect the stale audio paths for segments whose voice is actually
             # changing (audio_status='done' AND different character/profile) so we

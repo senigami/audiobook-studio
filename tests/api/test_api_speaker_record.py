@@ -263,3 +263,71 @@ def test_settling_a_rendered_line_never_joins_it_to_its_neighbour_and_loses_the_
     assert response.status_code == 200, response.text
     assert _record(client, book, "creaked open") == (None, "text", False)
     assert (_audio(book, "The door"), _audio(book, "creaked open")) == ("kept.wav", "kept-too.wav")
+
+
+def test_a_later_entry_for_the_same_line_respects_an_earlier_hand_choice(client, book):
+    view = _view(client, book)
+    span = [_line(view, "Who goes")["id"]]
+
+    response = client.put(f"/api/chapters/{book['id']}/script-view/assignments", json={
+        "base_revision_id": view["base_revision_id"],
+        "assignments": [
+            {"span_ids": span, "character_id": book["ann"], "basis": "you"},
+            {"span_ids": span, "character_id": book["ben"], "basis": "ai"},
+        ],
+    })
+
+    assert response.status_code == 200, response.text
+    assert _record(client, book, "Who goes") == (book["ann"], "you", False)
+
+
+def test_an_automatic_write_leaves_the_cue_on_a_line_a_person_chose(client, book):
+    _put(client, book, "Who goes", character_id=book["ann"], performance_data={"kind": "dialogue"})
+    assert _line(_view(client, book), "Who goes")["performance_data"]
+    before = _line(_view(client, book), "Who goes")["performance_data"]
+
+    _put(client, book, "Who goes", character_id=book["ben"], basis="ai", performance_data=None)
+
+    assert before
+    assert _line(_view(client, book), "Who goes")["performance_data"] == before
+
+
+@pytest.mark.parametrize("route", ["line", "bulk"])
+def test_a_cue_edit_on_the_line_routes_is_not_a_speaker_choice(client, book, route):
+    _put(client, book, "Who goes", character_id=book["ann"], basis="ai")
+    line = _line(_view(client, book), "Who goes")
+    updates = {"character_id": book["ann"], "performance_data": None}
+
+    if route == "line":
+        assert client.put(f"/api/segments/{line['id']}", json=updates).status_code == 200
+    else:
+        body = {"segment_ids": [line["id"]], "updates": updates}
+        assert client.post("/api/segments/bulk-update", json=body).status_code == 200
+
+    assert _record(client, book, "Who goes") == (book["ann"], "ai", False)
+
+
+def test_a_plugin_write_is_not_a_speaker_choice(client, book):
+    from studio_plugin_sdk.context import StudioPluginContext
+
+    _put(client, book, "Who goes", character_id=book["ann"], basis="ai")
+    line = _line(_view(client, book), "Who goes")
+
+    StudioPluginContext.update_segment(None, line["id"], character_id=book["ben"])
+
+    assert _record(client, book, "Who goes") == (book["ben"], "ai", False)
+
+
+def test_an_empty_character_is_stored_as_none_and_claims_nothing(client, book):
+    from app.db.core import get_connection
+
+    _put(client, book, "Who goes", basis="pronoun", needs_review=True)
+    line = _line(_view(client, book), "Who goes")
+
+    body = {"segment_ids": [line["id"]], "updates": {"character_id": ""}}
+    assert client.post("/api/segments/bulk-update", json=body).status_code == 200
+
+    with get_connection() as conn:
+        stored = conn.execute("SELECT character_id FROM chapter_segments WHERE id = ?", (line["id"],)).fetchone()[0]
+    assert stored is None
+    assert _record(client, book, "Who goes")[1] == ""
