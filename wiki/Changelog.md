@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Changed] - 2027-01-01 (Casting Call in the chapter text)
+
+- **Casting Call shows its suggestions inside the chapter.** Each quotation is marked in its speaker's colour, and clicking it offers the likely speakers, **No one** and **Other…**. The tick boxes are gone. It now works on a phone too.
+- **Unsure lines are yours to decide.** They have a dashed outline and are left out of **Accept** until you choose a speaker.
+
 ### [Fixed] - 2027-01-01 (voice server and proxies)
 
 - **A proxy set on your computer no longer sees Studio's calls to its voice server.** Those calls, and the private token they carry, now stay on your computer. Calls to the internet still use your proxy.

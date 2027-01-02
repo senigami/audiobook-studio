@@ -11,24 +11,24 @@ def _lines(*texts, assigned=(), unspoken=()):
 
 
 def _found(lines):
-    return [(s.line_id, s.quote, s.name, s.basis, s.unsure) for s in suggest_cast(lines)]
+    return [(s.line_id, s.quote, s.name, s.basis, s.needs_review) for s in suggest_cast(lines)]
 
 
 def test_said_name_after_the_quotation():
     assert _found(_lines("\u201cWho goes there?\u201d said Marcus.")) == [
-        ("l1", "\u201cWho goes there?\u201d", "Marcus", "said_name", False),
+        ("l1", "\u201cWho goes there?\u201d", "Marcus", "text", False),
     ]
 
 
 def test_name_said_after_the_quotation_with_straight_marks_and_a_title():
     assert _found(_lines('"Nobody," Dr. Jane Okoro replied quietly.')) == [
-        ("l1", '"Nobody,"', "Dr. Jane Okoro", "name_said", False),
+        ("l1", '"Nobody,"', "Dr. Jane Okoro", "text", False),
     ]
 
 
 def test_a_tag_before_the_quotation_needs_a_comma_or_colon():
     assert _found(_lines("Marcus said, \u201cStop.\u201d", "Jane turned. \u201cNo.\u201d")) == [
-        ("l1", "\u201cStop.\u201d", "Marcus", "name_said", False),
+        ("l1", "\u201cStop.\u201d", "Marcus", "text", False),
     ]
 
 
@@ -44,8 +44,8 @@ def test_the_offsets_cover_the_quotation_marks_and_nothing_else():
 
 def test_the_tag_may_be_the_next_line_or_the_one_before():
     assert _found(_lines("\u201cStop.\u201d", "said Marcus.", "Jane whispered:", "\u201cHide.\u201d")) == [
-        ("l1", "\u201cStop.\u201d", "Marcus", "said_name", False),
-        ("l4", "\u201cHide.\u201d", "Jane", "name_said", False),
+        ("l1", "\u201cStop.\u201d", "Marcus", "text", False),
+        ("l4", "\u201cHide.\u201d", "Jane", "text", False),
     ]
 
 
@@ -55,14 +55,14 @@ def test_a_tag_across_a_paragraph_break_is_not_read():
 
 def test_a_quotation_running_over_several_lines_is_suggested_on_each():
     assert _found(_lines("\u201cStop.", "Do not move,\u201d said Marcus.")) == [
-        ("l1", "\u201cStop.", "Marcus", "said_name", False),
-        ("l2", "Do not move,\u201d", "Marcus", "said_name", False),
+        ("l1", "\u201cStop.", "Marcus", "text", False),
+        ("l2", "Do not move,\u201d", "Marcus", "text", False),
     ]
 
 
-def test_a_pronoun_falls_back_to_the_last_named_speaker_and_is_marked_unsure():
+def test_a_pronoun_falls_back_to_the_last_named_speaker_and_is_marked_for_review():
     assert _found(_lines("\u201cStop,\u201d said Marcus.", "\u201cNow,\u201d he added.", "\u201cWhy?\u201d asked she.")) == [
-        ("l1", "\u201cStop,\u201d", "Marcus", "said_name", False),
+        ("l1", "\u201cStop,\u201d", "Marcus", "text", False),
         ("l2", "\u201cNow,\u201d", "Marcus", "pronoun", True),
         ("l3", "\u201cWhy?\u201d", "Marcus", "pronoun", True),
     ]
@@ -83,7 +83,7 @@ def test_untagged_speech_and_plain_narration_get_no_suggestion():
 
 def test_a_clause_opener_is_not_part_of_the_name():
     assert _found(_lines("\u201cStop.\u201d Then Marcus shouted again.")) == [
-        ("l1", "\u201cStop.\u201d", "Marcus", "name_said", False),
+        ("l1", "\u201cStop.\u201d", "Marcus", "text", False),
     ]
 
 
@@ -100,7 +100,7 @@ def test_a_stage_direction_is_never_read_as_speech_or_as_a_tag():
 def test_a_stray_opening_mark_does_not_swallow_the_chapter():
     lines = _lines("\u201cStop.", *["More narration here."] * 8, "\u201cGo,\u201d said Jane.")
 
-    assert _found(lines) == [("l10", "\u201cGo,\u201d", "Jane", "said_name", False)]
+    assert _found(lines) == [("l10", "\u201cGo,\u201d", "Jane", "text", False)]
 
 
 def test_the_same_chapter_always_gets_the_same_suggestions():
@@ -135,5 +135,5 @@ def test_a_possessive_after_the_verb_names_nobody():
 
 def test_a_name_may_start_with_an_accented_capital():
     assert _found(_lines("\u201cStop,\u201d said \u00c9lise.")) == [
-        ("l1", "\u201cStop,\u201d", "\u00c9lise", "said_name", False),
+        ("l1", "\u201cStop,\u201d", "\u00c9lise", "text", False),
     ]

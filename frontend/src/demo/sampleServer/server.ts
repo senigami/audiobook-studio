@@ -72,7 +72,7 @@ export const createSampleServer = () => {
     if (/^\/api\/chapters\/[^/]+\/notes$/.test(path)) return { status: 200, body: { version: 1, notes: [] } };
     // Casting Call reads a live chapter; the tour has none to read.
     if (/^\/api\/chapters\/[^/]+\/casting-suggestions$/.test(path)) {
-      return { status: 200, body: { version: 1, characters: [], lines: [] } };
+      return { status: 200, body: { version: 2, characters: [], lines: [] } };
     }
     // Recorded as the real server answers while outside access is off.
     if (path === '/api/v1/tts/engines') return { status: 403, body: answers[path] };

@@ -189,6 +189,10 @@ export interface ScriptSpan {
   /** Canonical Performance Script annotation (performance-script-format.md);
    * null or absent means plain spoken text. */
   performance_data?: PerformanceData | null;
+  /** How the speaker was decided (`you`, `text`, `ai`, `pronoun`, or empty). */
+  basis?: string;
+  /** A spoken line with no speaker that was sent or found as unresolved. */
+  needs_review?: boolean;
 }
 
 export interface ScriptParagraph {

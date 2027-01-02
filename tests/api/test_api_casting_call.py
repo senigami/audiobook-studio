@@ -79,16 +79,16 @@ def test_a_chapter_with_dialogue_gets_a_proposed_cast_and_nothing_is_assigned(cl
 
     data = _suggestions(client, chapter)
 
-    assert data["version"] == 1
+    assert data["version"] == 2
     assert data["characters"] == [
         {"name": "Marcus", "character_id": None, "line_count": 2, "unsure_count": 0},
         {"name": "Jane", "character_id": None, "line_count": 2, "unsure_count": 1},
     ]
-    assert [(line["quote"], line["name"], line["basis"], line["unsure"]) for line in data["lines"]] == [
-        ("\u201cWho goes there?\u201d", "Marcus", "said_name", False),
-        ("\u201cNobody,\u201d", "Jane", "name_said", False),
+    assert [(line["quote"], line["name"], line["basis"], line["needs_review"]) for line in data["lines"]] == [
+        ("\u201cWho goes there?\u201d", "Marcus", "text", False),
+        ("\u201cNobody,\u201d", "Jane", "text", False),
         ("\u201cI heard you,\u201d", "Jane", "pronoun", True),
-        ("\u201cStop,\u201d", "Marcus", "name_said", False),
+        ("\u201cStop,\u201d", "Marcus", "text", False),
     ]
     assert _rows(chapter) == before and all(name is None for _, name in before)
     assert client.get(f"/api/projects/{chapter['project_id']}/characters").json()["characters"] == []
@@ -213,3 +213,105 @@ def test_an_unknown_chapter_is_not_found(client, clean_db):
     assert client.post(
         "/api/chapters/no-such-chapter/casting-suggestions/accept", json={"suggestion_ids": ["a:0:1"]}
     ).status_code == 404
+
+
+def test_an_unsure_guess_is_not_accepted_without_a_chosen_speaker_and_is_never_stored(client, chapter):
+    line = _by_quote(_suggestions(client, chapter))["\u201cI heard you,\u201d"]
+    before = _rows(chapter)
+
+    response = _accept(client, chapter, [line["id"]])
+
+    assert response.json() == {"status": "success", "applied": 0, "skipped": 1, "created_characters": []}
+    assert _rows(chapter) == before
+    view = client.get(f"/api/chapters/{chapter['id']}/script-view").json()
+    assert {(span["basis"], span["needs_review"]) for span in view["spans"]} == {("", False)}
+
+
+def test_the_likely_speakers_come_with_the_guess_first(client, chapter):
+    line = _by_quote(_suggestions(client, chapter))["\u201cI heard you,\u201d"]
+
+    assert line["pronoun"] == "he"
+    assert [person["name"] for person in line["likely"]] == ["Jane", "Marcus"]
+
+
+def _choose(client, chapter, line, choice):
+    return client.post(
+        f"/api/chapters/{chapter['id']}/casting-suggestions/accept",
+        json={"suggestion_ids": [line["id"]], "choices": {line["id"]: choice}},
+    )
+
+
+def test_a_chosen_speaker_replaces_the_guess_and_is_stored_as_the_persons(client, chapter):
+    line = _by_quote(_suggestions(client, chapter))["\u201cI heard you,\u201d"]
+
+    response = _choose(client, chapter, line, {"name": "Captain Hale"})
+
+    assert response.json()["created_characters"] == ["Captain Hale"]
+    assert ("\u201cI heard you,\u201d", "Captain Hale") in _rows(chapter)
+    view = client.get(f"/api/chapters/{chapter['id']}/script-view").json()
+    spoken = next(span for span in view["spans"] if "I heard you" in span["text"])
+    assert (spoken["basis"], spoken["needs_review"]) == ("you", False)
+
+
+def test_a_typed_name_means_that_name_and_not_a_longer_one_that_contains_it(client, chapter):
+    from app.db.characters import create_character
+
+    create_character(chapter["project_id"], "Ann Marie")
+    line = _by_quote(_suggestions(client, chapter))["\u201cI heard you,\u201d"]
+
+    response = _choose(client, chapter, line, {"name": "Ann"})
+
+    assert response.json()["created_characters"] == ["Ann"]
+
+
+def test_a_chosen_cast_member_who_is_gone_assigns_nothing(client, chapter):
+    line = _by_quote(_suggestions(client, chapter))["\u201cStop,\u201d"]
+    before = _rows(chapter)
+
+    response = _choose(client, chapter, line, {"character_id": "deleted"})
+
+    assert response.json()["skipped"] == 1 and _rows(chapter) == before
+
+
+@pytest.mark.parametrize("choice", [{}, {"name": " "}, {"name": "x" * 81}, {"id": "y"}, "Ann"])
+def test_a_choice_that_names_nobody_is_refused(client, chapter, choice):
+    line = _by_quote(_suggestions(client, chapter))["\u201cStop,\u201d"]
+
+    assert _choose(client, chapter, line, choice).status_code == 400
+
+
+def _mark(client, chapter, fragment, **fields):
+    view = client.get(f"/api/chapters/{chapter['id']}/script-view").json()
+    span = next(span for span in view["spans"] if fragment in span["text"])
+    response = client.put(f"/api/chapters/{chapter['id']}/script-view/assignments", json={
+        "base_revision_id": view["base_revision_id"],
+        "assignments": [{"span_ids": [span["id"]], **fields}],
+    })
+    assert response.status_code == 200, response.text
+
+
+def test_a_line_sent_as_unresolved_shows_as_unsure_without_any_dialogue_tag(client, chapter):
+    _mark(client, chapter, "The door creaked", basis="empty", needs_review=True)
+
+    data = _suggestions(client, chapter)
+
+    line = _by_quote(data)["The door creaked."]
+    assert (line["name"], line["basis"], line["needs_review"]) == (None, "", True)
+    assert _accept(client, chapter, [line["id"]]).json()["applied"] == 0
+
+    assert _choose(client, chapter, line, {"name": "Marcus"}).json()["applied"] == 1
+    assert ("The door creaked.", "Marcus") in _rows(chapter)
+
+
+def test_a_tagged_line_sent_as_unresolved_stays_unsure(client, chapter):
+    _mark(client, chapter, "Who goes there", basis="ai", needs_review=True)
+
+    line = _by_quote(_suggestions(client, chapter))["\u201cWho goes there?\u201d"]
+
+    assert (line["name"], line["needs_review"]) == ("Marcus", True)
+
+
+def test_a_line_a_person_decided_is_not_offered_again(client, chapter):
+    _mark(client, chapter, "Who goes there", basis="you")
+
+    assert "\u201cWho goes there?\u201d" not in _by_quote(_suggestions(client, chapter))

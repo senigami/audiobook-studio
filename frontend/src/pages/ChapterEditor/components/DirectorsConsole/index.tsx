@@ -237,11 +237,11 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   }, [isMobile, modeTools, pendingToolId, requestSwitch]);
 
   // Every mode works at phone width (M3: a bottom mode bar). A utility tool
-  // has no place there, so phone width (or developer mode turning off) lands
-  // on Cast. The guard is bypassed: that tool's controls are leaving.
+  // not built for it has no place there, so phone width (or developer mode
+  // turning off) lands on Cast. The guard is bypassed: that tool's controls are leaving.
   useEffect(() => {
     const isUtility = !modeTools.some((tool) => tool.id === activeToolId);
-    if (!isUtility || (!isMobile && tools.some((tool) => tool.id === activeToolId))) return;
+    if (!isUtility || tools.some((tool) => tool.id === activeToolId && (!isMobile || tool.phone))) return;
     const fallback = modeTools.find((tool) => tool.id === HOME_TOOL_ID)?.id ?? modeTools[0]?.id;
     if (fallback) setActiveToolId(fallback);
     setDirtyState({ isDirty: false });
@@ -353,9 +353,10 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   if (lexicon) {
     overflowEntries.push({ kind: 'check', id: 'lexicon', label: 'Pronunciation', checked: lexiconOpen, onSelect: () => setLexiconOpen((open) => !open) });
   }
-  if (!isMobile && utilityTools.length > 0) {
+  const offeredTools = utilityTools.filter((tool) => !isMobile || tool.phone);
+  if (offeredTools.length > 0) {
     overflowEntries.push({ kind: 'separator', id: 'sep-tools' }, { kind: 'heading', id: 'tools-heading', label: 'Tools' });
-    utilityTools.forEach((tool) => {
+    offeredTools.forEach((tool) => {
       overflowEntries.push({ kind: 'item', id: `tool-${tool.id}`, label: tool.label, icon: TOOL_ICONS[tool.id], onSelect: () => requestSwitch(tool.id) });
     });
   }

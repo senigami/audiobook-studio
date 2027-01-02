@@ -30,4 +30,6 @@ export interface DirectorsTool {
    * overflow menu. Defaults to `'mode'`.
    */
   group?: 'mode' | 'tool';
+  /** A utility tool that also works at phone width, listed in More there. */
+  phone?: boolean;
 }

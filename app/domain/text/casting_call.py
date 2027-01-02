@@ -2,8 +2,9 @@
 
 Deterministic and local: no model, no network. A quotation gets a speaker only
 when a dialogue tag beside it names one ("said Marcus", "Marcus said"), or,
-marked unsure, when the tag is a pronoun ("she said") and someone was named
-earlier. Everything returned is a suggestion; nothing here writes anything.
+marked as needing review, when the tag is a pronoun ("she said") and someone was
+named earlier. A line another app sent as unsettled is listed too, named or not.
+Everything returned is a suggestion; nothing here writes anything.
 """
 
 from __future__ import annotations
@@ -13,10 +14,10 @@ import re
 from dataclasses import dataclass
 from typing import Sequence
 
-CASTING_CALL_VERSION = 1
+CASTING_CALL_VERSION = 2
 
-BASIS_SAID_NAME = "said_name"
-BASIS_NAME_SAID = "name_said"
+# The words name the speaker, or only say "he" or "she" (#810).
+BASIS_TEXT = "text"
 BASIS_PRONOUN = "pronoun"
 
 # A quotation left open runs on into the next lines; a stray mark must not
@@ -50,15 +51,15 @@ _NOT_NAMES = frozenset(
 )
 
 _AFTER_TAGS = (
-    (re.compile(rf"^[\s,]*{_VERB}\s+{_NAME}"), BASIS_SAID_NAME),
-    (re.compile(rf"^[\s,]*{_NAME}\s+{_VERB}\b"), BASIS_NAME_SAID),
+    (re.compile(rf"^[\s,]*{_VERB}\s+{_NAME}"), BASIS_TEXT),
+    (re.compile(rf"^[\s,]*{_NAME}\s+{_VERB}\b"), BASIS_TEXT),
     (re.compile(rf"^[\s,]*{_VERB}\s+{_PRONOUN}\b"), BASIS_PRONOUN),
     (re.compile(rf"^[\s,]*{_PRONOUN}\s+{_VERB}\b"), BASIS_PRONOUN),
 )
 # A tag before a quotation leads into it with a comma or a colon.
 _BEFORE_TAGS = (
-    (re.compile(rf"\b{_VERB}\s+{_NAME}\s*[,:]\s*$"), BASIS_SAID_NAME),
-    (re.compile(rf"{_NAME}\s+{_VERB}\s*[,:]\s*$"), BASIS_NAME_SAID),
+    (re.compile(rf"\b{_VERB}\s+{_NAME}\s*[,:]\s*$"), BASIS_TEXT),
+    (re.compile(rf"{_NAME}\s+{_VERB}\s*[,:]\s*$"), BASIS_TEXT),
     (re.compile(rf"\b{_VERB}\s+{_PRONOUN}\s*[,:]\s*$"), BASIS_PRONOUN),
     (re.compile(rf"\b{_PRONOUN}\s+{_VERB}\s*[,:]\s*$"), BASIS_PRONOUN),
 )
@@ -74,6 +75,9 @@ class CastingLine:
     assigned: bool = False
     # Read by the audiobook; a stage direction is not.
     spoken: bool = True
+    # Stored as unsettled, with how it was decided so far.
+    needs_review: bool = False
+    basis: str = ""
 
 
 @dataclass(frozen=True)
@@ -83,9 +87,13 @@ class CastingSuggestion:
     start: int
     end: int
     quote: str
-    name: str
+    # None when the line is unsettled and no dialogue tag names anyone.
+    name: str | None
     basis: str
-    unsure: bool
+    # Shown to the person and never accepted unless they choose a speaker.
+    needs_review: bool
+    # The word the tag used, when it was a pronoun.
+    pronoun: str = ""
 
     @property
     def id(self) -> str:
@@ -146,17 +154,17 @@ def _clean_name(raw: str) -> str | None:
     return name or None
 
 
-def _read_tag(text: str, patterns) -> tuple[str | None, str] | None:
-    """(name or None for a pronoun, basis) for the first tag pattern that fits."""
+def _read_tag(text: str, patterns) -> tuple[str | None, str, str] | None:
+    """(name or None for a pronoun, basis, pronoun) for the first tag pattern that fits."""
     for pattern, basis in patterns:
         match = pattern.search(text)
         if not match:
             continue
         if basis == BASIS_PRONOUN:
-            return None, basis
+            return None, basis, match.group("pronoun").lower()
         name = _clean_name(match.group("name"))
         if name:
-            return name, basis
+            return name, basis, ""
     return None
 
 
@@ -212,7 +220,7 @@ def suggest_cast(lines: Sequence[CastingLine]) -> list[CastingSuggestion]:
             or _read_tag(_narration_before(lines, quotes, number), _BEFORE_TAGS)
         if tag is None:
             continue
-        name, basis = tag
+        name, basis, pronoun = tag
         if name is None:
             # A pronoun names nobody: fall back to whoever was last named.
             name = last_named
@@ -226,17 +234,37 @@ def suggest_cast(lines: Sequence[CastingLine]) -> list[CastingSuggestion]:
                 continue
             suggestions.append(CastingSuggestion(
                 line_id=line.id, start=start, end=end, quote=line.text[start:end].strip(),
-                name=name, basis=basis, unsure=basis == BASIS_PRONOUN,
+                name=name, basis=basis, needs_review=line.needs_review or basis == BASIS_PRONOUN,
+                pronoun=pronoun,
             ))
-    return suggestions
+    return _with_unsettled_lines(lines, suggestions)
 
 
-def match_character(name: str, characters: Sequence[dict]) -> dict | None:
+def _with_unsettled_lines(
+    lines: Sequence[CastingLine], suggestions: list[CastingSuggestion]
+) -> list[CastingSuggestion]:
+    """Add each stored unsettled line no tag was read for, whole and unnamed."""
+    found = {suggestion.line_id for suggestion in suggestions}
+    for line in lines:
+        text = line.text.strip()
+        if not (line.needs_review and line.spoken and not line.assigned and text) or line.id in found:
+            continue
+        start = line.text.index(text)
+        suggestions.append(CastingSuggestion(
+            line_id=line.id, start=start, end=start + len(text), quote=text,
+            name=None, basis=line.basis, needs_review=True,
+        ))
+    order = {line.id: index for index, line in enumerate(lines)}
+    return sorted(suggestions, key=lambda s: (order[s.line_id], s.start))
+
+
+def match_character(name: str, characters: Sequence[dict], *, partial: bool = True) -> dict | None:
     """The existing character a suggested name means, or None for a new one.
 
     An exact match on a name or alias wins. Otherwise one word of a single
     character's name ("Marcus" for "Marcus Reed") is enough; two characters
-    sharing that word match neither.
+    sharing that word match neither. ``partial=False`` is for a name a person
+    typed, which means exactly that name.
     """
     wanted = name.casefold()
 
@@ -254,8 +282,10 @@ def match_character(name: str, characters: Sequence[dict]) -> dict | None:
     for character in characters:
         if wanted in names_of(character):
             return character
-    partial = [
+    if not partial:
+        return None
+    sharing = [
         character for character in characters
         if any(wanted in known.split() for known in names_of(character))
     ]
-    return partial[0] if len(partial) == 1 else None
+    return sharing[0] if len(sharing) == 1 else None

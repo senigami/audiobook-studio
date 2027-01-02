@@ -1029,41 +1029,147 @@
   align-self: stretch;
 }
 
-/* Casting Call: the suggested cast as inset lists, one per character. */
+/* Casting Call: suggested speakers marked on the chapter text. Speaker colour
+   comes in as --speaker; names travel with it, so colour is never the only cue. */
 .casting-call {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  max-width: 62ch;
-  margin: 0 auto;
-  padding: var(--space-4) var(--space-3) var(--space-8);
-  /* A list of choices, not the manuscript: the canvas's reading face stays on the quotations only. */
-  font-family: var(--font-ui, system-ui, sans-serif);
+  position: relative;
 }
 
-.casting-call__intro {
-  margin: 0;
+.casting-call__note {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-ui, system-ui, sans-serif);
   font-size: var(--type-callout);
   color: var(--text-muted);
 }
 
-.casting-call__row {
+.casting-quote {
+  --speaker: var(--action-primary);
+  border-radius: var(--radius-compact);
+  padding: 2px 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background: color-mix(in srgb, var(--speaker) 20%, transparent);
   cursor: pointer;
 }
 
-.casting-call__row--line {
-  padding-left: var(--space-8);
+[data-theme='dark'] .casting-quote {
+  background: color-mix(in srgb, var(--speaker) 34%, transparent);
 }
 
-.casting-call__row .inset-nav-row__sub,
-.casting-call__quote {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.casting-quote--unsure,
+[data-theme='dark'] .casting-quote--unsure {
+  background: transparent;
+  outline: 2px dashed var(--speaker);
+  outline-offset: -1px;
 }
 
-.casting-call__quote {
-  font-family: var(--font-reading);
-  font-weight: 400;
+.casting-quote--none,
+[data-theme='dark'] .casting-quote--none {
+  background: transparent;
+  text-decoration: underline dotted var(--text-muted);
+  text-underline-offset: 0.25em;
+}
+
+.casting-quote--open,
+.casting-quote:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 1px;
+}
+
+.casting-quote__flag {
+  margin-left: var(--space-1);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-micro);
+  font-weight: 600;
+  color: var(--warning-text);
+}
+
+.casting-choices {
+  position: absolute;
+  z-index: var(--z-sticky);
+  box-sizing: border-box;
+  width: min(340px, 100%);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card, 14px);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-callout);
+  line-height: 1.45;
+}
+
+.casting-choices__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.casting-choices__hint {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--type-caption);
+  color: var(--text-secondary);
+}
+
+.casting-choices__row,
+.casting-choices__cast,
+.casting-choices__new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.casting-choices__other {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--hairline);
+}
+
+.casting-choices__cast {
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.casting-choice {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--action-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.casting-choice:hover:not(:disabled) {
+  background: var(--glass-hover);
+}
+
+.casting-choice--first,
+.casting-choice--first:hover:not(:disabled) {
+  background: var(--action-primary);
+  color: var(--text-on-accent, #fff);
+}
+
+.casting-choice:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.casting-choices__field {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
 }
 
 .casting-call__inspector {
@@ -1073,6 +1179,50 @@
   padding: var(--space-3) 0;
 }
 
+.casting-call__speakers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card, 14px);
+  background: var(--surface);
+}
+
+.casting-call__speakers li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--hairline);
+}
+
+.casting-call__speakers li:first-child {
+  border-top: none;
+}
+
+.casting-call__speakers i {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-round);
+  background: var(--warning-text);
+}
+
+.casting-call__speakers span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.casting-call__speakers small {
+  color: var(--text-secondary);
+}
+
 .casting-call__accept {
   align-self: stretch;
+}
+
+.casting-call__next {
+  justify-content: center;
 }

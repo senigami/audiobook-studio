@@ -17,7 +17,27 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["casting-call"])
 
 MAX_ACCEPTED = 2000
+MAX_NAME_CHARS = 80
 CHANGED_MESSAGE = "The chapter changed while you were choosing. Look at the suggestions again."
+
+
+def _read_choices(value) -> dict[str, dict[str, str]]:
+    """``{suggestion id: {"character_id": ...} or {"name": ...}}``, or a 400."""
+    bad = HTTPException(status_code=400, detail="A chosen speaker needs a cast member or a name of 80 characters or less.")
+    if value is None:
+        return {}
+    if not isinstance(value, dict) or len(value) > MAX_ACCEPTED:
+        raise bad
+    choices = {}
+    for suggestion_id, choice in value.items():
+        if not isinstance(choice, dict) or len(choice) != 1:
+            raise bad
+        key, chosen = next(iter(choice.items()))
+        chosen = chosen.strip() if isinstance(chosen, str) else ""
+        if key not in ("character_id", "name") or not chosen or len(chosen) > MAX_NAME_CHARS:
+            raise bad
+        choices[suggestion_id] = {key: chosen}
+    return choices
 
 
 @router.get("/chapters/{chapter_id}/casting-suggestions")
@@ -36,8 +56,9 @@ async def api_accept_casting_suggestions(chapter_id: str, request: Request):
         raise HTTPException(status_code=400, detail="Choose at least one suggestion to accept.")
     if len(ids) > MAX_ACCEPTED:
         raise HTTPException(status_code=400, detail=f"At most {MAX_ACCEPTED} suggestions can be accepted at once.")
+    choices = _read_choices(body.get("choices"))
     try:
-        result = casting_call.accept_casting_suggestions(chapter_id, ids)
+        result = casting_call.accept_casting_suggestions(chapter_id, ids, choices)
     except KeyError:
         raise HTTPException(status_code=404, detail="Chapter not found.") from None
     except (RevisionMismatch, ContiguityViolation):

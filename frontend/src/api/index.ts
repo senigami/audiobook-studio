@@ -145,6 +145,15 @@ export interface ChapterNote {
   rerender_requested_at: number | null;
 }
 
+/** A speaker Casting Call offers: a cast member, or a name not in the cast yet. */
+export interface CastingSpeaker {
+  name: string;
+  character_id: string | null;
+}
+
+/** What the person picked for a suggestion, as the accept route takes it. */
+export type CastingChoice = { character_id: string } | { name: string };
+
 /** Casting Call's read of a chapter: who the dialogue tags say is speaking. Suggestions only. */
 export interface CastingSuggestions {
   version: number;
@@ -155,10 +164,14 @@ export interface CastingSuggestions {
     start_offset: number;
     end_offset: number;
     quote: string;
-    name: string;
-    basis: 'said_name' | 'name_said' | 'pronoun';
-    /** A pronoun tag: the name is a guess from who was named last. */
-    unsure: boolean;
+    /** Null when the line is unsettled and no tag names anyone. */
+    name: string | null;
+    basis: 'you' | 'text' | 'ai' | 'pronoun' | '';
+    /** A guess or an unsettled line: never accepted unless a speaker is chosen. */
+    needs_review: boolean;
+    /** The word the tag used, when it was a pronoun. */
+    pronoun: string;
+    likely: CastingSpeaker[];
   }>;
 }
 
@@ -247,11 +260,11 @@ export const api = {
     const data = await parseApiResponse(res);
     return { version: data.version, characters: data.characters ?? [], lines: data.lines ?? [] };
   },
-  acceptCastingSuggestions: async (chapterId: string, suggestionIds: string[]): Promise<{ applied: number; skipped: number; created_characters: string[] }> => {
+  acceptCastingSuggestions: async (chapterId: string, suggestionIds: string[], choices: Record<string, CastingChoice> = {}): Promise<{ applied: number; skipped: number; created_characters: string[] }> => {
     const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/casting-suggestions/accept`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ suggestion_ids: suggestionIds }),
+      body: JSON.stringify({ suggestion_ids: suggestionIds, choices }),
     });
     const data = await parseApiResponse(res);
     return { applied: data.applied ?? 0, skipped: data.skipped ?? 0, created_characters: data.created_characters ?? [] };

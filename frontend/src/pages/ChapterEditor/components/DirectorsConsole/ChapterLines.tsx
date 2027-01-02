@@ -31,6 +31,10 @@ export interface ChapterLinesProps {
   /** Receives each line's element, for scrolling the playing line into view. */
   registerLine?: (spanId: string, el: HTMLElement | null) => void;
   testId?: string;
+  /** Replaces a line's words, e.g. Casting Call's marked quotations. */
+  renderText?: (span: ScriptSpan) => React.ReactNode;
+  /** An extra class for a line, e.g. Listen's noted lines. */
+  lineClassName?: (span: ScriptSpan) => string;
 }
 
 /**
@@ -59,6 +63,8 @@ export const ChapterLines: React.FC<ChapterLinesProps> = ({
   onFocusLine,
   registerLine,
   testId = 'chapter-lines',
+  renderText,
+  lineClassName,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const spanById = useMemo(() => new Map(script.spans.map((span) => [span.id, span])), [script.spans]);
@@ -124,6 +130,7 @@ export const ChapterLines: React.FC<ChapterLinesProps> = ({
       !stage && char?.color ? 'chapter-lines__line--voiced' : '',
       item ? 'chapter-lines__line--navigable' : '',
       playing ? 'chapter-lines__line--playing' : '',
+      lineClassName?.(span) ?? '',
     ].filter(Boolean).join(' ');
     const style = char?.color ? ({ '--line-accent': char.color } as React.CSSProperties) : undefined;
 
@@ -157,7 +164,7 @@ export const ChapterLines: React.FC<ChapterLinesProps> = ({
         })}
       >
         {cue && <span className="chapter-lines__cue">{formatCueDisplay(cue)}</span>}
-        <span className="chapter-lines__text">{span.text}</span>
+        <span className="chapter-lines__text">{renderText ? renderText(span) : span.text}</span>
         {renderTrailing?.(span)}
       </span>
     );
