@@ -490,11 +490,12 @@ def _load_optional_json(path: Path) -> dict[str, Any]:
     return data
 
 
-def _unmet_requirement(line: str) -> str | None:
+def _unmet_requirement(line: str, *, strict: bool, plugin: str) -> str | None:
     """The part of one requirement line this environment does not meet, or None.
 
-    Honours environment markers and version specifiers. A line ``packaging``
-    cannot read is judged by package name alone.
+    Honours environment markers. A version outside the specifier is unmet only
+    when ``strict``; otherwise it is logged. A line ``packaging`` cannot read is
+    judged by package name alone.
     """
     import importlib.metadata  # noqa: PLC0415
 
@@ -530,17 +531,19 @@ def _unmet_requirement(line: str) -> str | None:
         except InvalidVersion:
             return None
         if not specifier.contains(version, prereleases=True):
-            return f"{name}{specifier}"
+            if strict:
+                return f"{name}{specifier}"
+            logger.warning("%s asks for %s%s, but %s is installed", plugin, name, specifier, version)
     return None
 
 
 def _check_dependencies(plugin_dir: Path, *, strict: bool = False) -> tuple[bool, list[str]]:
-    """Check whether the packages in requirements.txt are installed at a version it allows.
+    """Check whether the packages in requirements.txt are installed.
 
     Args:
         plugin_dir: Plugin folder path.
-        strict: A requirements file that cannot be read counts as unmet (the
-            update path); otherwise it is ignored so the plugin keeps loading.
+        strict: The update path: a version outside the stated range or a file
+            that cannot be read counts as unmet. At load both let the plugin load.
 
     Returns:
         tuple[bool, list[str]]: (satisfied, missing_list)
@@ -557,7 +560,7 @@ def _check_dependencies(plugin_dir: Path, *, strict: bool = False) -> tuple[bool
             # Skip comments, empty lines, links, and pip flags.
             if not line or line.startswith(("#", "-", "http://", "https://")):
                 continue
-            unmet = _unmet_requirement(line)
+            unmet = _unmet_requirement(line, strict=strict, plugin=plugin_dir.name)
             if unmet:
                 missing.append(unmet)
     except Exception as exc:

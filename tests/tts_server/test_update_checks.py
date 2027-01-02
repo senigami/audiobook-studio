@@ -43,7 +43,7 @@ def test_requirements_that_are_met_or_do_not_apply_pass(tmp_path, installed_2_0,
 
 
 def test_a_version_outside_the_specifier_is_unmet(tmp_path, installed_2_0):
-    assert _check(tmp_path, "somepkg>=3.0") == (False, ["somepkg>=3.0"])
+    assert _check(tmp_path, "somepkg>=3.0", strict=True) == (False, ["somepkg>=3.0"])
 
 
 def test_an_unreadable_file_refuses_an_update_but_does_not_stop_a_load(tmp_path):
@@ -51,3 +51,16 @@ def test_an_unreadable_file_refuses_an_update_but_does_not_stop_a_load(tmp_path)
 
     assert _check_dependencies(tmp_path) == (True, [])
     assert _check_dependencies(tmp_path, strict=True) == (False, ["requirements.txt"])
+
+
+def test_at_load_a_version_outside_the_range_is_a_warning_and_not_a_block(tmp_path, caplog):
+    import importlib.metadata
+
+    (tmp_path / "requirements.txt").write_text("packaging<1\n", encoding="utf-8")
+
+    with caplog.at_level("WARNING", logger="app.tts_server.plugin_manifest"):
+        assert _check_dependencies(tmp_path) == (True, [])
+
+    assert "packaging<1" in caplog.text
+    assert importlib.metadata.version("packaging") in caplog.text
+    assert _check_dependencies(tmp_path, strict=True) == (False, ["packaging<1"])
