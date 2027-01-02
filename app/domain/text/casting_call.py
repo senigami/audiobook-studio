@@ -37,7 +37,7 @@ _SPEECH_VERBS = (
 _VERB = r"(?:%s)" % "|".join(_SPEECH_VERBS)
 _TITLE = r"(?:(?:Mr|Mrs|Ms|Miss|Dr|Sir|Lady|Lord|Captain|Professor|Aunt|Uncle)\.?\s+)"
 _LETTERS = r"A-Za-z\u00C0-\u024F"
-_WORD = rf"[A-Z][{_LETTERS}'\u2019-]*"
+_WORD = rf"[A-Z\u00C0-\u00D6\u00D8-\u00DE][{_LETTERS}'\u2019-]*"
 # A name starts a word: without the look-behind a search retries from every
 # letter of a long run, which takes quadratic time.
 _NAME = rf"(?P<name>(?<![{_LETTERS}'\u2019-]){_TITLE}?{_WORD}(?:\s+{_WORD}){{0,2}})"

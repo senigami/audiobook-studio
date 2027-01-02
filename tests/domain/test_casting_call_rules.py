@@ -131,3 +131,9 @@ def test_a_name_is_only_read_from_the_start_of_a_word():
 
 def test_a_possessive_after_the_verb_names_nobody():
     assert _found(_lines("\u201cStop,\u201d said Marcus\u2019s brother.")) == []
+
+
+def test_a_name_may_start_with_an_accented_capital():
+    assert _found(_lines("\u201cStop,\u201d said \u00c9lise.")) == [
+        ("l1", "\u201cStop,\u201d", "\u00c9lise", "said_name", False),
+    ]
