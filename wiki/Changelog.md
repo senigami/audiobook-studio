@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2027-01-02 (third pass on the release review fixes)
+
+- **An engine no longer stops working because an installed package is a little older or newer than it asks for.** Studio writes a warning to the log; updating the engine is still refused.
+- **Updating and removing engines works when the engine folder holds read-only files,** as it does on Windows.
+- **A half-deleted copy of an old engine version is never put back.**
+- **Accepting a large Casting Call no longer freezes the rest of Studio** while it saves.
+- **If resuming interrupted jobs fails part way, only the ones not yet started are asked about again.**
+
 ### [Fixed] - 2027-01-02 (second pass on the release review fixes)
 
 - **Closing Studio part way through undoing a failed engine update no longer loses the engine.**

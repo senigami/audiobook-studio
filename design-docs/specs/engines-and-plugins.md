@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.34.1
+spec_version: 1.34.2
 updated: 2027-01-02
 status: active
 sources:
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.34.2 | 2027-01-02 | **A version outside a requirement's range blocks updates only; plugin folders with read-only files delete.** At load it is a logged warning and the engine stays ready. Every plugin folder delete clears read-only flags. A backup that cannot be deleted no longer blocks the next update, and a backup without `manifest.json` is deleted, never put in place. |
 | 1.34.1 | 2027-01-02 | **A bad plugin folder is renamed away before it is deleted; a failed keyed call logs no vendor text.** Rollback and startup recovery move the new folder to a `.preview_<hex>` scratch name, put the backup in place, then delete. A linked backup is unlinked, never followed. Voice listing and `check_env` failures log the exception type, HTTP status and correlation id only. |
 | 1.34.0 | 2027-01-02 | **Safer plugin updates.** Any error after the engine is unlisted puts the old folder back, loaded and listed; a new install is marked unverified until it loads; updates honour the entry's `platforms`, requirement version specifiers and markers, and must hold the promised, newer version. |
 | 1.33.0 | 2027-01-01 | **Mac voices is in the official registry (#805).** `tts_macvoices` "Mac voices (Beta)", macOS only, `min_studio` 2.1.0, pinned to its 1.0.0 commit. `min_studio` on a shipped entry does not hide it; it keeps an older Studio that downloads the list from taking it. |
@@ -346,8 +347,15 @@ treated as a prerequisite for the release registry or pasted-URL install path.
 An `.update_backup_<folder>` directory left by an interrupted update is resolved before
 plugins load (and again in the same sweep): when the plugin folder has no `manifest.json`, or
 still carries the `.studio_unverified` marker (it never loaded), the backup is renamed back;
-otherwise the backup is deleted. A backup without a `manifest.json` is never swapped in.
+otherwise the backup is deleted. A backup without a `manifest.json` is never swapped in, even when the
+plugin folder is gone; it is deleted as what a cut-short delete leaves.
 A backup that is a symlink is unlinked, and what it points at is left alone.
+
+Plugin, backup and scratch folders (update, install, startup recovery, uninstall) are all deleted by
+`plugin_staging.delete_tree`, which clears a read-only flag and retries (Windows refuses to delete git's
+read-only object files). It changes no permission outside the folder and follows no link. A backup is
+renamed to a `.preview_<hex>` scratch name before it is deleted, so one that cannot be deleted does not
+block the next update; startup sweeps it.
 
 ### Official registry file
 
@@ -433,7 +441,8 @@ synthesis is running (409). It stages the pinned commit exactly as an install do
 refuses a checkout whose manifest names another engine (400), one whose version is not the
 promised `version` (sent with the request) or is not above the installed one (409), and one whose
 requirements are not already satisfied (409; environment markers and version specifiers count, and a
-requirements file that cannot be read refuses): new packages are only installed through
+requirements file that cannot be read refuses. At load a version outside its range is only a logged
+warning naming package, range and installed version): new packages are only installed through
 the reviewed install dialog, so such an update means uninstall and add again. It then
 shuts the old engine down, renames its folder to `.update_backup_<folder>`, renames the
 staged checkout into place and loads it. The staged folder carries `.studio_unverified`,

@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.34.2
+spec_version: 1.34.3
 updated: 2027-01-02
 status: active
 sources:
@@ -37,6 +37,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.34.3 | 2027-01-02 | **A requirement's version range blocks an update, not a load.** An installed version outside the range is logged at load and the engine stays ready. |
 | 1.34.2 | 2027-01-02 | **A plugin update skips the package check for `dependency_check: "external"`**, as the loader does, so such an engine is no longer refused for packages that belong to its own environment. |
 | 1.34.1 | 2027-01-02 | **A failed `account_usage` lookup logs only the exception type, HTTP status and correlation id**, never the engine's text or a traceback. |
 | 1.34.0 | 2027-01-01 | **SDK 1.9: `AccountUsage.period_starts_at` (#806).** Optional Unix time the current allowance period began, so the host can show where today falls between it and `resets_at`. An engine sets it only from a period length its service states, never a guess. The TTS Server drops it unless `resets_at` is present and later. Additive, answer `version` stays 1: an engine that leaves it out is unaffected; a plugin that sets it declares `sdk_version` `"1.9"` and `min_studio` of the first Studio that ships it (2.1.0). |
@@ -499,8 +500,9 @@ A manifest MAY carry a top-level `dependency_check` string, valid values
 explicitly is accepted but has no effect): the TTS Server checks every
 package in the plugin's `requirements.txt` against its OWN interpreter (the
 server venv) via `importlib.metadata`, and gates the engine `needs_setup` if
-any are missing. An engine update runs the same check on the staged version and is
-refused when a package is missing.
+any are missing. An installed version outside a line's range is logged at load and
+gates nothing. An engine update runs the check on the staged version and is refused when a
+package is missing or outside its range.
 
 `"external"` opts a plugin out of that check entirely (at load and on update) — for an engine whose
 heavy inference deps are installed into a separate, plugin-managed
