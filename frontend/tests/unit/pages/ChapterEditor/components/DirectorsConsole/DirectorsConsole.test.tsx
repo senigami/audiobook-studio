@@ -267,7 +267,8 @@ describe('DirectorsConsole workspace', () => {
         expect(within(menu).getByRole('menuitem', { name: label })).toBeInTheDocument();
       }
       expect(within(menu).getByRole('menuitemcheckbox', { name: 'Pronunciation' })).toBeInTheDocument();
-      for (const label of ['Casting Call', 'Script Supervisor', 'Plugin']) {
+      expect(within(menu).getByRole('menuitem', { name: 'Casting Call' })).toBeInTheDocument();
+      for (const label of ['Script Supervisor', 'Plugin']) {
         expect(within(menu).queryByRole('menuitem', { name: label })).not.toBeInTheDocument();
       }
 
@@ -359,10 +360,10 @@ describe('DirectorsConsole workspace', () => {
       const user = userEvent.setup();
       renderConsole();
       const menu = await openMenu(user, 'More');
-      for (const label of ['Casting Call', 'Script Supervisor', 'Plugin']) {
+      for (const label of ['Script Supervisor', 'Plugin']) {
         expect(within(menu).getByRole('menuitem', { name: label })).toBeInTheDocument();
       }
-      await user.click(within(menu).getByRole('menuitem', { name: 'Casting Call' }));
+      await user.click(within(menu).getByRole('menuitem', { name: 'Script Supervisor' }));
       expect(screen.getByRole('tabpanel')).toHaveTextContent('Coming soon');
       setDevModeEnabled(false);
     });

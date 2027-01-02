@@ -4,7 +4,8 @@ import { BoothTool } from './BoothTool';
 import { ReviseTool } from './ReviseTool';
 import { WriteTool } from './WriteTool';
 import { AuditionTool } from './AuditionTool';
-import { CastingCallPlaceholder, ScriptSupervisorPlaceholder, PluginPlaceholder } from './placeholders';
+import { CastingCallTool } from './CastingCallTool';
+import { ScriptSupervisorPlaceholder, PluginPlaceholder } from './placeholders';
 
 /**
  * The chapter workspace's tool registry. Mode entries (group "mode") become
@@ -21,7 +22,7 @@ export const directorsConsoleTools: DirectorsTool[] = [
   { ...ReviseTool, shortcut: 'E', group: 'mode', description: 'Revise: fix one line, other audio untouched' },
   { ...WriteTool, shortcut: 'W', group: 'mode' },
   AuditionTool,
-  CastingCallPlaceholder,
+  CastingCallTool,
   ScriptSupervisorPlaceholder,
   PluginPlaceholder
 ];

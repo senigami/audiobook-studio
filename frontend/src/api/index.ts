@@ -144,6 +144,23 @@ export interface ChapterNote {
   rerender_requested_at: number | null;
 }
 
+/** Casting Call's read of a chapter: who the dialogue tags say is speaking. Suggestions only. */
+export interface CastingSuggestions {
+  version: number;
+  characters: Array<{ name: string; character_id: string | null; line_count: number; unsure_count: number }>;
+  lines: Array<{
+    id: string;
+    segment_id: string;
+    start_offset: number;
+    end_offset: number;
+    quote: string;
+    name: string;
+    basis: 'said_name' | 'name_said' | 'pronoun';
+    /** A pronoun tag: the name is a guess from who was named last. */
+    unsure: boolean;
+  }>;
+}
+
 /** One scratch render started by an audition. */
 export interface AuditionResult {
   voice: string;
@@ -223,6 +240,20 @@ export const api = {
   rerenderChapterNote: async (chapterId: string, noteId: string): Promise<ChapterNote> => {
     const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/notes/${encodeURIComponent(noteId)}/rerender`, { method: 'POST' });
     return (await parseApiResponse(res)).note;
+  },
+  fetchCastingSuggestions: async (chapterId: string): Promise<CastingSuggestions> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/casting-suggestions`, { cache: 'no-store' });
+    const data = await parseApiResponse(res);
+    return { version: data.version, characters: data.characters ?? [], lines: data.lines ?? [] };
+  },
+  acceptCastingSuggestions: async (chapterId: string, suggestionIds: string[]): Promise<{ applied: number; skipped: number; created_characters: string[] }> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/casting-suggestions/accept`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ suggestion_ids: suggestionIds }),
+    });
+    const data = await parseApiResponse(res);
+    return { applied: data.applied ?? 0, skipped: data.skipped ?? 0, created_characters: data.created_characters ?? [] };
   },
   auditionLine: async (text: string, voices: string[], allowCloud: boolean): Promise<AuditionAnswer> => {
     const res = await fetch('/api/audition', {

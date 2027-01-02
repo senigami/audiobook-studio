@@ -70,6 +70,10 @@ export const createSampleServer = () => {
     if (path === '/api/processing_queue/interrupted') return { status: 200, body: { jobs: [] } };
     // The sample books carry no listening notes.
     if (/^\/api\/chapters\/[^/]+\/notes$/.test(path)) return { status: 200, body: { version: 1, notes: [] } };
+    // Casting Call reads a live chapter; the tour has none to read.
+    if (/^\/api\/chapters\/[^/]+\/casting-suggestions$/.test(path)) {
+      return { status: 200, body: { version: 1, characters: [], lines: [] } };
+    }
     // Recorded as the real server answers while outside access is off.
     if (path === '/api/v1/tts/engines') return { status: 403, body: answers[path] };
     if (path in answers) return { status: 200, body: answers[path] };

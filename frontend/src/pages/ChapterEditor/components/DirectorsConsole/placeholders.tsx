@@ -1,5 +1,5 @@
 import React from 'react';
-import { Radar, ClipboardList, Puzzle } from 'lucide-react';
+import { ClipboardList, Puzzle } from 'lucide-react';
 import type { DirectorsTool } from './types';
 import { ToolStub } from './ToolStub';
 
@@ -10,17 +10,6 @@ import { ToolStub } from './ToolStub';
  * the real tools, but have no functionality and no dedicated folder yet —
  * a future task promotes one of these into its own tool module.
  */
-
-const CastingCallBody: React.FC = () => <ToolStub icon={Radar} label="Casting Call" />;
-
-export const CastingCallPlaceholder: DirectorsTool = {
-  id: 'casting-call',
-  label: 'Casting Call',
-  icon: Radar,
-  component: CastingCallBody,
-  demoPlaceholder: true,
-  group: 'tool'
-};
 
 const ScriptSupervisorBody: React.FC = () => <ToolStub icon={ClipboardList} label="Script Supervisor" />;
 

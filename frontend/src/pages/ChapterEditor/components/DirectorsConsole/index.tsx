@@ -138,7 +138,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     setOpenChapter(chapterId ?? null);
     return () => setOpenChapter(null);
   }, [chapterId]);
-  // Placeholder tools (Casting Call, Script Supervisor, Plugin) do nothing
+  // Placeholder tools (Script Supervisor, Plugin) do nothing
   // yet, so they exist only in developer mode (the devMode convention).
   const tools = useMemo(
     () => directorsConsoleTools.filter((tool) => devMode || !tool.demoPlaceholder),

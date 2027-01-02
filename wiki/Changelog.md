@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (casting call)
+
+- **Casting Call.** In a chapter, **...** then **Casting Call** reads the dialogue tags ("said Marcus", "Jane replied") and suggests who is speaking each quotation, grouped by character. Tick the ones you agree with and press **Accept**; nothing is assigned before that, and lines you already cast are never changed. A guess from "he said" or "she said" is marked **Unsure** and starts unticked. It works on your computer by rules alone, with no AI model and nothing sent anywhere.
+
 ### [Added] - 2027-01-01 (listening notes)
 
 - **Notes keep their line and time, and can render a line again.** A note written in **Listen** is now saved with the book instead of in the browser, with the line it is about and the time in the audio. Each note has **Render again**, which sends just that line to the queue. A line can hold more than one note. Notes you wrote before move over by themselves the first time you open the chapter in Listen.

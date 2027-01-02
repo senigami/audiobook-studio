@@ -1028,3 +1028,48 @@
 .audition-tool__start {
   align-self: stretch;
 }
+
+/* Casting Call: the suggested cast as inset lists, one per character. */
+.casting-call {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 62ch;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-3) var(--space-8);
+}
+
+.casting-call__intro {
+  margin: 0;
+  font-size: var(--type-callout);
+  color: var(--text-muted);
+}
+
+.casting-call__row {
+  cursor: pointer;
+}
+
+.casting-call__row--line {
+  padding-left: var(--space-8);
+}
+
+.casting-call__row .inset-nav-row__sub,
+.casting-call__quote {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.casting-call__quote {
+  font-weight: 400;
+}
+
+.casting-call__inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.casting-call__accept {
+  align-self: stretch;
+}

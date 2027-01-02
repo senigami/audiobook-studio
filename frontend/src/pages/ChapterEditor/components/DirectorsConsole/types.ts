@@ -26,7 +26,7 @@ export interface DirectorsTool {
   onModeExit?: () => void;
   /**
    * `'mode'` entries appear in the toolbar's segmented control; `'tool'`
-   * entries (Casting Call, Script Supervisor, Plugin) are listed in the
+   * entries (Audition, Casting Call, Script Supervisor, Plugin) are listed in the
    * overflow menu. Defaults to `'mode'`.
    */
   group?: 'mode' | 'tool';

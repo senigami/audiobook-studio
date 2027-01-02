@@ -147,6 +147,7 @@ export const mockBook = async (page: Page) => {
     })),
   }));
   await page.route(`**/api/chapters/${CHAPTER_ID}/notes`, route => fulfillJson(route, { version: 1, notes: [] }));
+  await page.route(`**/api/chapters/${CHAPTER_ID}/casting-suggestions`, route => fulfillJson(route, { version: 1, characters: [], lines: [] }));
   await page.route(`**/api/chapters/${CHAPTER_ID}/script-view`, route => fulfillJson(route, {
     chapter_id: CHAPTER_ID, base_revision_id: 'rev1',
     paragraphs: [{ id: 'p1', span_ids: ['s1', 's2'] }, { id: 'p2', span_ids: ['s3'] }],
