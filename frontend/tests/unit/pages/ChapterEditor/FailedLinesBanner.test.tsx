@@ -67,6 +67,14 @@ describe('FailedLinesBanner (U6 guided failure recovery)', () => {
     expect(onSwitch).toHaveBeenCalled();
   });
 
+  it('says the allowance is used up, and offers engine settings, for quota_exceeded', async () => {
+    const { onOpenEngineSettings } = renderBanner({ s0: 'quota_exceeded' });
+    expect(await screen.findByText(/This engine's allowance for this period is used up\. Wait for it to reset or upgrade your plan with the engine's service\./)).toBeInTheDocument();
+    expect(screen.queryByText(/the render did not finish/i)).toBeNull();
+    await userEvent.click(screen.getByTestId('failed-lines-engine-settings'));
+    expect(onOpenEngineSettings).toHaveBeenCalled();
+  });
+
   it('never shows raw backend text, and falls back for an unknown code', async () => {
     renderBanner({ s0: 'Traceback /Users/x' });
     expect(await screen.findByText(/the render did not finish/i)).toBeInTheDocument();
@@ -175,7 +183,7 @@ describe('FailedLinesBanner: renders in progress and bursts of updates', () => {
 
 describe('failureRecovery', () => {
   it('maps every backend code and picks the most common', () => {
-    for (const code of ['timeout', 'engine_unavailable', 'invalid_request', 'synthesis_failed']) {
+    for (const code of ['timeout', 'engine_unavailable', 'invalid_request', 'synthesis_failed', 'quota_exceeded']) {
       expect(explainFailure(code).reason).not.toMatch(/render did not finish/);
     }
     expect(dominantCode(['timeout', 'invalid_request', 'invalid_request', 'nope'])).toBe('invalid_request');

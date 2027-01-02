@@ -236,6 +236,13 @@ def test_failure_code_takes_the_last_coded_suffix():
     assert failure_code_from_message("Voice named timeout failed. [Engine: x]") is None
 
 
+def test_failure_code_knows_a_used_up_allowance():
+    from app.orchestration.failure_message import failure_code_from_message  # noqa: PLC0415
+    assert failure_code_from_message(
+        "This engine's allowance for this period is used up. (quota_exceeded, ref 0123abcd4567) [Engine: x]"
+    ) == "quota_exceeded"
+
+
 
 class _LocalSampleTask(MockTask):
     """Shaped like SampleTestTask: runs locally, task_type sample_test."""
