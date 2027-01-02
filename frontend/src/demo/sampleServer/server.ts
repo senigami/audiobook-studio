@@ -43,13 +43,20 @@ export const createSampleServer = () => {
     if (path === '/api/engines/elevenlabs/voices') {
       return { status: 200, body: { voices: STOCK_VOICES } };
     }
-    // The sample library has no render history to add up.
+    // Added up from the sample library; it has no render history for speed or voice use.
     if (path === '/api/system/insights') {
+      const projects = Object.values(answers['/api/projects'] ?? {}) as Array<{ id: string }>;
+      const chapters = projects.flatMap(project => (answers[`/api/projects/${project.id}/chapters`] ?? []) as Array<Record<string, any>>);
+      const done = chapters.filter(chapter => chapter.audio_status === 'done');
+      const total = (field: string) => done.reduce((sum, chapter) => sum + (Number(chapter[field]) || 0), 0);
       return {
         status: 200,
         body: {
           insights_version: 1, render_speed: [], voices: [], sample_window_days: 180,
-          library: { books: 0, chapters: 0, chapters_rendered: 0, words_rendered: 0, audio_seconds: 0 },
+          library: {
+            books: projects.length, chapters: chapters.length, chapters_rendered: done.length,
+            words_rendered: total('word_count'), audio_seconds: total('audio_length_seconds'),
+          },
         },
       };
     }
@@ -61,6 +68,10 @@ export const createSampleServer = () => {
     // Recorded as the real server answers while outside access is off.
     if (path === '/api/v1/tts/engines') return { status: 403, body: answers[path] };
     if (path in answers) return { status: 200, body: answers[path] };
+    // The demo measures no audio and keeps no export settings; the pages go without them.
+    if (path.endsWith('/assets/loudness') || path.endsWith('/finishing')) {
+      return { status: 404, body: { detail: 'Not available in the demo' } };
+    }
     // A chapter never rendered has no timing, on the real server too.
     if (path.endsWith('/timing')) return { status: 404, body: { detail: 'Timing unavailable' } };
     window.__demoMisses!.push(path);
