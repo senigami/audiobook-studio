@@ -49,12 +49,14 @@ export function usePluginUpdates({ engines, ready, onChanged, onListChanged }: P
   const runningRef = useRef(false);
 
   const take = useCallback((next: PluginUpdateStatus) => {
+    // An older or stubbed server can answer without the list.
+    const updates = Array.isArray(next?.updates) ? next.updates : [];
     setStatus(next);
     setRows((seen) => {
-      const fresh = new Map(next.updates.map((item) => [item.engine_id, item]));
+      const fresh = new Map(updates.map((item) => [item.engine_id, item]));
       const kept = seen.map((item) => fresh.get(item.engine_id) ?? item);
       const known = new Set(seen.map((item) => item.engine_id));
-      return [...kept, ...next.updates.filter((item) => !known.has(item.engine_id))];
+      return [...kept, ...updates.filter((item) => !known.has(item.engine_id))];
     });
   }, []);
 
