@@ -41,6 +41,15 @@ class AccountUsageInvalid(ValueError):
     """The engine answered something that is not an account usage answer."""
 
 
+def _http_status(exc: Exception) -> int | None:
+    """The status code a vendor's HTTP error carries, when it carries one."""
+    for source in (exc, getattr(exc, "response", None)):
+        status = getattr(source, "status_code", None)
+        if isinstance(status, int):
+            return status
+    return None
+
+
 def offers_account_usage(plugin: Any) -> bool:
     features = (getattr(plugin, "manifest", None) or {}).get("behavior", {}).get("features") or []
     return FEATURE in features and callable(getattr(plugin.engine, "account_usage", None))
@@ -112,10 +121,14 @@ def build_router(plugin_by_id: Callable[[str], Any]) -> APIRouter:
             usage = read_account_usage(plugin, load_settings(plugin.plugin_dir))
         except AccountUsageNotOffered:
             raise HTTPException(status_code=404, detail=NOT_OFFERED) from None
-        except Exception:
-            # The engine's own text may name the account; it is logged, never returned.
+        except Exception as exc:
+            # The engine's own text may hold the account or its key, so neither
+            # it nor the traceback is logged or returned.
             correlation_id = uuid.uuid4().hex[:12]
-            logger.error("Reading account usage failed for engine %s [correlation_id=%s]", engine_id, correlation_id, exc_info=True)
+            logger.error(
+                "Reading account usage failed for engine %s: %s, HTTP status %s [correlation_id=%s]",
+                engine_id, type(exc).__name__, _http_status(exc), correlation_id,
+            )
             raise HTTPException(
                 status_code=502,
                 detail={"code": "usage_unavailable", "message": UNAVAILABLE, "correlation_id": correlation_id},

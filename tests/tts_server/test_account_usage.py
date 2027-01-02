@@ -160,3 +160,16 @@ def test_a_period_start_is_passed_on_only_when_it_precedes_the_reset(tmp_path, s
     engine = _UsageEngine(result=AccountUsage(used=1, limit=10, resets_at=reset, period_starts_at=start))
 
     assert _get(tmp_path, engine).json()["usage"]["period_starts_at"] == kept
+
+
+def test_a_failed_lookup_never_logs_the_engines_text_or_a_traceback(tmp_path, caplog):
+    class VendorError(RuntimeError):
+        response = type("Response", (), {"status_code": 401})()
+
+    with caplog.at_level(logging.DEBUG):
+        resp = _get(tmp_path, _UsageEngine(raises=VendorError(f"bad key {SECRET}")))
+
+    assert resp.status_code == 502
+    assert SECRET not in caplog.text and "Traceback" not in caplog.text
+    logged = next(r.getMessage() for r in caplog.records if resp.json()["detail"]["correlation_id"] in r.getMessage())
+    assert "VendorError" in logged and "401" in logged
