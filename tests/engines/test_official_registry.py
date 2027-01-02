@@ -320,3 +320,49 @@ class TestLogoRoute:
         path = _write(tmp_path, _doc(_entry()))
         with patch.object(registry, "REGISTRY_PATH", path):
             assert client.get("/api/engines/registry/tts_fixture/logo").status_code == 404
+
+
+class TestPlatforms:
+    """An entry may say which systems it works on; absent means all of them (#805)."""
+
+    def test_an_entry_without_platforms_works_everywhere(self):
+        entry = _entry()
+        for system in ("darwin", "win32", "linux"):
+            assert registry.entries_for_this_system([entry], sys_platform=system) == [entry]
+
+    @pytest.mark.parametrize(
+        ("system", "shown"),
+        [("darwin", True), ("win32", False), ("linux", False), ("freebsd14", False)],
+    )
+    def test_a_mac_only_entry_is_kept_only_on_a_mac(self, system, shown):
+        entry = _entry(platforms=["macos"])
+        assert registry.entries_for_this_system([entry], sys_platform=system) == ([entry] if shown else [])
+
+    def test_an_entry_may_name_several_systems(self):
+        entry = _entry(platforms=["windows", "linux"])
+        assert registry.entries_for_this_system([entry], sys_platform="linux") == [entry]
+        assert registry.entries_for_this_system([entry], sys_platform="win32") == [entry]
+        assert registry.entries_for_this_system([entry], sys_platform="darwin") == []
+
+    def test_valid_platforms_load(self, tmp_path):
+        (entry,) = load_registry(_write(tmp_path, _doc(_entry(platforms=["macos", "linux"]))))
+        assert entry["platforms"] == ["macos", "linux"]
+
+    @pytest.mark.parametrize("value", ["macos", [], ["macOS"], ["darwin"], ["macos", 3], ["macos", "macos"], None])
+    def test_bad_platforms_make_the_registry_invalid(self, tmp_path, value):
+        with pytest.raises(RegistryError, match=r"entry 0 \(tts_fixture\): platforms"):
+            load_registry(_write(tmp_path, _doc(_entry(platforms=value))))
+
+    def test_the_browse_route_hides_an_entry_this_server_cannot_run(self, client, tmp_path):
+        path = _write(
+            tmp_path,
+            _doc(_entry(), _entry(id="tts_maconly", platforms=["macos"]), _entry(id="tts_winonly", platforms=["windows"])),
+        )
+        with patch.object(registry, "REGISTRY_PATH", path), patch.object(registry.sys, "platform", "win32"):
+            listed = [e["id"] for e in client.get("/api/engines/registry").json()]
+        assert listed == ["tts_fixture", "tts_winonly"]
+
+    def test_a_hidden_official_repo_keeps_its_pin(self, tmp_path):
+        path = _write(tmp_path, _doc(_entry(platforms=["macos"])))
+        with patch.object(registry.sys, "platform", "win32"):
+            assert pinned_commit_for("https://github.com/senigami/studio-tts-fixture", path) == SHA

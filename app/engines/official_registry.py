@@ -9,6 +9,10 @@ the whole file invalid, with the entry named in the error.
 An entry may also name a ``logo``: a file in ``registry_logos/`` beside this
 module. A logo that fails its checks is dropped and the entry stays.
 
+An entry may list the ``platforms`` it works on (``PLATFORMS``); without the
+field it works on all of them. ``entries_for_this_system`` keeps the entries the
+computer running Studio can use.
+
 Nothing is read at import time; each public function reads the file when called.
 """
 
@@ -17,6 +21,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import sys
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -46,6 +51,10 @@ _REPO_PATH_RE = re.compile(r"^/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$
 _REQUIRED_TEXT = ("id", "name", "summary", "trust_level", "repo_url", "commit", "version")
 _OPTIONAL_TEXT = ("homepage", "docs_url", "icon", "min_studio", "whats_new")
 _OPTIONAL_TEXT_LISTS = ("tags", "compatibility", "requirements")
+
+# The systems an entry's optional ``platforms`` may name, keyed by ``sys.platform`` prefix.
+_SYS_PLATFORM_NAMES = {"darwin": "macos", "win32": "windows", "linux": "linux"}
+PLATFORMS = frozenset(_SYS_PLATFORM_NAMES.values())
 
 
 class RegistryError(ValueError):
@@ -88,6 +97,15 @@ def _check_entry(entry: Any, index: int, seen_ids: set[str]) -> None:
         value = entry.get(field)
         if field in entry and (not isinstance(value, list) or not all(isinstance(v, str) for v in value)):
             raise fail(field, "must be a list of strings")
+
+    if "platforms" in entry:
+        platforms = entry["platforms"]
+        if not isinstance(platforms, list) or not platforms:
+            raise fail("platforms", "must be a non-empty list; leave the field out for all systems")
+        if not all(isinstance(p, str) and p in PLATFORMS for p in platforms):
+            raise fail("platforms", f"may only name {', '.join(sorted(PLATFORMS))}")
+        if len(set(platforms)) != len(platforms):
+            raise fail("platforms", "names a system twice")
 
     if not _ID_RE.fullmatch(entry["id"]):
         raise fail("id", "must look like tts_<name> (lower-case letters and digits)")
@@ -219,6 +237,17 @@ def get_official_registry() -> list[dict[str, Any]]:
     from app.engines.plugin_updates import downloaded_entries  # noqa: PLC0415
 
     return merge_newer_entries(shipped, downloaded_entries())
+
+
+def entries_for_this_system(entries: list[dict[str, Any]], sys_platform: str | None = None) -> list[dict[str, Any]]:
+    """The entries that can work on the computer running Studio.
+
+    Judged on the server, which is what runs an engine, never on the browser.
+    An unknown system keeps only entries that name no platforms.
+    """
+    current = sys_platform if sys_platform is not None else sys.platform
+    name = next((n for prefix, n in _SYS_PLATFORM_NAMES.items() if current.startswith(prefix)), None)
+    return [e for e in entries if "platforms" not in e or name in e["platforms"]]
 
 
 def pinned_commit_for(git_url: str, path: Path | None = None) -> str | None:

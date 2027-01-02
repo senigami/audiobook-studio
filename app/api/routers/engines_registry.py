@@ -53,10 +53,10 @@ def retry_engine_first_start(engine_id: str):
 
 @router.get("/registry")
 def get_official_registry_list():
-    """Return the official plugin registry."""
-    from ...engines.official_registry import RegistryError, get_official_registry
+    """Return the official plugins that can work on the computer running Studio."""
+    from ...engines.official_registry import RegistryError, entries_for_this_system, get_official_registry
     try:
-        entries = get_official_registry()
+        entries = entries_for_this_system(get_official_registry())
     except RegistryError:
         logger.exception("Official plugin registry is invalid")
         return JSONResponse({"status": "error", "message": "Plugin registry is unavailable"}, status_code=500)

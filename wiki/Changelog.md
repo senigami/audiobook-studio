@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (engines for one system)
+
+- **Available to add shows only engines that work on your computer.** An engine made for one system, such as a Mac-only one, is listed only when Studio runs on that system.
+
 ### [Added] - 2027-01-01 (engine logos)
 
 - **Engine logos.** On the Engines page, ElevenLabs and Voxtral (Mistral AI) show their logo in place of a letter, whether installed or still in **Available to add**. Engines whose owners do not allow their logo to be shown this way keep the letter.

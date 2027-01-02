@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.28.0
+spec_version: 1.29.0
 updated: 2027-01-01
 status: active
 sources:
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.29.0 | 2027-01-01 | **A registry entry can say which systems it works on (#805).** Optional `platforms`: a non-empty list from `macos`, `windows`, `linux`, checked when the registry is read; without it the entry works everywhere. `GET /api/engines/registry` leaves out entries the computer running Studio cannot use. `registry_version` stays `"1.0"`; a system-specific entry must set `min_studio` to the first Studio that reads the field. See "Official registry file". Tests: `tests/engines/test_official_registry.py`. |
 | 1.28.0 | 2027-01-01 | **Logos for official registry entries (#484).** A registry entry may name a `logo`, a file Studio ships in `app/engines/registry_logos/`. A logo that fails its checks is dropped and the entry stays. New route `GET /api/engines/registry/{id}/logo`; `GET /api/engines/registry` adds `logo_url` to an entry that has one. The Engines page shows the plugin's own manifest logo first, then the registry logo, then the letter tile, always in an `img` tag. `registry_version` stays `"1.0"`: the field is optional and older Studios ignore it. See "Official registry file". Tests: `tests/engines/test_official_registry.py`, `frontend/tests/unit/pages/Engines/EngineLogoTile.test.tsx`. |
 | 1.27.0 | 2027-01-01 | **Plugin updates: no work starts on the engine during an update; a failed rollback is reported (#741).** `VoiceBridge.hold_for_update` makes the engine unavailable to new work before the job check and until the update ends. When the old version cannot be put back, the engine's slot is still released and the answer says so. Tests: `tests/tts_server/test_plugin_update_e2e.py`. |
 | 1.26.0 | 2027-01-01 | **What makes an engine's settings wait, and XTTS 1.0.3 (#802).** `engine_has_pending_work` (`app/domain/chapters/engine_usage.py`, behind the 409 on `PUT /api/engines/{id}/settings` and `GET /api/engines/{id}/busy`) no longer counts an M4B export (no engine reads anything) or a voice build, test or A/B render for a voice on another engine; a voice job whose engine cannot be named still counts for every engine. It now counts a long TTS API request for that engine, which has no queue row: the orchestrator lists it (`TaskOrchestrator.unfinished_tasks`). `tts_xtts` is 1.0.3: a line that comes out at a normal length clears that voice's slow mark, so retries for made-up words come back without a restart. The version bump means XTTS is checked again at first start. Tests: `tests/domain/test_engine_usage.py`, `tts_engines/tts_xtts/tests/test_made_up_speech.py`. |
@@ -354,6 +355,24 @@ with a warning; the entry and the registry stay valid. This also covers a downlo
 copy of the registry that names an image this Studio does not ship. The field is
 optional and unknown fields were always ignored, so `registry_version` stays `"1.0"`;
 raising it would make every released Studio refuse the downloaded list.
+
+**Platforms.** An entry may carry an optional `platforms`: a non-empty list naming the
+systems it works on, from the fixed set `macos`, `windows`, `linux`, with no name twice.
+Without the field the entry works on every system. Any other shape or name makes the
+registry invalid, with the entry named, like any other field error; a new system name
+therefore needs a Studio release that knows it before a list may use it.
+`entries_for_this_system` keeps the entries whose list names the system of the computer
+running Studio (`sys.platform`: `darwin` is `macos`, `win32` is `windows`, `linux` is
+`linux`; on any other system only entries without the field are kept). The server
+decides, never the browser: the server is what runs the engine. `GET
+/api/engines/registry` applies it, so "Available to add" never offers an engine that
+cannot work here. The pin lookup (`pinned_commit_for`), the logo route and the update
+list read the unfiltered registry: hiding an entry must not turn its repository into a
+community install, and an installed plugin still gets its updates. Nothing branches on
+an engine id. `registry_version` stays `"1.0"` for the same reason as for logos.
+Released Studios that do not read the field would show a system-specific entry
+everywhere, so such an entry sets `min_studio` to the first Studio that reads
+`platforms`; those Studios then leave it out of a downloaded list.
 
 `GET /api/engines/registry/{id}/logo` takes only a registry id, finds the file from the
 checked entry (never from the request) and sends it with a fixed content type,
