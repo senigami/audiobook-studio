@@ -121,3 +121,9 @@ def test_a_suggested_name_finds_the_character_it_means():
     assert match_character("Lady Jane", cast) is jane
     assert match_character("Hale", cast) is None, "two characters share the word"
     assert match_character("Pip", cast) is None
+
+
+def test_a_name_is_only_read_from_the_start_of_a_word():
+    # Reading from inside a word also made one long run of capitals take
+    # quadratic time: 20,000 letters took about five seconds.
+    assert _found(_lines("The eBay said: \u201cSold.\u201d")) == []

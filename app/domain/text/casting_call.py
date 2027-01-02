@@ -36,8 +36,11 @@ _SPEECH_VERBS = (
 ).split()
 _VERB = r"(?:%s)" % "|".join(_SPEECH_VERBS)
 _TITLE = r"(?:(?:Mr|Mrs|Ms|Miss|Dr|Sir|Lady|Lord|Captain|Professor|Aunt|Uncle)\.?\s+)"
-_WORD = r"[A-Z][A-Za-z\u00C0-\u024F'\u2019-]*"
-_NAME = rf"(?P<name>{_TITLE}?{_WORD}(?:\s+{_WORD}){{0,2}})"
+_LETTERS = r"A-Za-z\u00C0-\u024F"
+_WORD = rf"[A-Z][{_LETTERS}'\u2019-]*"
+# A name starts a word: without the look-behind a search retries from every
+# letter of a long run, which takes quadratic time.
+_NAME = rf"(?P<name>(?<![{_LETTERS}'\u2019-]){_TITLE}?{_WORD}(?:\s+{_WORD}){{0,2}})"
 _PRONOUN = r"(?P<pronoun>he|she|they|He|She|They)"
 # Capitalised words that open a clause without naming anyone.
 _NOT_NAMES = frozenset(
