@@ -153,6 +153,8 @@ class AccountUsage:
         plan: The plan's name, when the service says.
         fetched_at: Unix time the numbers were read. The host fills it when absent.
         version: Shape version of this answer; ``ACCOUNT_USAGE_VERSION``.
+        period_starts_at: Unix time the current period began (SDK 1.9). Leave it
+            ``None`` unless the service says how long the period is.
     """
 
     used: int
@@ -162,6 +164,7 @@ class AccountUsage:
     plan: str | None = None
     fetched_at: float | None = None
     version: int = ACCOUNT_USAGE_VERSION
+    period_starts_at: float | None = None
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.31.0
+spec_version: 1.32.0
 updated: 2027-01-01
 status: active
 sources:
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.32.0 | 2027-01-01 | **The allowance is also drawn as a bar (#806).** On the engine's row and in its settings: fill is the share used, the percentage is written beside it, and when the answer has both `period_starts_at` and a later `resets_at` a thin marker shows today's place in the period (no marker otherwise). The bar is a `meter` whose name carries the counts, reset date, period and low or used-up state; there is no bar when the plan has no limit. |
 | 1.31.0 | 2027-01-01 | **The TTS Server needs a token on every request (#808).** The watchdog makes one per spawn and passes it on stdin; see `security.md`, TTS Server Access Token. |
 | 1.30.0 | 2027-01-01 | **Account usage on the Engines page, and a plain "used up" failure (#806).** `GET /api/engines/{id}/usage` asks the TTS Server (`GET /engines/{id}/usage`), which asks an engine that declares the `account_usage` feature (plugin-contract 1.33.0, SDK 1.8). It answers `{engine_id, usage}`, where `usage` is the validated answer or null; 404 when the engine does not report usage; a failed lookup is 502 or 503 with the fixed message "Could not check the allowance." and nothing from the engine or the key. Studio keeps the answer for 60 seconds per engine; `?refresh=true` skips that, and saving the engine's settings or updating the plugin clears it. Nothing calls it in the background: the Engines page asks once per row that declares the feature (and is past `needs_setup`) and again on **Refresh**. The row and its open settings show one line: "2,500 of 10,000 characters used · resets 14 January"; under 10 percent left it is prefixed "Running low:" in the warning colour; with nothing left it reads "Your characters for this period are used up"; a failed lookup reads "Could not check your allowance." Engines without the feature show nothing. A render or preview that fails because the allowance is gone carries the code `quota_exceeded` (security.md 1.10.0). No route, queue code or UI names an engine. Not built: a warning before a cloud render whose text is longer than what is left (there is no confirmation step for a cloud render to put it in). |
 | 1.29.0 | 2027-01-01 | **A registry entry can say which systems it works on (#805).** Optional `platforms`: a non-empty list from `macos`, `windows`, `linux`, checked when the registry is read; without it the entry works everywhere. `GET /api/engines/registry` leaves out entries the computer running Studio cannot use. `registry_version` stays `"1.0"`; a system-specific entry must set `min_studio` to the first Studio that reads the field. See "Official registry file". Tests: `tests/engines/test_official_registry.py`. |

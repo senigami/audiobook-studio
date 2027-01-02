@@ -38,6 +38,34 @@ export function usageText(usage: EngineAccountUsage, locale?: string): string {
   return parts.join(' · ');
 }
 
+export interface AllowanceBarModel {
+  /** Share of the allowance used, 0 to 100. */
+  share: number;
+  percent: string;
+  /** Today's place between the period's start and its reset, 0 to 100; null when the period is not known. */
+  today: number | null;
+  label: string;
+}
+
+/** Null when the plan has no cap, so there is nothing to fill. */
+export function allowanceBar(usage: EngineAccountUsage, now: number, locale?: string): AllowanceBarModel | null {
+  if (usage.limit === null) return null;
+  const level = usageLevel(usage);
+  const share = level === 'empty' ? 100 : Math.floor((usage.used / usage.limit) * 100);
+  const format = new Intl.NumberFormat(locale, { style: 'percent' });
+  const percent = share === 0 && usage.used > 0 ? `<${format.format(0.01)}` : format.format(share / 100);
+  const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' });
+  const count = new Intl.NumberFormat(locale);
+  const start = usage.period_starts_at ? usage.period_starts_at * 1000 : null;
+  const end = usage.resets_at ? usage.resets_at * 1000 : null;
+  const today = start && end && start <= now && now < end ? Math.round(((now - start) / (end - start)) * 100) : null;
+  const state = level === 'empty' ? 'Used up. ' : level === 'low' ? 'Running low. ' : '';
+  let label = `${state}Allowance: ${count.format(usage.used)} of ${count.format(usage.limit)} ${usage.unit} used, ${percent}.`;
+  if (end) label += ` Resets ${day.format(end)}.`;
+  if (today !== null && start) label += ` The period from ${day.format(start)} is ${format.format(today / 100)} over.`;
+  return { share, percent, today, label };
+}
+
 /** Asks once when the row appears and again only when Refresh is pressed; nothing polls. */
 export function useEngineUsage(engine: TtsEngine): UsageModel {
   const enabled = reportsUsage(engine);

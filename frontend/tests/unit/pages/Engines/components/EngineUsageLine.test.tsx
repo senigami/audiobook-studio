@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api, type EngineAccountUsage } from '@/api';
 import { EngineCard } from '@/pages/Engines/components/EngineCard';
-import { usageLevel, usageText } from '@/pages/Engines/components/useEngineUsage';
+import { allowanceBar, usageLevel, usageText } from '@/pages/Engines/components/useEngineUsage';
 
 const usage = (over: Partial<EngineAccountUsage> = {}): EngineAccountUsage => ({
   version: 1, used: 2500, limit: 10000, unit: 'characters',
@@ -86,5 +86,49 @@ describe('an engine account allowance on the Engines page', () => {
     show();
     await waitFor(() => expect(fetchUsage).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('engine-usage-row')).toBeNull();
+  });
+
+  const start = Date.UTC(2026, 11, 14, 12) / 1000;
+  const end = Date.UTC(2027, 0, 14, 12) / 1000;
+  const halfway = ((start + end) / 2) * 1000;
+
+  it('fills the bar by the share used and marks today within the period', () => {
+    const bar = allowanceBar(usage({ period_starts_at: start, resets_at: end }), halfway, 'en-GB');
+
+    expect(bar).toEqual({
+      share: 25, percent: '25%', today: 50,
+      label: 'Allowance: 2,500 of 10,000 characters used, 25%. Resets 14 January. The period from 14 December is 50% over.',
+    });
+  });
+
+  it('never invents a marker: no period start, no reset, or a period already over', () => {
+    expect(allowanceBar(usage(), halfway)?.today).toBeNull();
+    expect(allowanceBar(usage({ period_starts_at: start, resets_at: null }), halfway)?.today).toBeNull();
+    expect(allowanceBar(usage({ period_starts_at: start, resets_at: end }), (end + 60) * 1000)?.today).toBeNull();
+  });
+
+  it('has no bar without a limit, and says under one percent for a first few characters', () => {
+    expect(allowanceBar(usage({ limit: null }), halfway)).toBeNull();
+    expect(allowanceBar(usage({ used: 5 }), halfway, 'en-GB')?.percent).toBe('<1%');
+    expect(allowanceBar(usage({ used: 9999 }), halfway, 'en-GB')?.percent).toBe('99%');
+    expect(allowanceBar(usage({ used: 10250 }), halfway, 'en-GB')).toMatchObject({ share: 100, percent: '100%' });
+  });
+
+  it('draws the bar on the row and in the settings, with the percentage in text', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(halfway);
+    vi.spyOn(api, 'fetchEngineUsage').mockResolvedValue({
+      engine_id: 'cloudy', usage: usage({ used: 9400, period_starts_at: start, resets_at: end }),
+    });
+    show();
+
+    const meters = await screen.findAllByRole('meter', { hidden: true });
+
+    expect(meters).toHaveLength(2);
+    for (const meter of meters) {
+      expect(meter.getAttribute('aria-valuenow')).toBe('94');
+      expect(meter.getAttribute('aria-label')).toContain('Running low');
+      expect(meter.parentElement?.textContent).toContain('94%');
+      expect(meter.querySelector('.allowance-bar__today')).not.toBeNull();
+    }
   });
 });

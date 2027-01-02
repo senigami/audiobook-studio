@@ -81,12 +81,15 @@ def clean_account_usage(raw: Any, *, now: float | None = None) -> dict[str, Any]
     if not isinstance(unit, str) or not _UNIT_RE.match(unit):
         raise AccountUsageInvalid("unit is not plain lowercase words")
     limit = raw.get("limit")
+    resets_at = _unix(raw.get("resets_at"))
+    starts = _unix(raw.get("period_starts_at"))
     return {
         "version": ANSWER_VERSION,
         "used": _count(raw.get("used"), "used"),
         "limit": None if limit is None else _count(limit, "limit"),
         "unit": unit,
-        "resets_at": _unix(raw.get("resets_at")),
+        "resets_at": resets_at,
+        "period_starts_at": starts if starts and resets_at and starts < resets_at else None,
         "plan": _plan(raw.get("plan")),
         "fetched_at": _unix(raw.get("fetched_at")) or (time.time() if now is None else now),
     }

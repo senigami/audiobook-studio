@@ -27,7 +27,7 @@ class MyEngine(StudioTTSEngine):
 
 An engine with ready-made voices declares the `stock_voices` feature and lists them with `list_voices(settings)`.
 
-An engine that can tell how much of an account's allowance is spent declares the `account_usage` feature and returns an `AccountUsage` from `account_usage(settings)` (SDK 1.8). When the allowance is gone, put an `AllowanceExhaustedError` in `TTSResult.exception` so Studio says so in plain words.
+An engine that can tell how much of an account's allowance is spent declares the `account_usage` feature and returns an `AccountUsage` from `account_usage(settings)` (SDK 1.8). It is drawn as a bar; set `period_starts_at` (SDK 1.9) only when your service states how long the period is, and today is marked on it. When the allowance is gone, put an `AllowanceExhaustedError` in `TTSResult.exception` so Studio says so in plain words.
 
 ## Rules
 

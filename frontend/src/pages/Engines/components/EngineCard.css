@@ -115,6 +115,57 @@
   color: var(--error-text-strong);
 }
 
+/* Share used fills the track; the thin marker is today's place in the period. */
+.allowance-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 22rem;
+  margin: 0.35rem 0;
+}
+
+.allowance-bar__track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.allowance-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.allowance-bar--low .allowance-bar__fill {
+  background: var(--warning);
+}
+
+.allowance-bar--empty .allowance-bar__fill {
+  background: var(--error);
+}
+
+.allowance-bar__today {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+.allowance-bar__percent {
+  min-width: 2.8em;
+  text-align: right;
+  font-size: var(--type-callout);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
 /* Per-engine "Concurrent renders" (EngineCapControl). */
 .engine-cap {
   display: flex;

@@ -54,7 +54,7 @@ from .engine_errors import (
 )
 from .plugin_utils import get_plugin_ctx, load_settings_schema, make_segment_output_handler
 
-SDK_VERSION = "1.8"
+SDK_VERSION = "1.9"
 __version__ = SDK_VERSION
 
 __all__ = [

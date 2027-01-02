@@ -54,7 +54,7 @@ def test_a_declaring_engine_reports_its_usage_with_its_own_settings(tmp_path):
         "engine_id": "cloudy",
         "usage": {
             "version": 1, "used": 2500, "limit": 10000, "unit": "characters",
-            "resets_at": 1_800_000_000.0, "plan": "creator", "fetched_at": 1_799_000_000.0,
+            "resets_at": 1_800_000_000.0, "period_starts_at": None, "plan": "creator", "fetched_at": 1_799_000_000.0,
         },
     }
     assert engine.settings_seen == {"api_key": SECRET}
@@ -68,7 +68,7 @@ def test_a_plain_dict_answer_loses_its_unknown_fields_and_markup(tmp_path):
 
     usage = _get(tmp_path, engine).json()["usage"]
 
-    assert set(usage) == {"version", "used", "limit", "unit", "resets_at", "plan", "fetched_at"}
+    assert set(usage) == {"version", "used", "limit", "unit", "resets_at", "period_starts_at", "plan", "fetched_at"}
     assert usage["limit"] is None and usage["unit"] == "credits"
     assert "<" not in usage["plan"] and len(usage["plan"]) <= 40
     assert usage["fetched_at"] > 0
@@ -147,3 +147,16 @@ def test_the_loader_checks_the_account_usage_signature():
     with pytest.raises(PluginLoadError):
         _validate_engine_signatures(_Wrong, "_Wrong", "tts_wrong")
     _validate_engine_signatures(_Base, "_Base", "tts_base")
+
+
+@pytest.mark.parametrize("start, reset, kept", [
+    (1_797_000_000, 1_800_000_000, 1_797_000_000.0),
+    (1_801_000_000, 1_800_000_000, None),  # starts after it ends
+    (1_800_000_000, 1_800_000_000, None),
+    (1_797_000_000, None, None),  # no end, so no period
+    ("soon", 1_800_000_000, None),
+])
+def test_a_period_start_is_passed_on_only_when_it_precedes_the_reset(tmp_path, start, reset, kept):
+    engine = _UsageEngine(result=AccountUsage(used=1, limit=10, resets_at=reset, period_starts_at=start))
+
+    assert _get(tmp_path, engine).json()["usage"]["period_starts_at"] == kept

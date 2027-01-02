@@ -88,6 +88,7 @@ export interface EngineAccountUsage {
   unit: string;
   /** Unix seconds. */
   resets_at: number | null;
+  period_starts_at?: number | null;
   plan: string | null;
   fetched_at: number;
 }

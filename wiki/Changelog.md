@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (allowance bar)
+
+- **The allowance is drawn as a bar.** The bar fills with the share used, with the percentage beside it. When the service says how long its period is, a thin mark shows where today falls between the start and the reset. ElevenLabs needs the next update of its plugin, which needs Studio 2.1.0.
+
 ### [Changed] - 2027-01-01 (voice server)
 
 - **The voice server answers only Studio.** Any program on your computer could use it without a key, paid cloud voices included. It now refuses every request except Studio's own. If you built an app that called port 7862 directly, switch it to the outside TTS API (`/api/v1/tts`) with the key from Settings, on Integrations. Studio's own pages still ask for no key on your computer, so a program running as you could still go through those.
