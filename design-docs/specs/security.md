@@ -1,7 +1,7 @@
 # Security
 
 ```
-spec_version: 1.12.0
+spec_version: 1.13.0
 status: active
 updated: 2027-01-01
 sources:
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.13.0  | 2027-01-01 | **Calls to the TTS Server ignore environment proxies (#808).** See TTS Server Access Token. |
 | 1.12.0  | 2027-01-01 | **The TTS Server needs a token (#808).** Every request to it must carry the token Studio made when it started the server. See TTS Server Access Token. |
 | 1.11.0  | 2027-01-01 | **Hugging Face token (#115):** Hub failures are logged and returned with the token replaced by `***`, and Settings says where the token is kept. See Settings Redaction. |
 | 1.10.0 | 2027-01-01 | **A fifth synthesis failure code, `quota_exceeded`, and the account usage route (#806).** `POST /synthesize` and `POST /preview` answer `detail: {code: "quota_exceeded", message, correlation_id}` when the engine's `TTSResult.exception` (or a raised exception) is a `studio_plugin_sdk.errors.AllowanceExhaustedError`. The choice is still made from the exception TYPE only and `message` is a fixed sentence ("This engine's allowance for this period is used up. Wait for it to reset or upgrade your plan with the engine's service."); the engine's own text is logged under the correlation id and never sent. `GET /engines/{id}/usage` returns only validated numbers and short plain strings (plugin-contract.md 1.33.0); a failed lookup is `502 {code: "usage_unavailable", message, correlation_id}` with the engine's error logged only. The Status Payload Rule is unchanged. The job-side `FAILURE_CODES` set in `app/orchestration/failure_message.py` does not list the new code yet, so a failed line's `reason_code` stays absent for it while the job message carries the fixed sentence. |
@@ -374,6 +375,7 @@ The TTS Server listens on this computer only, and it also holds the keys for pai
 - The watchdog makes a new token with `secrets.token_urlsafe(32)` every time it starts the server, including a restart and a respawn after a crash.
 - The token is written to the server's stdin (`--token-stdin`). It MUST NOT appear in a command line, a process environment, a log line or a response.
 - `TtsClient` is the only caller and sends it in `X-Studio-TTS-Token` on every request, the watchdog heartbeat and health check included.
+- Every `TtsClient` request, the watchdog heartbeat and health check included, passes `trust_env=False`, so `HTTP_PROXY` and `ALL_PROXY` never carry the token off this computer. Calls to the internet keep proxy support.
 - The server compares with `hmac.compare_digest` and answers 401 `{"detail": "This voice server only answers Audiobook Studio."}` otherwise. With no token configured it refuses every request, and the entry point exits before listening.
 - No route is open, `/health` and `/ready` included: nothing outside Studio reads them, and an open one would only tell other programs the server is there.
 - Started by hand for development, the server takes the token from `STUDIO_TTS_SERVER_TOKEN` and removes it from its environment, so engine subprocesses never inherit it.

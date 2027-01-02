@@ -4,7 +4,9 @@ This module provides synchronous and async-compatible methods for calling the
 TTS Server's HTTP endpoints.  All Studio code that needs to talk to the TTS
 Server should go through this client, not construct raw HTTP requests.
 
-The client uses ``httpx`` (already in requirements.txt) for transport.
+The client uses ``httpx`` (already in requirements.txt) for transport. Every
+call passes ``trust_env=False``: the server is local and each request carries
+a private token, which an ``HTTP_PROXY`` from the environment must never see.
 """
 
 from __future__ import annotations
@@ -106,6 +108,7 @@ class TtsClient:
         try:
             resp = httpx.get(
                 f"{self.base_url}/ready",
+                trust_env=False,
                 headers=auth_headers(),
                 timeout=_HEARTBEAT_TIMEOUT,
             )
@@ -414,7 +417,7 @@ class TtsClient:
     def _get(self, path: str, *, timeout: float = _CONNECT_TIMEOUT) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.get(url, headers=auth_headers(), timeout=timeout)
+            resp = httpx.get(url, trust_env=False, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"
@@ -431,7 +434,7 @@ class TtsClient:
     ) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.post(url, json=payload, headers=auth_headers(), timeout=timeout)
+            resp = httpx.post(url, trust_env=False, json=payload, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"
@@ -452,7 +455,7 @@ class TtsClient:
     ) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.post(url, files=files, headers=auth_headers(), timeout=timeout)
+            resp = httpx.post(url, trust_env=False, files=files, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"
@@ -469,7 +472,7 @@ class TtsClient:
     ) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.put(url, json=payload, headers=auth_headers(), timeout=timeout)
+            resp = httpx.put(url, trust_env=False, json=payload, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"
@@ -484,7 +487,7 @@ class TtsClient:
     def _delete(self, path: str, *, timeout: float = _CONNECT_TIMEOUT) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.delete(url, headers=auth_headers(), timeout=timeout)
+            resp = httpx.delete(url, trust_env=False, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"

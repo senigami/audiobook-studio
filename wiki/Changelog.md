@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2027-01-01 (voice server and proxies)
+
+- **A proxy set on your computer no longer sees Studio's calls to its voice server.** Those calls, and the private token they carry, now stay on your computer. Calls to the internet still use your proxy.
+
 ### [Changed] - 2027-01-01 (publishing a voice)
 
 - **A new Hugging Face repo is private unless you choose Public.**

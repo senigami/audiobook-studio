@@ -79,7 +79,7 @@ def test_client_timeout_cancels_that_attempt_and_retry_uses_new_attempt_id():
     seen: list[tuple[str, dict]] = []
     cancel_timeouts: list[float] = []
 
-    def fake_post(url, json=None, timeout=None, headers=None):
+    def fake_post(url, json=None, timeout=None, headers=None, trust_env=None):
         seen.append((url, json))
         if url.endswith("/cancel"):
             cancel_timeouts.append(timeout)
