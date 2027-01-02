@@ -31,9 +31,9 @@ describe('HuggingFaceDiscover', () => {
     it('searches on mount and renders results from the real search shape', async () => {
         global.fetch = vi.fn().mockImplementation((url: string) => {
             if (String(url).includes('/api/voices/huggingface/search')) {
-                return jsonResponse([
+                return jsonResponse({ version: 1, has_more: false, results: [
                     { hub_id: 'someone/voice-a', author: 'someone', tags: ['audiobook-studio-voice'], likes: 3 },
-                ]);
+                ] });
             }
             return jsonResponse({}, false, 404);
         });
@@ -42,6 +42,19 @@ describe('HuggingFaceDiscover', () => {
 
         await waitFor(() => expect(screen.getByText('someone/voice-a')).toBeInTheDocument());
         expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/voices/huggingface/search'));
+    });
+
+    it('shows the author and says when more results exist', async () => {
+        global.fetch = vi.fn().mockImplementation(() => jsonResponse({
+            version: 1,
+            has_more: true,
+            results: [{ hub_id: 'jane/voice-a', author: 'jane', tags: [], likes: 0 }],
+        }));
+
+        render(<HuggingFaceDiscover />);
+
+        expect(await screen.findByText('by jane')).toBeInTheDocument();
+        expect(screen.getByText('Showing the first 1 voices. More match, so search by name to narrow the list.')).toBeInTheDocument();
     });
 
     it('surfaces a search error without crashing', async () => {
@@ -58,9 +71,9 @@ describe('HuggingFaceDiscover', () => {
         global.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
             const u = String(url);
             if (u.includes('/api/voices/huggingface/search')) {
-                return jsonResponse([
+                return jsonResponse({ version: 1, has_more: false, results: [
                     { hub_id: 'someone/voice-a', author: 'someone', tags: ['audiobook-studio-voice'], likes: 3 },
-                ]);
+                ] });
             }
             if (u.includes('/api/voices/huggingface/inspect')) {
                 return jsonResponse({
@@ -72,11 +85,12 @@ describe('HuggingFaceDiscover', () => {
                     author: 'someone',
                     description: 'A weathered narrator voice.',
                     sample_url: null,
+                    revision: 'deadbeef',
                 });
             }
             if (u.includes('/api/voices/huggingface/import') && init?.method === 'POST') {
                 const body = JSON.parse(String(init.body));
-                expect(body).toMatchObject({ hub_id: 'someone/voice-a', consent: true });
+                expect(body).toMatchObject({ hub_id: 'someone/voice-a', consent: true, revision: 'deadbeef' });
                 return jsonResponse({
                     status: 'ok',
                     voice_id: 'voice-a',
@@ -121,9 +135,9 @@ describe('HuggingFaceDiscover', () => {
         global.fetch = vi.fn().mockImplementation((url: string) => {
             const u = String(url);
             if (u.includes('/api/voices/huggingface/search')) {
-                return jsonResponse([
+                return jsonResponse({ version: 1, has_more: false, results: [
                     { hub_id: 'someone/nc-voice', author: 'someone', tags: [], likes: 0 },
-                ]);
+                ] });
             }
             if (u.includes('/api/voices/huggingface/inspect')) {
                 return jsonResponse({

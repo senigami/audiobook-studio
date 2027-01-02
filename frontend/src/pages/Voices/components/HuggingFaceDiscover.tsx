@@ -91,7 +91,8 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
     const handleImport = async () => {
         setStep('importing');
         try {
-            const res = await api.importHfVoice({ hubId, consent: true });
+            // The revision whose license was just shown.
+            const res = await api.importHfVoice({ hubId, revision: card?.revision ?? undefined, consent: true });
             setResult(res);
             setStep('done');
         } catch (err: any) {
@@ -264,6 +265,7 @@ const ImportWizardModal: React.FC<ImportWizardModalProps> = ({ hubId, onClose, o
 export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onImported }) => {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<HfSearchResult[] | null>(null);
+    const [hasMore, setHasMore] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [importingHubId, setImportingHubId] = useState<string | null>(null);
@@ -274,7 +276,8 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
         setError(null);
         try {
             const res = await api.searchHfVoices(q);
-            setResults(res);
+            setResults(res.results);
+            setHasMore(res.has_more);
         } catch (err: any) {
             setError(err?.message || 'Hugging Face search failed.');
             setResults([]);
@@ -336,7 +339,9 @@ export const HuggingFaceDiscover: React.FC<{ onImported?: () => void }> = ({ onI
 
             {results && !error && (
                 <div style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>
-                    {results.length} voice{results.length === 1 ? '' : 's'} found · public search, no sign-in required
+                    {hasMore
+                        ? `Showing the first ${results.length} voices. More match, so search by name to narrow the list.`
+                        : `${results.length} voice${results.length === 1 ? '' : 's'} found · public search, no sign-in required`}
                 </div>
             )}
 

@@ -10,7 +10,7 @@ Studio's settings live in the **Settings** group at the bottom of the sidebar, l
 - **Ask before resuming jobs:** when on, Studio asks after a restart whether to resume or discard the jobs that were cut off. When off (the default), it picks them up by itself.
 - **Parallel rendering:** how many segments Studio renders at once (see below).
 - **LAN access** (Network): lets other devices on your network (a phone, another computer) make changes: edit books, start renders, change voices. Without it they can still open and browse Studio. It's off by default and can only be turned on from the computer running Studio.
-- **Hugging Face token** (Publishing): needed to publish voices to Hugging Face from the voice page. Make a token with write access on Hugging Face. A saved token shows **Configured**.
+- **Hugging Face token** (Publishing): needed to publish voices to Hugging Face from the voice page. Make a token with write access on Hugging Face. A saved token shows **Configured**. Studio keeps it on your computer, as plain text in `state.json` in its data folder, and never shows it again.
 - **Developer mode:** adds a **Developer** pane to the Settings group, the Developer links in the sidebar, and the debug copy buttons in the chapter toolbar and queue rows. Off by default; meant for plugin authors and bug hunts.
 
 Changes save as you make them.

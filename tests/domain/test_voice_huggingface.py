@@ -43,9 +43,9 @@ class FakeHFHubClient:
         self._upload_commit_id = upload_commit_id
         self.upload_calls: list[dict[str, Any]] = []
 
-    def search_models(self, *, tag: str, query: Optional[str] = None) -> list[dict[str, Any]]:
+    def search_models(self, *, tag: str, query: Optional[str] = None, limit: Optional[int] = None) -> list[dict[str, Any]]:
         assert tag == "audiobook-studio-voice"
-        return self._search_results
+        return self._search_results[:limit]
 
     def get_model_card(self, hub_id: str, *, revision: Optional[str] = None) -> dict[str, Any]:
         return self._card

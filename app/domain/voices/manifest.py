@@ -70,6 +70,7 @@ def load_and_validate_voice_manifest(voice_dir: Path) -> Tuple[Dict[str, Any], b
     Returns:
         (manifest_dict, is_untagged)
     """
+    from .hub_provenance import validate_hub_provenance
     from .taxonomy import check_taxonomy_version, validate_and_degrade_attributes
 
     manifest = load_voice_manifest(voice_dir)
@@ -93,6 +94,13 @@ def load_and_validate_voice_manifest(voice_dir: Path) -> Tuple[Dict[str, Any], b
         del manifest["attributes"]
 
     manifest["tags"] = updated_tags
+
+    provenance = manifest.get("provenance")
+    if isinstance(provenance, dict) and "hub" in provenance:
+        errors = validate_hub_provenance(provenance["hub"])
+        if errors:
+            logger.warning("Ignoring unreadable provenance.hub in %s: %s", voice_dir.name, errors)
+            del provenance["hub"]
     manifest["_untagged"] = is_untagged
     manifest["_taxonomy_version"] = taxonomy_version
 

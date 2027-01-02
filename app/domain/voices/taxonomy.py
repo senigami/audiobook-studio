@@ -206,9 +206,14 @@ def validate_provenance_strict(provenance: dict[str, Any]) -> list[str]:
     Returns a list of error strings (empty = valid). Unknown fields and unknown
     ``source`` values are rejected rather than demoted — callers get 422.
     """
+    from .hub_provenance import validate_hub_provenance
+
     errors: list[str] = []
 
     for field, value in provenance.items():
+        if field == "hub":
+            errors.extend(validate_hub_provenance(value))
+            continue
         expected_type = _PROVENANCE_FIELD_TYPES.get(field)
         if expected_type is None:
             errors.append(f"Unknown provenance field: {field!r}")

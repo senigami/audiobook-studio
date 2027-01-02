@@ -38,7 +38,7 @@ export const createSampleServer = () => {
       };
     }
     // The demo has no way out to Hugging Face, so a search finds nothing.
-    if (path === '/api/voices/huggingface/search') return { status: 200, body: [] };
+    if (path === '/api/voices/huggingface/search') return { status: 200, body: { version: 1, results: [], has_more: false } };
     // A cloud engine's own voices come from its service, so these are made up here.
     if (path === '/api/engines/elevenlabs/voices') {
       return { status: 200, body: { voices: STOCK_VOICES } };

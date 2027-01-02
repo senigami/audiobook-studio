@@ -1124,7 +1124,7 @@ export const api = {
   },
 
   // --- Hugging Face voice browse/import/export ---
-  searchHfVoices: async (query?: string): Promise<import('@/types').HfSearchResult[]> => {
+  searchHfVoices: async (query?: string): Promise<import('@/types').HfSearchResponse> => {
     const params = new URLSearchParams();
     if (query) params.append('q', query);
     const qs = params.toString();
@@ -1164,18 +1164,30 @@ export const api = {
     });
     return parseApiResponse(res);
   },
+  previewHfUpload: async (params: {
+    voiceId: string;
+    hubId: string;
+  }): Promise<import('@/types').HfPublishPreview | { status: 'generating'; job_id: string; message: string }> => {
+    const res = await fetch('/api/voices/huggingface/upload/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voice_id: params.voiceId, hub_id: params.hubId }),
+    });
+    return parseApiResponse(res);
+  },
   uploadHfVoice: async (params: {
     voiceId: string;
     hubId: string;
+    consent: boolean;
     extraTags?: string[];
   }): Promise<
-    | { status: 'ok'; hub_id: string; commit_id: string }
+    | { status: 'ok'; hub_id: string; commit_id: string; provenance_saved: boolean; metadata: import('@/types').VoiceMetadata | null }
     | { status: 'generating'; job_id: string; message: string }
   > => {
     const res = await fetch('/api/voices/huggingface/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ voice_id: params.voiceId, hub_id: params.hubId, extra_tags: params.extraTags || [] }),
+      body: JSON.stringify({ voice_id: params.voiceId, hub_id: params.hubId, consent: params.consent, extra_tags: params.extraTags || [] }),
     });
     // Surface 422 (no token configured, invalid hub_id) verbatim.
     return parseApiResponse(res);

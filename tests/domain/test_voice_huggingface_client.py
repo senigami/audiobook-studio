@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -93,13 +93,43 @@ class TestHFHubClientSearch:
                 SimpleNamespace(id="someone/voice-a", author="someone", tags=["audiobook-studio-voice"], likes=5),
             ]
             client = HFHubClient()
-            results = client.search_models(tag="audiobook-studio-voice", query="narrator")
+            results = client.search_models(tag="audiobook-studio-voice", query="narrator", limit=51)
 
         assert results == [{"id": "someone/voice-a", "author": "someone", "tags": ["audiobook-studio-voice"], "likes": 5}]
         instance.list_models.assert_called_once()
         _, kwargs = instance.list_models.call_args
         assert kwargs["filter"] == "audiobook-studio-voice"
         assert kwargs["search"] == "narrator"
+        # Without this the Hub client pages through every match.
+        assert kwargs["limit"] == 51
+
+
+class TestHFHubClientVisibility:
+    @pytest.mark.parametrize(("private", "expected"), [(True, "private"), (False, "public")])
+    def test_reports_an_existing_repos_visibility(self, private, expected):
+        from app.domain.voices.huggingface import HFHubClient, HFToken
+
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi:
+            MockHfApi.return_value.repo_info.return_value = SimpleNamespace(private=private)
+            assert HFHubClient().get_repo_visibility("someone/voice", token=HFToken("fake")) == expected
+
+    def test_reports_none_for_a_repo_that_does_not_exist(self):
+        from huggingface_hub.errors import RepositoryNotFoundError
+
+        from app.domain.voices.huggingface import HFHubClient, HFToken
+
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi:
+            missing = RepositoryNotFoundError("404", response=MagicMock())
+            MockHfApi.return_value.repo_info.side_effect = missing
+            assert HFHubClient().get_repo_visibility("someone/voice", token=HFToken("fake")) is None
+
+    def test_creates_a_new_repo_as_public_so_the_dialog_can_say_so(self, tmp_path):
+        from app.domain.voices.huggingface import HFHubClient, HFToken
+
+        with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi:
+            HFHubClient().upload_files("someone/voice", tmp_path, tags=[], token=HFToken("fake"))
+
+        assert MockHfApi.return_value.create_repo.call_args.kwargs["private"] is False
 
 
 class TestHFHubClientInspect:

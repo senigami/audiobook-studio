@@ -16,6 +16,7 @@ import { VoiceSoundSection } from '@/pages/VoiceLab/components/VoiceSoundSection
 import { VoiceAboutForm } from '@/pages/VoiceLab/components/VoiceAboutForm';
 import { VariantsTab } from '@/pages/VoiceLab/components/VariantsTab';
 import { PublishToHuggingFaceModal } from '@/pages/VoiceLab/components/PublishToHuggingFaceModal';
+import { VoiceProvenance } from '@/pages/VoiceLab/components/VoiceProvenance';
 
 type ConfirmConfig = { title: string; message: string; onConfirm: () => void; isDestructive?: boolean; isAlert?: boolean };
 
@@ -114,6 +115,8 @@ export const VoiceDetail: React.FC<VoiceDetailProps> = ({
                 onSaved={onMetadataSaved}
             />
 
+            <VoiceProvenance metadata={metadata} />
+
             <div ref={variantsRef} tabIndex={-1} className="voice-detail__variants" id="voice-variants">
                 <VariantsTab
                     speakerName={voice.name}
@@ -136,6 +139,7 @@ export const VoiceDetail: React.FC<VoiceDetailProps> = ({
                 voiceId={manifestId}
                 voiceName={metadata?.name ?? voice.name}
                 onClose={() => setPublishOpen(false)}
+                onPublished={onMetadataSaved}
             />
         </div>
     );

@@ -355,9 +355,10 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
         <SettingsRow
           title="Hugging Face token"
           description={
-            hfTokenConfigured
+            (hfTokenConfigured
               ? 'Saved. Used to publish voices to Hugging Face. Enter a new token to replace it, or clear it.'
-              : 'Needed to publish voices to Hugging Face. Make a token with write access at huggingface.co/settings/tokens.'
+              : 'Needed to publish voices to Hugging Face. Make a token with write access at huggingface.co/settings/tokens.')
+            + ' Studio keeps it on this computer, as plain text in state.json in its data folder, and never shows it again.'
           }
           control={
             <>

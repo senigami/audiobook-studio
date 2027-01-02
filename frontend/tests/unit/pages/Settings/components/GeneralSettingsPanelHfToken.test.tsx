@@ -82,3 +82,11 @@ describe('GeneralSettingsPanel Hugging Face token', () => {
     expect(getTokenInput().value).toBe('');
   });
 });
+
+describe('GeneralSettingsPanel Hugging Face token storage', () => {
+  it.each(['', '***'])('says where the token is kept (token %j)', (token) => {
+    render(<GeneralSettingsPanel {...baseProps} settings={{ safe_mode: false, huggingface_token: token } as any} />);
+
+    expect(screen.getByText(/as plain text in state\.json in its data folder/)).toBeInTheDocument();
+  });
+});

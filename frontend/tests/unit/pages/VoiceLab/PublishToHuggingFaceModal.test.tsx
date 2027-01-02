@@ -16,67 +16,101 @@ import { PublishToHuggingFaceModal } from '@/pages/VoiceLab/components/PublishTo
 
 vi.mock('@/api', () => ({
   api: {
+    previewHfUpload: vi.fn(),
     uploadHfVoice: vi.fn(),
   },
 }));
 
 import { api } from '@/api';
 
+const PREVIEW = {
+  version: 1,
+  status: 'ready',
+  repo_id: 'someone/gravel-road',
+  visibility: 'new',
+  files: ['README.md', 'samples/preview.mp3', 'voice.json'],
+  sample_included: true,
+};
+const GENERATING = { status: 'generating', job_id: 'test-abc', message: 'No sample exists yet -- generating one now.' };
+
+const renderOpen = (props: Partial<React.ComponentProps<typeof PublishToHuggingFaceModal>> = {}) =>
+  render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} {...props} />);
+
+const continueToReview = async () => {
+  const repo = screen.getByLabelText('Hugging Face repo');
+  const next = screen.getByRole('button', { name: 'Continue' });
+  fireEvent.change(repo, { target: { value: 'someone/gravel-road' } });
+  fireEvent.click(next);
+  await flush();
+};
+
 describe('PublishToHuggingFaceModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    (api.previewHfUpload as any).mockResolvedValue(PREVIEW);
   });
 
-  it('publishes and shows the success state with a link and commit id', async () => {
-    (api.uploadHfVoice as any).mockResolvedValue({ status: 'ok', hub_id: 'someone/gravel-road', commit_id: 'abc123' });
+  it('names the destination, visibility and files, and uploads nothing until Publish', async () => {
+    renderOpen();
+    await continueToReview();
 
-    render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
-
-    fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
-
-    await waitFor(() => {
-      expect(api.uploadHfVoice).toHaveBeenCalledWith({ voiceId: 'v1', hubId: 'someone/gravel-road' });
-    });
-
-    expect(await screen.findByText('Published')).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: /huggingface\.co\/someone\/gravel-road/i });
-    expect(link).toHaveAttribute('href', 'https://huggingface.co/someone/gravel-road');
-    expect(screen.getByText(/commit abc123/i)).toBeInTheDocument();
+    expect(screen.getByText('huggingface.co/someone/gravel-road')).toBeInTheDocument();
+    expect(screen.getByText('New public repo. Anyone can see and download it.')).toBeInTheDocument();
+    for (const file of PREVIEW.files) expect(screen.getByText(file)).toBeInTheDocument();
+    expect(screen.getByText(/One voice sample is included\. Your source recordings are not uploaded\./)).toBeInTheDocument();
+    expect(api.uploadHfVoice).not.toHaveBeenCalled();
   });
 
-  it('surfaces a 422 error message verbatim (e.g. no token configured)', async () => {
-    (api.uploadHfVoice as any).mockRejectedValue(
-      new Error('No Hugging Face access token is configured. Add one in Settings to publish voices.')
-    );
-
-    render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
-
-    fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
-
-    expect(await screen.findByText('No Hugging Face access token is configured. Add one in Settings to publish voices.')).toBeInTheDocument();
-    expect(screen.queryByText('Published')).toBeNull();
-  });
-
-  it('Publish is disabled until a repo id is entered', () => {
-    render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
-
-    const publishButton = screen.getByRole('button', { name: 'Publish' });
-    expect(publishButton).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-    expect(publishButton).not.toBeDisabled();
-  });
-
-  it('calls onClose when Cancel is clicked, and resets state', async () => {
+  it('Cancel at the confirmation closes without uploading', async () => {
     const onClose = vi.fn();
-    render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={onClose} />);
+    renderOpen({ onClose });
+    await continueToReview();
 
-    fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(api.uploadHfVoice).not.toHaveBeenCalled();
+  });
+
+  it('publishes with the consent flag and hands back the updated details', async () => {
+    const metadata = { id: 'v1', name: 'Gravel Road', is_untagged: false };
+    (api.uploadHfVoice as any).mockResolvedValue({
+      status: 'ok', hub_id: 'someone/gravel-road', commit_id: 'abc123', provenance_saved: true, metadata,
+    });
+    const onPublished = vi.fn();
+    renderOpen({ onPublished });
+    await continueToReview();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await flush();
+
+    expect(api.uploadHfVoice).toHaveBeenCalledWith({ voiceId: 'v1', hubId: 'someone/gravel-road', consent: true });
+    expect(screen.getByText('Published')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /huggingface\.co\/someone\/gravel-road/i }))
+      .toHaveAttribute('href', 'https://huggingface.co/someone/gravel-road');
+    expect(screen.getByText(/commit abc123/i)).toBeInTheDocument();
+    expect(onPublished).toHaveBeenCalledWith(metadata);
+  });
+
+  it('surfaces a refusal verbatim (e.g. no token configured)', async () => {
+    (api.previewHfUpload as any).mockRejectedValue(
+      new Error('No Hugging Face access token is configured. Add one in Settings to publish voices.')
+    );
+    renderOpen();
+    await continueToReview();
+
+    expect(screen.getByText('No Hugging Face access token is configured. Add one in Settings to publish voices.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+  });
+
+  it('Continue is disabled until a repo id is entered', () => {
+    renderOpen();
+
+    const button = screen.getByRole('button', { name: 'Continue' });
+    expect(button).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
+    expect(button).not.toBeDisabled();
   });
 
   describe('sample generation (owner requirement: never publish an empty sample)', () => {
@@ -88,40 +122,26 @@ describe('PublishToHuggingFaceModal', () => {
       vi.useRealTimers();
     });
 
-    it('shows a generating state and auto-retries, then succeeds once the sample is ready', async () => {
-      (api.uploadHfVoice as any)
-        .mockResolvedValueOnce({ status: 'generating', job_id: 'test-abc', message: 'No sample exists yet -- generating one now.' })
-        .mockResolvedValueOnce({ status: 'ok', hub_id: 'someone/gravel-road', commit_id: 'abc123' });
-
-      render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
-
-      const publish = screen.getByRole('button', { name: 'Publish' });
-      fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-      fireEvent.click(publish);
-      await flush();
+    it('retries the check until the sample is ready, then still waits for confirmation', async () => {
+      (api.previewHfUpload as any).mockResolvedValueOnce(GENERATING).mockResolvedValueOnce(PREVIEW);
+      renderOpen();
+      await continueToReview();
 
       expect(screen.getByText('Generating sample…')).toBeInTheDocument();
-      expect(api.uploadHfVoice).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(4000);
       });
 
-      expect(api.uploadHfVoice).toHaveBeenCalledTimes(2);
-      expect(screen.getByText('Published')).toBeInTheDocument();
+      expect(api.previewHfUpload).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
+      expect(api.uploadHfVoice).not.toHaveBeenCalled();
     });
 
     it('stops retrying and shows an error after the max attempts, never looping forever', async () => {
-      (api.uploadHfVoice as any).mockResolvedValue({ status: 'generating', job_id: 'test-abc', message: 'still going' });
-
-      render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
-
-      const publish = screen.getByRole('button', { name: 'Publish' });
-      fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-      fireEvent.click(publish);
-      await flush();
-
-      expect(screen.getByText('Generating sample…')).toBeInTheDocument();
+      (api.previewHfUpload as any).mockResolvedValue(GENERATING);
+      renderOpen();
+      await continueToReview();
 
       // Drain every scheduled retry (bounded at GENERATING_MAX_ATTEMPTS=20).
       for (let i = 0; i < 20; i++) {
@@ -131,35 +151,20 @@ describe('PublishToHuggingFaceModal', () => {
       }
 
       expect(screen.getByText(/taking longer than expected/i)).toBeInTheDocument();
-      // No further calls scheduled beyond the bound.
-      const callsAtBound = (api.uploadHfVoice as any).mock.calls.length;
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(10000);
-      });
-      expect((api.uploadHfVoice as any).mock.calls.length).toBe(callsAtBound);
+      expect(api.previewHfUpload).toHaveBeenCalledTimes(20);
     });
 
-    it('closing the modal during generation stops the auto-retry loop', async () => {
-      (api.uploadHfVoice as any).mockResolvedValue({ status: 'generating', job_id: 'test-abc', message: 'still going' });
-      const onClose = vi.fn();
+    it('closing during generation stops the auto-retry loop', async () => {
+      (api.previewHfUpload as any).mockResolvedValue(GENERATING);
+      const view = renderOpen();
+      await continueToReview();
 
-      render(<PublishToHuggingFaceModal isOpen voiceId="v1" voiceName="Gravel Road" onClose={onClose} />);
-
-      const publish = screen.getByRole('button', { name: 'Publish' });
-      fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
-      fireEvent.click(publish);
-      await flush();
-
-      expect(screen.getByText('Generating sample…')).toBeInTheDocument();
-      const callsBeforeClose = (api.uploadHfVoice as any).mock.calls.length;
-
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      expect(onClose).toHaveBeenCalledTimes(1);
-
+      view.rerender(<PublishToHuggingFaceModal isOpen={false} voiceId="v1" voiceName="Gravel Road" onClose={vi.fn()} />);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(20000);
       });
-      expect((api.uploadHfVoice as any).mock.calls.length).toBe(callsBeforeClose);
+
+      expect(api.previewHfUpload).toHaveBeenCalledTimes(1);
     });
   });
 });

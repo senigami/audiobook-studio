@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Changed] - 2027-01-01 (Hugging Face sharing)
+
+- **Publishing asks first.** Before anything is uploaded, Studio shows the destination repo, whether it is public or private, and every file that would be sent, including whether a voice sample is among them. Nothing leaves your computer until you press **Publish**.
+- **Voices show where they came from.** An imported or published voice lists the repo, the exact revision and the licence on its page.
+- **Your token stays out of logs and error messages,** and Settings says where it is kept.
+- **Search shows each voice's author,** lists up to 50 voices and says when more match.
+
 ### [Added] - 2027-01-01 (casting call)
 
 - **Casting Call.** In a chapter, **...** then **Casting Call** reads the dialogue tags ("said Marcus", "Jane replied") and suggests who is speaking each quotation, grouped by character. Tick the ones you agree with and press **Accept**; nothing is assigned before that, and lines you already cast are never changed. A guess from "he said" or "she said" is marked **Unsure** and starts unticked. It works on your computer by rules alone, with no AI model and nothing sent anywhere.

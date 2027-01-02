@@ -419,14 +419,39 @@ export interface VoiceMetadata {
   is_untagged: boolean;
   /** voice-bundles.md §8.1 — only present when the voice has recorded provenance. */
   provenance?: {
-    source: 'recorded' | 'cloned' | 'imported' | 'designed';
+    source?: 'recorded' | 'cloned' | 'imported' | 'designed';
     author?: string;
     consent_ack?: boolean;
     created_at?: string;
+    hub?: { version: 1; imported?: HubRecord; published?: HubRecord };
   };
 }
 
 // --- Hugging Face voice browse/import (GET/POST /api/voices/huggingface/*) ---
+
+/** One Hub repo a voice came from or was published to. */
+export interface HubRecord {
+  repo_id: string;
+  revision: string | null;
+  license: string | null;
+}
+
+/** GET /api/voices/huggingface/search */
+export interface HfSearchResponse {
+  version: 1;
+  results: HfSearchResult[];
+  has_more: boolean;
+}
+
+/** POST /api/voices/huggingface/upload/preview, once the voice is ready */
+export interface HfPublishPreview {
+  version: 1;
+  status: 'ready';
+  repo_id: string;
+  visibility: 'new' | 'public' | 'private';
+  files: string[];
+  sample_included: boolean;
+}
 
 /** One row of a Hub search result — GET /api/voices/huggingface/search */
 export interface HfSearchResult {
