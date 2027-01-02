@@ -423,3 +423,40 @@ def test_a_chapter_being_updated_answers_409(client, chapter, route):
         "This chapter is busy with another change. Try again in a moment."
     )
     assert _rows(chapter) == before
+
+
+def test_other_requests_are_answered_while_an_accept_is_running(clean_db, chapter, monkeypatch):
+    import asyncio
+    import threading
+
+    import httpx
+
+    from app.api.web import app as fastapi_app
+    from app.domain.chapters import casting_call
+
+    entered, release = threading.Event(), threading.Event()
+    real = casting_call.accept_casting_suggestions
+
+    def held_open(*args):
+        entered.set()
+        release.wait(timeout=5)  # only reached in full when the test cannot run, i.e. the loop is blocked
+        return real(*args)
+
+    monkeypatch.setattr(casting_call, "accept_casting_suggestions", held_open)
+    url = f"/api/chapters/{chapter['id']}/casting-suggestions"
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=fastapi_app), base_url="http://test") as client:
+            ids = [line["id"] for line in (await client.get(url)).json()["lines"]][:1]
+            accept = asyncio.create_task(client.post(f"{url}/accept", json={"suggestion_ids": ids}))
+            await asyncio.get_running_loop().run_in_executor(None, entered.wait, 5)
+            other = await client.get(url)
+            answered_during_accept = not accept.done()
+            release.set()
+            return other, answered_during_accept, await accept
+
+    other, answered_during_accept, accepted = asyncio.run(scenario())
+
+    assert answered_during_accept
+    assert other.status_code == 200
+    assert accepted.status_code == 200, accepted.text

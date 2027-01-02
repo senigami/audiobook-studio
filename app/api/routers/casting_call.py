@@ -6,6 +6,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from ...db.chapter_locks import CHAPTER_BUSY_MESSAGE, ChapterLockHeldError
 from ...db.segment_contiguity import ContiguityViolation
@@ -60,7 +61,7 @@ async def api_accept_casting_suggestions(chapter_id: str, request: Request):
         raise HTTPException(status_code=400, detail=f"At most {MAX_ACCEPTED} suggestions can be accepted at once.")
     choices = _read_choices(body.get("choices"))
     try:
-        result = casting_call.accept_casting_suggestions(chapter_id, ids, choices)
+        result = await run_in_threadpool(casting_call.accept_casting_suggestions, chapter_id, ids, choices)
     except KeyError:
         raise HTTPException(status_code=404, detail="Chapter not found.") from None
     except (RevisionMismatch, ContiguityViolation):
