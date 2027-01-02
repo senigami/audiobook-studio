@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Changed] - 2027-01-01 (publishing a voice)
+
+- **A new Hugging Face repo is private unless you choose Public.**
+- **What is uploaded is what you reviewed.** If the voice or the repo changes before you press **Publish**, nothing is sent and the new list is shown.
+- **An imported voice keeps its licence** when you publish it again.
+
 ### [Added] - 2027-01-01 (Mac voices)
 
 - **Mac voices (Beta)** is on the Engines page under **Available to add**, on a Mac. It speaks with the voices already on your computer: no account, and nothing leaves the computer. It sounds plainer than XTTS or cloud voices, so it suits drafts and previews.

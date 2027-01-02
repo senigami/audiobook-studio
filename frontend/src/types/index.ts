@@ -451,6 +451,8 @@ export interface HfPublishPreview {
   visibility: 'new' | 'public' | 'private';
   files: string[];
   sample_included: boolean;
+  /** Sent back on Publish; the server refuses if the bundle or repo changed. */
+  preview_id: string;
 }
 
 /** One row of a Hub search result — GET /api/voices/huggingface/search */

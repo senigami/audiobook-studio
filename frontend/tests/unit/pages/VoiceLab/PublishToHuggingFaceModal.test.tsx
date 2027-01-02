@@ -30,6 +30,7 @@ const PREVIEW = {
   visibility: 'new',
   files: ['README.md', 'samples/preview.mp3', 'voice.json'],
   sample_included: true,
+  preview_id: 'seen-1',
 };
 const GENERATING = { status: 'generating', job_id: 'test-abc', message: 'No sample exists yet -- generating one now.' };
 
@@ -55,7 +56,7 @@ describe('PublishToHuggingFaceModal', () => {
     await continueToReview();
 
     expect(screen.getByText('huggingface.co/someone/gravel-road')).toBeInTheDocument();
-    expect(screen.getByText('New public repo. Anyone can see and download it.')).toBeInTheDocument();
+    expect(screen.getByText('New repo. You choose who can see it.')).toBeInTheDocument();
     for (const file of PREVIEW.files) expect(screen.getByText(file)).toBeInTheDocument();
     expect(screen.getByText(/One voice sample is included\. Your source recordings are not uploaded\./)).toBeInTheDocument();
     expect(api.uploadHfVoice).not.toHaveBeenCalled();
@@ -84,7 +85,7 @@ describe('PublishToHuggingFaceModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await flush();
 
-    expect(api.uploadHfVoice).toHaveBeenCalledWith({ voiceId: 'v1', hubId: 'someone/gravel-road', consent: true });
+    expect(api.uploadHfVoice).toHaveBeenCalledWith({ voiceId: 'v1', hubId: 'someone/gravel-road', consent: true, previewId: 'seen-1', isPrivate: true });
     expect(screen.getByText('Published')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /huggingface\.co\/someone\/gravel-road/i }))
       .toHaveAttribute('href', 'https://huggingface.co/someone/gravel-road');
@@ -111,6 +112,48 @@ describe('PublishToHuggingFaceModal', () => {
 
     fireEvent.change(screen.getByLabelText('Hugging Face repo'), { target: { value: 'someone/gravel-road' } });
     expect(button).not.toBeDisabled();
+  });
+
+  it('a new repo is private unless Public is chosen', async () => {
+    (api.uploadHfVoice as any).mockResolvedValue({ status: 'ok', hub_id: 'someone/gravel-road', commit_id: 'a', provenance_saved: true });
+    renderOpen();
+    await continueToReview();
+
+    expect(screen.getByRole('radio', { name: /Private/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: /Public/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await flush();
+
+    expect(api.uploadHfVoice).toHaveBeenCalledWith(expect.objectContaining({ isPrivate: false }));
+  });
+
+  it('offers no visibility choice for a repo that already exists', async () => {
+    (api.previewHfUpload as any).mockResolvedValue({ ...PREVIEW, visibility: 'public' });
+    renderOpen();
+    await continueToReview();
+
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('shows the new preview and says why when the files changed before Publish', async () => {
+    const message = 'The voice or the repo changed since you reviewed it. Check what will be sent again.';
+    (api.previewHfUpload as any)
+      .mockResolvedValueOnce(PREVIEW)
+      .mockResolvedValueOnce({ ...PREVIEW, files: [...PREVIEW.files, 'icon.png'], preview_id: 'seen-2' });
+    (api.uploadHfVoice as any).mockRejectedValueOnce(Object.assign(new Error(message), { status: 409 }))
+      .mockResolvedValueOnce({ status: 'ok', hub_id: 'someone/gravel-road', commit_id: 'a', provenance_saved: true });
+    renderOpen();
+    await continueToReview();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await flush();
+    await flush();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByText('icon.png')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await flush();
+    expect(api.uploadHfVoice).toHaveBeenLastCalledWith(expect.objectContaining({ previewId: 'seen-2' }));
   });
 
   describe('sample generation (owner requirement: never publish an empty sample)', () => {

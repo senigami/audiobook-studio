@@ -127,9 +127,9 @@ class TestHFHubClientVisibility:
         from app.domain.voices.huggingface import HFHubClient, HFToken
 
         with patch("huggingface_hub.HfApi", autospec=True) as MockHfApi:
-            HFHubClient().upload_files("someone/voice", tmp_path, tags=[], token=HFToken("fake"))
+            HFHubClient().upload_files("someone/voice", tmp_path, tags=[], token=HFToken("fake"), private=True)
 
-        assert MockHfApi.return_value.create_repo.call_args.kwargs["private"] is False
+        assert MockHfApi.return_value.create_repo.call_args.kwargs["private"] is True
 
 
 class TestHFHubClientInspect:
@@ -338,7 +338,7 @@ class TestHFHubClientUpload:
         with patch("huggingface_hub.HfApi", autospec=True):
             client = HFHubClient()
             with pytest.raises(ValueError):
-                client.upload_files("bad id", Path("/tmp/whatever"), tags=[], token=HFToken(value="x"))
+                client.upload_files("bad id", Path("/tmp/whatever"), tags=[], token=HFToken(value="x"), private=True)
 
     def test_upload_files_requires_a_token(self):
         from app.domain.voices.huggingface import HFHubClient, HFToken
@@ -346,7 +346,7 @@ class TestHFHubClientUpload:
         with patch("huggingface_hub.HfApi", autospec=True):
             client = HFHubClient()
             with pytest.raises(ValueError):
-                client.upload_files("someone/voice", Path("/tmp/whatever"), tags=[], token=HFToken(value=""))
+                client.upload_files("someone/voice", Path("/tmp/whatever"), tags=[], token=HFToken(value=""), private=True)
 
     def test_upload_files_creates_repo_and_uploads_folder(self, tmp_path):
         from app.domain.voices.huggingface import HFHubClient, HFToken
@@ -359,7 +359,7 @@ class TestHFHubClientUpload:
 
             client = HFHubClient()
             commit_id = client.upload_files(
-                "someone/voice", tmp_path, tags=["as-narrator"], token=HFToken(value="secret-token")
+                "someone/voice", tmp_path, tags=["as-narrator"], token=HFToken(value="secret-token"), private=False
             )
 
         instance.create_repo.assert_called_once()
@@ -381,7 +381,7 @@ class TestHFHubClientUpload:
             client = HFHubClient()
             with caplog.at_level(logging.DEBUG):
                 commit_id = client.upload_files(
-                    "someone/voice", tmp_path, tags=[], token=HFToken(value="super-secret-hf-token")
+                    "someone/voice", tmp_path, tags=[], token=HFToken(value="super-secret-hf-token"), private=True
                 )
 
         assert "super-secret-hf-token" not in caplog.text

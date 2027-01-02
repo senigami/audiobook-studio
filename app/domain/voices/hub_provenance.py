@@ -8,6 +8,7 @@ Stored as ``provenance.hub`` in voice.json:
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,23 @@ def validate_hub_provenance(block: Any) -> list[str]:
             if value is not None and (not isinstance(value, str) or len(value) > _MAX_LEN):
                 errors.append(f"provenance.hub.{kind}.{field} must be a short string or null")
     return errors
+
+
+# A Hub licence id. It is written into the README's front matter, so nothing else is carried.
+_LICENSE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}")
+
+
+def publish_license(manifest: dict[str, Any]) -> str | None:
+    """The voice's own licence, else the one it was imported under."""
+    own = manifest.get("license")
+    if isinstance(own, str) and own:
+        return own
+    provenance = manifest.get("provenance")
+    block = provenance.get("hub") if isinstance(provenance, dict) else None
+    if validate_hub_provenance(block):
+        return None
+    imported = (block.get("imported") or {}).get("license")
+    return imported if imported and _LICENSE_ID_RE.fullmatch(imported) else None
 
 
 def record_publication(voice_dir: Path, record: dict[str, Any]) -> bool:

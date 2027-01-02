@@ -1180,6 +1180,8 @@ export const api = {
     voiceId: string;
     hubId: string;
     consent: boolean;
+    previewId: string;
+    isPrivate: boolean;
     extraTags?: string[];
   }): Promise<
     | { status: 'ok'; hub_id: string; commit_id: string; provenance_saved: boolean; metadata: import('@/types').VoiceMetadata | null }
@@ -1188,7 +1190,9 @@ export const api = {
     const res = await fetch('/api/voices/huggingface/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ voice_id: params.voiceId, hub_id: params.hubId, consent: params.consent, extra_tags: params.extraTags || [] }),
+      body: JSON.stringify({ voice_id: params.voiceId, hub_id: params.hubId, consent: params.consent,
+        preview_id: params.previewId,
+        private: params.isPrivate, extra_tags: params.extraTags || [] }),
     });
     // Surface 422 (no token configured, invalid hub_id) verbatim.
     return parseApiResponse(res);

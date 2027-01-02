@@ -30,10 +30,15 @@ const GENERATING_RETRY_MS = 4000;
 const GENERATING_MAX_ATTEMPTS = 20; // ~80s
 
 const VISIBILITY: Record<HfPublishPreview['visibility'], string> = {
-    new: 'New public repo. Anyone can see and download it.',
+    new: 'New repo. You choose who can see it.',
     public: 'Public. Anyone can see and download it.',
     private: 'Private. Only people with access to the repo can see it.',
 };
+
+const NEW_REPO_CHOICES = [
+    { isPrivate: true, label: 'Private', detail: 'Only you and people you give access to' },
+    { isPrivate: false, label: 'Public', detail: 'Anyone can see and download it' },
+];
 
 function describeFile(path: string): string {
     if (path === 'voice.json') return 'Name, description, tags and where the voice came from';
@@ -49,6 +54,8 @@ const PublishDialog: React.FC<Omit<PublishToHuggingFaceModalProps, 'isOpen'>> = 
     const [hubId, setHubId] = useState('');
     const [busy, setBusy] = useState(false);
     const [step, setStep] = useState<Step>({ name: 'form' });
+    // For a new repo only; private unless the user says otherwise.
+    const [isPrivate, setIsPrivate] = useState(true);
     const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const attemptsRef = useRef(0);
     const closedRef = useRef(false);
@@ -66,19 +73,19 @@ const PublishDialog: React.FC<Omit<PublishToHuggingFaceModalProps, 'isOpen'>> = 
         };
     }, []);
 
-    const review = useCallback(async () => {
+    const review = useCallback(async (notice?: string) => {
         setBusy(true);
         try {
             const res = await api.previewHfUpload({ voiceId, hubId: hubId.trim() });
             if (closedRef.current) return;
             if (res.status !== 'generating') {
-                setStep({ name: 'confirm', preview: res });
+                setStep({ name: 'confirm', preview: res, error: notice });
                 return;
             }
             attemptsRef.current += 1;
             if (attemptsRef.current < GENERATING_MAX_ATTEMPTS) {
                 setStep({ name: 'generating', message: res.message });
-                retryRef.current = setTimeout(() => void review(), GENERATING_RETRY_MS);
+                retryRef.current = setTimeout(() => void review(notice), GENERATING_RETRY_MS);
             } else {
                 setStep({ name: 'form', error: 'Sample generation is taking longer than expected. Try again in a moment.' });
             }
@@ -100,7 +107,9 @@ const PublishDialog: React.FC<Omit<PublishToHuggingFaceModalProps, 'isOpen'>> = 
         setBusy(true);
         setStep({ name: 'confirm', preview });
         try {
-            const res = await api.uploadHfVoice({ voiceId, hubId: preview.repo_id, consent: true });
+            const res = await api.uploadHfVoice({
+                voiceId, hubId: preview.repo_id, consent: true, previewId: preview.preview_id, isPrivate,
+            });
             if (res.status === 'generating') {
                 // The sample went away since the check, so the list has to be confirmed again.
                 setStep({ name: 'form', error: 'The voice changed. Review it again.' });
@@ -109,6 +118,12 @@ const PublishDialog: React.FC<Omit<PublishToHuggingFaceModalProps, 'isOpen'>> = 
             setStep({ name: 'done', hubId: res.hub_id, commitId: res.commit_id, recorded: res.provenance_saved });
             if (res.metadata) onPublished?.(res.metadata);
         } catch (err: any) {
+            if (err.status === 409) {
+                // Something changed since the check: show the new list, with the reason.
+                attemptsRef.current = 0;
+                await review(err.message);
+                return;
+            }
             setStep({ name: 'confirm', preview, error: err.message || 'Failed to publish voice to Hugging Face.' });
         } finally {
             setBusy(false);
@@ -181,6 +196,25 @@ const PublishDialog: React.FC<Omit<PublishToHuggingFaceModalProps, 'isOpen'>> = 
                             <span className="inset-row__value">{VISIBILITY[step.preview.visibility]}</span>
                         </div>
                     </div>
+                    {step.preview.visibility === 'new' && (
+                        <fieldset className="publish-hf__choice" disabled={busy}>
+                            <legend className="inset-heading">Who can see the new repo</legend>
+                            <div className="inset-group publish-hf__group">
+                                {NEW_REPO_CHOICES.map(choice => (
+                                    <label key={choice.label} className="inset-row publish-hf__option">
+                                        <input
+                                            type="radio"
+                                            name="publish-hf-visibility"
+                                            checked={isPrivate === choice.isPrivate}
+                                            onChange={() => setIsPrivate(choice.isPrivate)}
+                                        />
+                                        <span className="inset-row__label">{choice.label}</span>
+                                        <span className="publish-hf__detail">{choice.detail}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+                    )}
                     <h3 className="inset-heading">Files that leave this computer</h3>
                     <ul className="inset-group publish-hf__files">
                         {step.preview.files.map(file => (

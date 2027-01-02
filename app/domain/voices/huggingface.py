@@ -245,6 +245,7 @@ class HFHubClientProtocol(Protocol):
         *,
         tags: list[str],
         token: HFToken,
+        private: bool,
     ) -> str:
         """Push every file under ``folder_path`` to ``hub_id`` in one atomic commit,
         preserving the folder's relative directory structure, returning the
@@ -431,14 +432,16 @@ class HFHubClient:
         *,
         tags: list[str],
         token: HFToken,
+        private: bool,
     ) -> str:
         validate_hub_id(hub_id)
         raw_token = _hf_token_value(token)
         if not raw_token:
             raise ValueError("upload_files requires a non-empty HF token")
 
-        # private=False so a new repo is what the consent dialog says it is, whatever the account default.
-        self._api.create_repo(hub_id, repo_type="model", token=raw_token, private=False, exist_ok=True)
+        # Always stated, so a new repo is what the dialog says, whatever the account default.
+        # An existing repo keeps its visibility.
+        self._api.create_repo(hub_id, repo_type="model", token=raw_token, private=private, exist_ok=True)
 
         commit_info = self._api.upload_folder(
             folder_path=str(folder_path),
@@ -716,6 +719,7 @@ def upload_voice_to_hub(
     *,
     extra_tags: Optional[list[str]] = None,
     token: HFToken,
+    private: bool = True,
 ) -> str:
     """Push a voice bundle folder to ``hub_id``, auto-setting the anchor tag + ``as-*`` tags.
 
@@ -726,7 +730,7 @@ def upload_voice_to_hub(
     """
     tags = [HF_VOICE_TAG, *(extra_tags or [])]
     logger.info("Uploading voice bundle to Hub repo %s (folder: %s)", hub_id, folder_path)
-    return client.upload_files(hub_id, folder_path, tags=tags, token=token)
+    return client.upload_files(hub_id, folder_path, tags=tags, token=token, private=private)
 
 
 def utc_now_iso() -> str:

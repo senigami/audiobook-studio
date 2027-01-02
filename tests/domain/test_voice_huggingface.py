@@ -53,7 +53,7 @@ class FakeHFHubClient:
     def download_files(self, hub_id, *, revision=None, token=None) -> list[Path]:  # pragma: no cover - unused here
         return []
 
-    def upload_files(self, hub_id, folder_path, *, tags, token) -> str:
+    def upload_files(self, hub_id, folder_path, *, tags, token, private) -> str:
         # Record everything the module handed us so tests can assert the
         # token is used only as an opaque credential, never serialized.
         self.upload_calls.append({"hub_id": hub_id, "folder_path": folder_path, "tags": tags, "token": token})

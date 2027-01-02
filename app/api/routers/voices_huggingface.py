@@ -35,9 +35,12 @@ end-to-end async job that also triggers the build).
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 import shutil
+import tempfile
 import traceback
 import zipfile
 from pathlib import Path
@@ -71,7 +74,12 @@ from ...domain.voices.huggingface import (
     validate_hub_id,
 )
 from ...domain.voices.manifest import load_voice_manifest
-from ...domain.voices.hub_provenance import HUB_PROVENANCE_VERSION, hub_record, record_publication
+from ...domain.voices.hub_provenance import (
+    HUB_PROVENANCE_VERSION,
+    hub_record,
+    publish_license,
+    record_publication,
+)
 from ...domain.voices.metadata import find_voice_dir_by_id, get_voice_metadata, update_voice_metadata
 from ...utils.pathing import contained_path, safe_basename
 
@@ -373,6 +381,9 @@ def export_hub_voice(body: ExportRequestModel, background_tasks: BackgroundTasks
     from ...domain.voices.manifest import load_variant_manifest
 
     manifest = load_voice_manifest(voice_dir)
+    license_id = publish_license(manifest)
+    if license_id:
+        manifest = {**manifest, "license": license_id}
 
     # The sample and any engine asset MUST come from the same variant (the
     # owner's explicit requirement) -- resolve one variant and read both
@@ -470,6 +481,13 @@ class UploadRequestModel(PreviewRequestModel):
     extra_tags: list[str] = []
     # Strict: only a real JSON true counts as the user confirming.
     consent: StrictBool = False
+    # The preview the user confirmed; a different bundle is refused.
+    preview_id: str = ""
+    # Used only when the repo is new.
+    private: StrictBool = True
+
+
+_CHANGED = "The voice or the repo changed since you reviewed it. Check what will be sent again."
 
 
 def _publish_target(body: PreviewRequestModel) -> tuple[HFToken, Path]:
@@ -488,16 +506,32 @@ def _publish_target(body: PreviewRequestModel) -> tuple[HFToken, Path]:
     return token, voice_dir
 
 
-def _extract_bundle(voice_id: str, bundle_path: Path) -> tuple[Path, list[str]]:
-    """Unpack the bundle into the folder that gets uploaded; return it and its file names."""
-    extract_dir = contained_path(TRANSIENT_DIR, "hf_uploads", safe_basename(voice_id))
-    # The folder is reused, so a file removed from the voice since the last
-    # publish would otherwise ride along to the Hub again.
-    shutil.rmtree(extract_dir, ignore_errors=True)
-    extract_dir.mkdir(parents=True, exist_ok=True)
+def _extract_bundle(bundle_path: Path) -> tuple[Path, list[str]]:
+    """Unpack the bundle into a folder of its own; return it and its file names.
+
+    A fresh folder each time, so what is checked is exactly what is sent and a
+    file removed from the voice never rides along. The caller removes it.
+    """
+    root = contained_path(TRANSIENT_DIR, "hf_uploads")
+    root.mkdir(parents=True, exist_ok=True)
+    extract_dir = Path(tempfile.mkdtemp(dir=root))
     with zipfile.ZipFile(bundle_path) as zf:
         zf.extractall(extract_dir)
         return extract_dir, sorted(zf.namelist())
+
+
+def _preview_id(hub_id: str, visibility: str, folder: Path, files: list[str]) -> str:
+    """Fingerprint of everything the confirmation step describes."""
+    shown = [hub_id, visibility, [[name, hashlib.sha256((folder / name).read_bytes()).hexdigest()] for name in files]]
+    return hashlib.sha256(json.dumps(shown).encode("utf-8")).hexdigest()
+
+
+def _repo_visibility(hub_id: str, token: HFToken) -> str:
+    try:
+        return _client().get_repo_visibility(hub_id, token=token) or "new"
+    except Exception:
+        _log_hub_failure(f"Hugging Face repo lookup failed for {hub_id}")
+        raise HTTPException(status_code=502, detail="Could not check the repo on Hugging Face.")
 
 
 # ---------------------------------------------------------------------------
@@ -513,23 +547,21 @@ def preview_hub_upload(body: PreviewRequestModel, background_tasks: BackgroundTa
     export_result = export_hub_voice(ExportRequestModel(voice_id=body.voice_id), background_tasks)
     if export_result.get("status") == "generating":
         return export_result
-    extract_dir, files = _extract_bundle(body.voice_id, Path(export_result["bundle_path"]))
-
+    extract_dir, files = _extract_bundle(Path(export_result["bundle_path"]))
     try:
-        visibility = _client().get_repo_visibility(body.hub_id, token=token)
-    except Exception:
-        _log_hub_failure(f"Hugging Face repo lookup failed for {body.hub_id}")
-        raise HTTPException(status_code=502, detail="Could not check the repo on Hugging Face.")
-
-    sample = extract_dir / "samples" / "preview.mp3"
-    return {
-        "version": 1,
-        "status": "ready",
-        "repo_id": body.hub_id,
-        "visibility": visibility or "new",
-        "files": files,
-        "sample_included": sample.is_file() and sample.stat().st_size > 0,
-    }
+        visibility = _repo_visibility(body.hub_id, token)
+        sample = extract_dir / "samples" / "preview.mp3"
+        return {
+            "version": 1,
+            "status": "ready",
+            "repo_id": body.hub_id,
+            "visibility": visibility,
+            "files": files,
+            "sample_included": sample.is_file() and sample.stat().st_size > 0,
+            "preview_id": _preview_id(body.hub_id, visibility, extract_dir, files),
+        }
+    finally:
+        shutil.rmtree(extract_dir, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------
@@ -548,21 +580,27 @@ def upload_hub_voice(body: UploadRequestModel, background_tasks: BackgroundTasks
     if export_result.get("status") == "generating":
         # No sample existed yet and a job was just started: there is no bundle to upload.
         return export_result
-    extract_dir, _ = _extract_bundle(body.voice_id, Path(export_result["bundle_path"]))
-
+    extract_dir, files = _extract_bundle(Path(export_result["bundle_path"]))
     try:
-        commit_id = upload_voice_to_hub(
-            _client(),
-            body.hub_id,
-            extract_dir,
-            extra_tags=body.extra_tags,
-            token=token,
-        )
-    except Exception:
-        _log_hub_failure(f"Hugging Face upload failed for {body.hub_id}")
-        raise HTTPException(status_code=502, detail="Failed to upload voice to Hugging Face.")
+        visibility = _repo_visibility(body.hub_id, token)
+        if _preview_id(body.hub_id, visibility, extract_dir, files) != body.preview_id:
+            raise HTTPException(status_code=409, detail=_CHANGED)
+        try:
+            commit_id = upload_voice_to_hub(
+                _client(),
+                body.hub_id,
+                extract_dir,
+                extra_tags=body.extra_tags,
+                token=token,
+                private=body.private,
+            )
+        except Exception:
+            _log_hub_failure(f"Hugging Face upload failed for {body.hub_id}")
+            raise HTTPException(status_code=502, detail="Failed to upload voice to Hugging Face.")
+    finally:
+        shutil.rmtree(extract_dir, ignore_errors=True)
 
-    license_id = load_voice_manifest(voice_dir).get("license")
+    license_id = publish_license(load_voice_manifest(voice_dir))
     saved = record_publication(voice_dir, hub_record(body.hub_id, commit_id, license_id))
     return {
         "status": "ok",
