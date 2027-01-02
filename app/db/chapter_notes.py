@@ -97,6 +97,12 @@ def delete_chapter_note(chapter_id: str, note_id: str) -> bool:
             return cursor.rowcount > 0
 
 
+def move_notes_to_line(conn, from_segment_id: str, to_segment_id: str) -> None:
+    """Notes follow their words when a line is joined into another. The caller commits."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chapter_notes'").fetchone():
+        conn.execute("UPDATE chapter_notes SET segment_id = ? WHERE segment_id = ?", (to_segment_id, from_segment_id))
+
+
 def note_line_still_in_chapter(chapter_id: str, note: dict[str, Any]) -> bool:
     with _db_lock:
         with get_connection() as conn:

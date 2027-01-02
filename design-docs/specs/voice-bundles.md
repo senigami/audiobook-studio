@@ -1,7 +1,7 @@
 # Voice Bundle & Voice Directory Contract
 
 ```
-spec_version: 1.21.0
+spec_version: 1.21.1
 status: active
 sources:
   - app/domain/voices/manifest.py
@@ -20,6 +20,7 @@ sources:
 
 ## Changelog
 
+| 1.21.1  | 2027-01-02 | §6.6 (#115): checking a publish again while its sample is being made reuses that job instead of starting another. |
 | 1.21.0  | 2027-01-01 | §6.6 (#115): an upload must match the preview the user confirmed, a new repo is private unless Public is chosen, and an imported voice's licence carries over when republished. |
 | 1.20.0  | 2027-01-01 | §11.3: the stock voice picker gets a language menu and language headings, driven only by the voices' `language` label (#805). |
 | 1.19.0 | 2027-01-01 | **Hub consent, provenance and search limits (#115).** New §6.6: publishing is preview then confirm, `POST /upload` requires `consent: true`, search returns `{version, results, has_more}` capped at 50 with the author taken from the repo id, and import downloads the revision it records. §8.1: optional `provenance.hub` (version 1). |
@@ -245,7 +246,7 @@ assets/<engine_id>/   # precomputed engine files, when the published variant has
 
 - **Search** (`GET /search`) returns `{"version": 1, "results": [{hub_id, author, tags, likes}], "has_more"}` with at most 50 results. `author` is the part of `hub_id` before the slash.
 - **Import** (`POST /import`) needs `consent: true`, and downloads the exact revision whose card it read.
-- **Publish** is two calls. `POST /upload/preview` `{voice_id, hub_id}` builds the bundle and returns `{"version": 1, "status": "ready", "repo_id", "visibility": "new"|"public"|"private", "files", "sample_included", "preview_id"}`, or `status: "generating"` while a missing sample is made. It uploads nothing. `POST /upload` `{voice_id, hub_id, consent, preview_id, private}` MUST refuse (422) any request whose `consent` is not the JSON value `true`, and MUST refuse (409, fixed message) when `preview_id` does not match the bundle it just built: `preview_id` covers the repo id, the repo's visibility and every file's name and content. The dialog then shows the new preview with that message. The upload sends exactly the folder that was checked. `private` defaults to `true` and applies only to a new repo; an existing repo keeps its visibility. Source recordings are never in the bundle.
+- **Publish** is two calls. `POST /upload/preview` `{voice_id, hub_id}` builds the bundle and returns `{"version": 1, "status": "ready", "repo_id", "visibility": "new"|"public"|"private", "files", "sample_included", "preview_id"}`, or `status: "generating"` while a missing sample is made; asking again during that time answers with the same job and never starts a second one. It uploads nothing. `POST /upload` `{voice_id, hub_id, consent, preview_id, private}` MUST refuse (422) any request whose `consent` is not the JSON value `true`, and MUST refuse (409, fixed message) when `preview_id` does not match the bundle it just built: `preview_id` covers the repo id, the repo's visibility and every file's name and content. The dialog then shows the new preview with that message. The upload sends exactly the folder that was checked. `private` defaults to `true` and applies only to a new repo; an existing repo keeps its visibility. Source recordings are never in the bundle.
 - **Licence carry-over.** The published `voice.json`, README and `provenance.hub.published` use the voice's own `license`, else `provenance.hub.imported.license` when it is a plain licence id (letters, digits, `. _ + -`, at most 64).
 
 ---

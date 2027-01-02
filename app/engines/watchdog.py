@@ -38,7 +38,7 @@ from app.engines.proc_utils import (
     clear_tts_server_runtime_marker,
     write_tts_server_runtime_marker,
 )
-from app.engines.tts_auth import issue_token
+from app.engines.tts_auth import issue_token, use_token
 from app.engines.tts_client import TtsClient
 
 logger = logging.getLogger(__name__)
@@ -442,6 +442,7 @@ class TtsServerWatchdog:
         with self._lock:
             self._port = port
             self._client = TtsClient(f"http://{self._host}:{port}")
+            use_token(token)
             self._consecutive_failures = 0
             self._healthy = True
 

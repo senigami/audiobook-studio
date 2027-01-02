@@ -197,3 +197,27 @@ def test_deleting_a_chapter_or_its_book_takes_the_notes_with_it(client, chapter)
     assert kept() == ["Second"]
     delete_project(chapter["project_id"])
     assert kept() == []
+
+
+@pytest.mark.parametrize("how", ["compact", "paint"])
+def test_a_note_follows_its_words_when_lines_are_joined(client, chapter, how):
+    line = chapter["lines"][0]
+    assert client.post(f"/api/segments/{line}/split", json={"offset": 6}).status_code == 200
+    from app.db.segments import get_chapter_segments
+
+    left, right = [seg["id"] for seg in get_chapter_segments(chapter["id"])][:2]
+    _add(client, chapter, segment_id=right, text="Too flat here.")
+
+    if how == "compact":
+        response = client.post(f"/api/chapters/{chapter['id']}/script-view/compact", json={})
+    else:
+        response = client.put(f"/api/chapters/{chapter['id']}/script-view/assignments", json={
+            "assignments": [{"span_ids": [left, right], "speaker_profile_name": "Voice1"}],
+        })
+
+    assert response.status_code == 200, response.text
+    texts = {seg["id"]: seg["text_content"] for seg in get_chapter_segments(chapter["id"])}
+    assert right not in texts
+    note = client.get(f"/api/chapters/{chapter['id']}/notes").json()["notes"][0]
+    assert note["segment_id"] == left
+    assert "world." in texts[left]

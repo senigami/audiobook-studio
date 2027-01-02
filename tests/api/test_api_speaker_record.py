@@ -64,14 +64,14 @@ def _record(client, book, fragment):
     return line["character_id"], line["basis"], line["needs_review"]
 
 
-def _give_audio(book, fragment):
+def _give_audio(book, fragment, filename="kept.wav"):
     from app.db.core import get_connection
 
     with get_connection() as conn:
         conn.execute(
-            "UPDATE chapter_segments SET audio_status = 'done', audio_file_path = 'kept.wav' "
+            "UPDATE chapter_segments SET audio_status = 'done', audio_file_path = ? "
             "WHERE chapter_id = ? AND text_content LIKE ?",
-            (book["id"], f"%{fragment}%"),
+            (filename, book["id"], f"%{fragment}%"),
         )
         conn.commit()
 
@@ -237,3 +237,25 @@ def test_editing_the_chapter_text_keeps_the_record_of_lines_that_survive(client,
 
     assert _record(client, book, "Who goes") == (None, "pronoun", True)
     assert _record(client, book, "new last line") == (None, "", False)
+
+
+def test_settling_a_rendered_line_never_joins_it_to_its_neighbour_and_loses_the_audio(client, book):
+    line = _line(_view(client, book), "door creaked")
+    client.post(f"/api/segments/{line['id']}/split", json={"offset": 9})
+    _put(client, book, "creaked open", basis="pronoun", needs_review=True)
+    _give_audio(book, "The door")
+    _give_audio(book, "creaked open", "kept-too.wav")
+    half = _line(_view(client, book), "creaked open")
+
+    response = client.put(f"/api/chapters/{book['id']}/script-view/assignments", json={
+        "assignments": [],
+        "range_assignments": [{
+            "start_span_id": half["id"], "start_offset": 0,
+            "end_span_id": half["id"], "end_offset": len(half["text"]),
+            "basis": "text", "needs_review": False,
+        }],
+    })
+
+    assert response.status_code == 200, response.text
+    assert _record(client, book, "creaked open") == (None, "text", False)
+    assert (_audio(book, "The door"), _audio(book, "creaked open")) == ("kept.wav", "kept-too.wav")

@@ -10,6 +10,7 @@ from app.db.chapters_helpers import normalize_line_endings
 from app.db.segment_realign import realign_if_drifted, rows_drifted, same_place
 from app.db.segments import get_chapter_segments, sync_chapter_segments, segment_text_hash
 from app.db.chapter_locks import chapter_lock
+from app.db.chapter_notes import move_notes_to_line
 from app.db.segment_tombstones import write_tombstone
 from app.db.segment_contiguity import assert_chapter_contiguity
 from app.engines.behavior import get_text_chunk_limit
@@ -607,6 +608,7 @@ def _merge_right_into_left(conn, chapter_id: str, m: Mapping[str, Any], has_offs
             bases[0] if bases[0] == bases[1] else None
         )
         cursor.execute("UPDATE chapter_segments SET speaker_basis = ? WHERE id = ?", (joined, left_id))
+    move_notes_to_line(conn, right_id, left_id)
     # Delete the right row before the left row takes its end_offset: the
     # UNIQUE(chapter_id, end_offset) index checks immediately, so the other
     # order collides.
@@ -883,19 +885,22 @@ def _apply_range_assignment(conn, chapter_id: str, range_req: Mapping[str, Any],
                         continue
                     if not any(mark in (row.get("text_content") or "") for mark in '"\u201c\u201d'):
                         cursor.execute("UPDATE chapter_segments SET needs_review = 0 WHERE id = ?", (sid,))
-        _join_painted_words(conn, chapter_id, assign_ids, text_limit)
+        _join_painted_words(conn, chapter_id, assign_ids, text_limit, keep_audio=record_only)
 
 
 _SENTENCE_END = re.compile(r"[.!?\u2026][\"'\u201d\u2019)\]]*\s*$")
 _TITLE_BEFORE_A_NAME = re.compile(r"\b(?:Mr|Mrs|Ms|Mx|Dr|Prof|Rev|Fr|Capt|Lt|Sgt|Col|Gen|Hon|St)\.\s*$")
 
 
-def _join_painted_words(conn, chapter_id: str, painted_ids: Sequence[str], text_limit: int) -> None:
+def _join_painted_words(
+    conn, chapter_id: str, painted_ids: Sequence[str], text_limit: int, *, keep_audio: bool = False
+) -> None:
     """Merge the painted rows with same-voice neighbours in the same sentence.
 
     A row is what gets recorded, so words painted one at a time would each be
     their own clip. Rows stay apart at a sentence end or line break, when their
     performance data differs, and when the engine could not read them at once.
+    ``keep_audio`` also leaves rendered rows apart, since a join drops their audio.
     """
     # chapter_lock opens its own transaction, so the paint must be saved first.
     conn.commit()
@@ -919,6 +924,7 @@ def _join_painted_words(conn, chapter_id: str, painted_ids: Sequence[str], text_
             and (left_text[-1:].isspace() or right_text[0].isspace())
             and (not _SENTENCE_END.search(left_text) or _TITLE_BEFORE_A_NAME.search(left_text))
             and len(left_text + right_text) <= text_limit
+            and not (keep_audio and (left.get("audio_file_path") or right.get("audio_file_path")))
         )
         if not joins:
             i += 1

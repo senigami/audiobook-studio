@@ -54,6 +54,7 @@ def test_server_with_no_token_configured_refuses_everything(bare_client, monkeyp
 
 def test_client_sends_the_issued_token_on_every_verb():
     token = tts_auth.issue_token()
+    tts_auth.use_token(token)
     sent = []
     ok = httpx.Response(200, json={})
 
@@ -123,3 +124,24 @@ def test_entry_point_will_not_start_without_a_token():
     assert result.returncode == 1
     assert tts_auth.TOKEN_ENV in result.stderr
     assert "READY:" not in result.stdout
+
+
+def test_the_new_token_is_not_sent_before_its_server_has_named_its_port(tmp_path):
+    """Until READY the address may belong to another program, e.g. one holding 7862 at boot."""
+    watchdog = TtsServerWatchdog(server_script=tmp_path / "tts_server.py", plugins_dir=tmp_path)
+    proc = MagicMock(pid=4242)
+    sent_while_starting = []
+
+    def wait_for_ready(_proc):
+        with patch("httpx.get", lambda url, **kw: sent_while_starting.append(kw["headers"]) or httpx.Response(200, json={})):
+            watchdog.get_client().health()
+        return 7999
+
+    with patch("app.engines.watchdog.subprocess.Popen", return_value=proc), \
+         patch.object(watchdog, "_wait_for_ready", side_effect=wait_for_ready), \
+         patch("app.engines.watchdog.write_tts_server_runtime_marker"):
+        watchdog._spawn()
+
+    token = proc.stdin.write.call_args.args[0].strip()
+    assert sent_while_starting and token not in str(sent_while_starting)
+    assert tts_auth.auth_headers() == {tts_auth.TOKEN_HEADER: token}

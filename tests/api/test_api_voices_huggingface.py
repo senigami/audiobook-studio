@@ -486,6 +486,39 @@ class TestUploadEndpoint:
         assert resp.json()["status"] == "generating"
         assert fake.upload_calls == []
 
+    def test_checking_again_while_the_sample_is_being_made_does_not_make_another(self, client, voices_root, monkeypatch):
+        """The dialog checks every few seconds; each extra job could be a paid
+        cloud call, and would replace the sample after it was reviewed."""
+        from unittest.mock import patch
+        from app.db.state import clear_all_jobs, get_jobs, update_job, update_settings
+
+        clear_all_jobs()
+        update_settings({"huggingface_token": "a-real-token"})
+        voice_dir = _make_voice_root(voices_root, sample_bytes=b"")
+        (voice_dir / "Default" / "profile.json").write_text(json.dumps({
+            "variant_name": "Default", "engine": "xtts", "voice_asset_id": "voice_123",
+        }))
+        _patch_client(monkeypatch, FakeHFHubClient())
+
+        def check():
+            resp = client.post(
+                "/api/voices/huggingface/upload/preview",
+                json={"voice_id": "gravel-road", "hub_id": "someone/gravel-road"},
+            )
+            assert resp.status_code == 200, resp.text
+            return resp.json()
+
+        with patch("app.api.routers.voices_helpers._is_engine_active", return_value=True), \
+             patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit") as submit:
+            first, second = check(), check()
+            assert (first["status"], second["status"]) == ("generating", "generating")
+            assert second["job_id"] == first["job_id"]
+            assert submit.call_count == 1 and list(get_jobs()) == [first["job_id"]]
+
+            update_job(first["job_id"], status="failed")
+            assert check()["job_id"] != first["job_id"]
+        clear_all_jobs()
+
     def test_upload_requires_a_configured_token(self, client, voices_root, monkeypatch):
         from app.db.state import update_settings
 

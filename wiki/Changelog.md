@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2027-01-02 (publishing a voice with no sample)
+
+- **Publishing makes one voice sample, not several.** While the sample was being made, Studio started another every few seconds, which a cloud engine could charge for.
+
+### [Fixed] - 2027-01-02 (notes and audio when lines are joined)
+
+- **A listening note follows its words** when its line is joined to the one before it. It used to read "Line removed".
+- **Recording how a line's speaker was decided never joins it to the next line,** which threw away the audio of both.
+
 ### [Changed] - 2027-01-02 (undo a finished note)
 
 - **Done on a listening note can be undone.** The note leaves at once, and **Undo** brings back the same note on the same line.

@@ -1,9 +1,9 @@
 # Security
 
 ```
-spec_version: 1.13.0
+spec_version: 1.13.1
 status: active
-updated: 2027-01-01
+updated: 2027-01-02
 sources:
   - app/utils/pathing.py
   - app/core/security.py
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.13.1  | 2027-01-02 | **A new TTS Server token is sent only after the server names its port (#808).** Before, calls made while the server was starting carried it to the old or default port, which another program may hold. |
 | 1.13.0  | 2027-01-01 | **Calls to the TTS Server ignore environment proxies (#808).** See TTS Server Access Token. |
 | 1.12.0  | 2027-01-01 | **The TTS Server needs a token (#808).** Every request to it must carry the token Studio made when it started the server. See TTS Server Access Token. |
 | 1.11.0  | 2027-01-01 | **Hugging Face token (#115):** Hub failures are logged and returned with the token replaced by `***`, and Settings says where the token is kept. See Settings Redaction. |
@@ -374,6 +375,7 @@ The TTS Server listens on this computer only, and it also holds the keys for pai
 
 - The watchdog makes a new token with `secrets.token_urlsafe(32)` every time it starts the server, including a restart and a respawn after a crash.
 - The token is written to the server's stdin (`--token-stdin`). It MUST NOT appear in a command line, a process environment, a log line or a response.
+- Studio MUST NOT send a new token until the server it was made for has printed `READY:{port}`; until then the address may belong to another program.
 - `TtsClient` is the only caller and sends it in `X-Studio-TTS-Token` on every request, the watchdog heartbeat and health check included.
 - Every `TtsClient` request, the watchdog heartbeat and health check included, passes `trust_env=False`, so `HTTP_PROXY` and `ALL_PROXY` never carry the token off this computer. Calls to the internet keep proxy support.
 - The server compares with `hmac.compare_digest` and answers 401 `{"detail": "This voice server only answers Audiobook Studio."}` otherwise. With no token configured it refuses every request, and the entry point exits before listening.

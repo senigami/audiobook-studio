@@ -18,10 +18,18 @@ _client_token = ""
 
 
 def issue_token() -> str:
-    """Make the token for the server about to start and use it for later calls."""
+    """Make the token for the server about to start. Nothing sends it until ``use_token``."""
+    return secrets.token_urlsafe(32)
+
+
+def use_token(token: str) -> None:
+    """Send this token from now on: its server is up and has named its port.
+
+    Any sooner, and a call could hand the token to whatever other program
+    holds the old or default port while the server is still starting.
+    """
     global _client_token
-    _client_token = secrets.token_urlsafe(32)
-    return _client_token
+    _client_token = token
 
 
 def auth_headers() -> dict[str, str]:

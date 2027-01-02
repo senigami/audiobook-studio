@@ -57,7 +57,8 @@ from .voices_helpers import (
 )
 from ...core.config import TRANSIENT_DIR
 from ...db.speakers import sync_speakers_from_profiles
-from ...db.state import get_settings
+from ...db.queue import TERMINAL_QUEUE_STATUSES
+from ...db.state import get_jobs, get_settings
 from ...domain.voices.huggingface import (
     HFConsentDecision,
     HFHubClient,
@@ -369,6 +370,15 @@ def _publish_profile_name(voice_name: str, variant_dir: Path) -> str:
     return voice_name if variant_dir.name == "Default" else f"{voice_name} - {variant_dir.name}"
 
 
+def _sample_job_in_progress(profile_name: str) -> str | None:
+    """The job already making this profile's sample. The dialog checks every few
+    seconds, and a second job could be a paid cloud call for the same sample."""
+    for job in get_jobs().values():
+        if job.kind == "voice_test" and job.speaker_profile == profile_name and job.status not in TERMINAL_QUEUE_STATUSES:
+            return job.id
+    return None
+
+
 @router.post("/export")
 def export_hub_voice(body: ExportRequestModel, background_tasks: BackgroundTasks):
     """Export an installed voice as a portable ``.asvoice.zip`` for manual upload."""
@@ -414,12 +424,15 @@ def export_hub_voice(body: ExportRequestModel, background_tasks: BackgroundTasks
             # job completes; the frontend surfaces this as a
             # "generating..." state rather than a bare error.
             profile_name = _publish_profile_name(voice_dir.name, variant_dir)
-            gen = submit_sample_test_job(profile_name, background_tasks)
-            if not gen["ok"]:
-                raise HTTPException(status_code=gen["status_code"], detail=gen["message"])
+            job_id = _sample_job_in_progress(profile_name)
+            if job_id is None:
+                gen = submit_sample_test_job(profile_name, background_tasks)
+                if not gen["ok"]:
+                    raise HTTPException(status_code=gen["status_code"], detail=gen["message"])
+                job_id = gen["job_id"]
             return {
                 "status": "generating",
-                "job_id": gen["job_id"],
+                "job_id": job_id,
                 "message": "No sample exists yet for this voice -- generating one now. Try publishing again once it completes.",
             }
 
