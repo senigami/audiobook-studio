@@ -599,6 +599,9 @@ class ChapterSynthesisTask(StudioTask):
         # (a slow engine's lines are most of the wait). None: decay by
         # characters, as every single-engine chapter does.
         self._dispatch_eta_seconds_per_char: dict[str, float] | None = None
+        # #770: set at dispatch when an engine is cold and its load time is not
+        # on record. The countdown then waits for the first finished group.
+        self._hold_eta_until_first_group = False
         # Loaded once per chapter render (zero-impact when empty) and handed
         # to each child's real bridge_call via `_parent_context` — mirrors
         # the sequential mixed handler's single lexicon load per chapter.
@@ -1013,7 +1016,12 @@ class ChapterSynthesisTask(StudioTask):
             grouped_progress = self._grouped_progress(done_chars=done_chars, total_chars=total_chars)
         if eta_fraction is None:
             eta_fraction = grouped_progress if grouped_progress is not None else progress
-        eta_seconds = self._live_chapter_eta_seconds(status=status, decay_fraction=eta_fraction)
+        if completed > 0:
+            self._hold_eta_until_first_group = False
+        eta_seconds = (
+            None if self._hold_eta_until_first_group
+            else self._live_chapter_eta_seconds(status=status, decay_fraction=eta_fraction)
+        )
         service = self._resolve_progress_service()
         active_segments_map = self._current_active_segments_map()
         try:

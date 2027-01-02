@@ -155,7 +155,9 @@ def _cold_health(engine_id: str = "mixed") -> dict:
     }
 
 
-def _run_fanout_through_dispatch(tmp_path: Path, task_id: str, chapter_id: str):
+def _run_fanout_through_dispatch(
+    tmp_path: Path, task_id: str, chapter_id: str, *, load_history_seconds: float | None = 25.0,
+):
     """Drive a 3-group chapter fan-out through the REAL `_dispatch` entry
     (the production path from `submit()`), with calibration + model-load
     history seeded and the engine reported cold."""
@@ -196,7 +198,7 @@ def _run_fanout_through_dispatch(tmp_path: Path, task_id: str, chapter_id: str):
     with patch("tts_engines.tts_mixed.handler.generate_via_bridge", side_effect=_fake_generate_via_bridge), \
          patch("app.engines.watchdog.get_watchdog", side_effect=lambda: watchdogs.setdefault(threading.current_thread().name, TtsServerWatchdog())), \
          patch("app.engines.watchdog.get_server_health", return_value=_cold_health("mixed")), \
-         patch("app.db.performance.expected_model_load_seconds", return_value=25.0), \
+         patch("app.db.performance.expected_model_load_seconds", return_value=load_history_seconds), \
          patch("app.tts_server.performance_settings.resolve_engine_settings_model", return_value=None), \
          patch("app.tts_server.performance_settings.engine_model_render_history", return_value=history), \
          patch("app.core.config.get_chapter_dir", return_value=tmp_path), \
@@ -390,4 +392,35 @@ def test_chapter_eta_decays_as_groups_complete_instead_of_staying_frozen(tmp_pat
     assert job.eta_seconds in (None, 0) or job.eta_seconds < first_eta, (
         f"expected the durable job row's eta_seconds to reflect completion, not the "
         f"frozen dispatch-time value {first_eta}; got {job.eta_seconds!r}"
+    )
+
+
+def test_cold_engine_with_no_load_time_on_record_gets_no_countdown_until_a_line_finishes(tmp_path):
+    """Regression (#770): a cold engine with render speed on record but no model
+    load time got the synthesis-only dispatch ETA. The countdown ran out during
+    the load, so the row read 100% with no finished lines.
+    """
+    task_id = "chap-cold-unknown-load"
+    result, orc = _run_fanout_through_dispatch(
+        tmp_path, task_id, "chapter-cold-unknown-load", load_history_seconds=None,
+    )
+    assert result.status == "completed", f"expected completed, got {result}"
+
+    payloads = [f.get("payload") or {} for f in _parent_frames(orc, task_id)]
+    before_first_line = [
+        p for p in payloads
+        if p.get("status") in ("preparing", "running") and not p.get("progress")
+    ]
+    assert before_first_line, f"expected parent frames before the first finished line; got {payloads}"
+    counting_down_early = [p for p in before_first_line if (p.get("etaSeconds") or 0) > 0]
+    assert counting_down_early == [], (
+        f"no countdown may start while the model load time is unknown; got {counting_down_early}"
+    )
+    after_first_line = [
+        p for p in payloads
+        if p.get("status") == "running" and 0 < (p.get("progress") or 0) < 1 and (p.get("etaSeconds") or 0) > 0
+    ]
+    assert after_first_line, (
+        "the countdown from the speed on record must appear once a line has finished; "
+        f"got {[(p.get('status'), p.get('progress'), p.get('etaSeconds')) for p in payloads]}"
     )

@@ -51,6 +51,10 @@ All notable changes to this project will be documented in this file.
 - **Trim silence.** A new assembly option shortens long pauses in the finished book: Light, Medium or Strong, chosen per book. It is off by default and never changes your rendered chapters.
 - **ACX loudness check.** Each rendered chapter in the assembly list shows whether it meets ACX's loudness, peak and noise floor limits. Press the label to see the numbers. **Normalize loudness** (off by default, per book) brings each chapter to the ACX level as the book is assembled, without changing your rendered chapters.
 
+### [Fixed] - 2027-01-01 (progress and queue)
+
+- **No countdown while a voice model loads for the first time.** A chapter no longer reads 100% with an ETA of 0:00 before its first line is done. The countdown starts when the first line finishes.
+
 ### [Fixed] - 2027-01-01 (small fixes after 2.0.1)
 
 - **Switching books quickly always lands on the book you clicked.** Clicking another book in the sidebar and then the first one again could leave an empty page.

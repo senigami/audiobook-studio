@@ -279,23 +279,32 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
         ``None`` otherwise. Fail-open: any exception → ``None`` and the
         reactive ``MODEL_LOAD_STARTED`` path handles a load if one occurs.
         """
+        return self._cold_load_outlook(engine_id, tts_model)[0]
+
+    def _cold_load_time_unknown(self, engine_id: str, tts_model: str | None) -> bool:
+        """True when the TTS server reports the engine cold and no load time is on record."""
+        return self._cold_load_outlook(engine_id, tts_model)[1]
+
+    def _cold_load_outlook(self, engine_id: str, tts_model: str | None) -> tuple[float | None, bool]:
+        """Expected cold-load seconds, and whether a load of unknown length is ahead. Fail-open: ``(None, False)``."""
         try:
             from app.engines.watchdog import get_server_health  # noqa: PLC0415
             from app.db.performance import expected_model_load_seconds  # noqa: PLC0415
 
             _health = get_server_health()
             if _health is None:
-                return None
+                return None, False
             for _eng_info in _health.get("engines", []):
                 if _eng_info.get("engine_id") == engine_id:
                     if _eng_info.get("model_warm") is False:
                         _load_secs = expected_model_load_seconds(engine_id, tts_model)
                         if _load_secs is not None and _load_secs > 0:
-                            return float(_load_secs)
+                            return float(_load_secs), False
+                        return None, True
                     break
         except Exception:
             pass
-        return None
+        return None, False
 
     def _stored_queue_order(self) -> list[str]:
         """Waiting task ids in the order the queue stores them (reorder rewrites it).
@@ -416,6 +425,7 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             if expected_duration <= 0:
                 return
             load_term = self._expected_cold_load_seconds(engine_id, tts_model) or 0.0
+            load_time_unknown = not load_term and self._cold_load_time_unknown(engine_id, tts_model)
             dispatch_eta_seconds = max(1, int(round(expected_duration + load_term)))
             # Stashed for _publish_progress (2026-07-07 fix, duck-typed —
             # ChapterSynthesisTask declares this attribute itself, no import
@@ -425,6 +435,10 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             # value for the whole render.
             if hasattr(task, "_dispatch_eta_seconds"):
                 task._dispatch_eta_seconds = dispatch_eta_seconds
+            if load_time_unknown and hasattr(task, "_hold_eta_until_first_group"):
+                # #770: a countdown started now would run out during the load.
+                task._hold_eta_until_first_group = True
+                return
             self._publish(
                 context=context,
                 status="preparing",
@@ -471,13 +485,22 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
                 if seg.id in job_segment_ids and seg.audio_status == "done":
                     done_ids.add(seg.id)
                     done_chars_by_id[seg.id] = seg.char_count
+        load_time_unknown = False
+
+        def _cold_load_seconds(line_engine_id: str, tts_model: str | None) -> float | None:
+            nonlocal load_time_unknown
+            load_seconds = self._expected_cold_load_seconds(line_engine_id, tts_model)
+            if not load_seconds and self._cold_load_time_unknown(line_engine_id, tts_model):
+                load_time_unknown = True
+            return load_seconds
+
         estimate = delegated_chapter_dispatch_eta(
             groups=groups,
             default_engine_id=engine_id,
             done_ids=done_ids,
             done_chars_by_id=done_chars_by_id,
             calibration=self._resolve_engine_calibration,
-            cold_load_seconds=self._expected_cold_load_seconds,
+            cold_load_seconds=_cold_load_seconds,
         )
         if estimate is None:
             return
@@ -486,6 +509,10 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             task._dispatch_eta_seconds = dispatch_eta_seconds
         if hasattr(task, "_dispatch_eta_seconds_per_char"):
             task._dispatch_eta_seconds_per_char = seconds_per_char
+        if load_time_unknown and hasattr(task, "_hold_eta_until_first_group"):
+            # #770: as for a single engine, no countdown through a load of unknown length.
+            task._hold_eta_until_first_group = True
+            return
         self._publish(
             context=context,
             status="preparing",
