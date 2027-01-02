@@ -42,6 +42,17 @@
   font-size: var(--type-callout);
 }
 
+/* The name column takes the room that is left and cuts a long name short,
+   so the actions column is never pushed out of the card (#704). */
+.assembly-table td:first-child {
+  width: 100%;
+  max-width: 0;
+}
+
+.assembly-table td:not(:first-child) {
+  white-space: nowrap;
+}
+
 .assembly-table .assembly-table__stats {
   color: var(--text-secondary);
 }
