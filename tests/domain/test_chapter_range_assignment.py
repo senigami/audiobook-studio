@@ -21,6 +21,7 @@ import pytest
 from app.db.core import _db_lock, get_connection
 from app.db.projects import create_project
 from app.db.chapters import create_chapter
+from app.db.characters import create_character
 from app.db.segments import get_chapter_segments, sync_chapter_segments
 from app.domain.chunk_groups import rows_as_groups
 from app.domain.chapters.operations import (
@@ -426,3 +427,27 @@ def test_painting_a_line_works_in_a_chapter_whose_rows_do_not_match_its_text():
 
     assert all(voice is None for _, voice in _voice_of(cid))
     assert "".join(_ordered_texts(cid)).strip() == text
+
+
+def test_a_line_left_apart_by_a_blank_row_can_still_be_given_away_in_the_same_save():
+    """Each pair of rows is judged once: "Wait" is not rejoined after the blank takes "there"."""
+    pid, cid, (wait, blank, there) = _make_chapter_with_segments(["Wait", " ", "there"])
+    first, second = (create_character(pid, name) for name in ("A", "B"))
+
+    save_script_assignments(cid, assignments=[], range_assignments=[
+        {"start_span_id": wait, "start_offset": 0, "end_span_id": there, "end_offset": 5, "character_id": first},
+        # The blank row now holds " there".
+        {"start_span_id": blank, "start_offset": 0, "end_span_id": blank, "end_offset": 6, "character_id": second},
+    ])
+
+    assert _ordered_texts(cid) == ["Wait", " there"]
+    assert _text_to_character(cid) == {"Wait": first, " there": second}
+
+
+def test_a_blank_row_painted_with_its_neighbours_joins_only_forwards():
+    pid, cid, ids = _make_chapter_with_segments(["Wait", " ", "He ran. "])
+    speaker = create_character(pid, "A")
+
+    save_script_assignments(cid, assignments=[{"span_ids": ids, "character_id": speaker}])
+
+    assert _ordered_texts(cid) == ["Wait", " He ran. "]

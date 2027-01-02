@@ -945,10 +945,11 @@ def _join_painted_words(
     starts = [i for i, sid in enumerate(batch.ids) if sid in painted]
     near = {batch.ids[j] for i in starts for j in (i - 1, i, i + 1) if 0 <= j < len(batch.ids)}
     rows = batch.load(list(near))
+    judged = 0  # Pairs before this one are settled: each is judged once, left to right.
     for first_id in [batch.ids[i] for i in starts]:
         if first_id not in batch:
             continue  # already joined into the line before it
-        i = max(batch.ids.index(first_id) - 1, 0)
+        i = max(batch.ids.index(first_id) - 1, judged)
         while i < len(batch.ids) - 1:
             left_id, right_id = batch.ids[i], batch.ids[i + 1]
             if left_id not in painted and right_id not in painted:
@@ -982,6 +983,7 @@ def _join_painted_words(
             painted.add(left_id)
             left["text_content"] = left_text + right_text
             left["audio_file_path"] = None
+        judged = i
 
 
 def _take_blank_edges(text: str, start: int, end: int) -> tuple[int, int]:
