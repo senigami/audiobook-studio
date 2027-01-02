@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2027-01-01 (new voice window)
+
+- **The player no longer covers the Create Voice button.** Playing a voice preview in Create New Voice used to put the player bar over the window's buttons on a small screen. The window now stays above the bar and scrolls if it has to.
+
 ### [Added] - 2027-01-01 (cloud allowance)
 
 - **The Engines page shows how much of a cloud account's allowance is left.** An engine that can tell (ElevenLabs, once its plugin is updated) shows a line such as "2,500 of 10,000 characters used · resets 14 January" on its row and in its settings, with a **Refresh** link. It warns when under a tenth is left and says "Your characters for this period are used up" when nothing is. Studio asks only when you open the page or press Refresh.

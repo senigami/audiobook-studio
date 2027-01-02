@@ -514,9 +514,13 @@
   justify-content: center;
   background: var(--overlay-backdrop);
   backdrop-filter: blur(4px);
+  /* The player bar draws above this overlay; stay clear of it. */
+  padding-bottom: var(--player-bar-height, 0px);
 }
 
 .voice-modal-panel {
+  max-height: calc(100dvh - var(--player-bar-height, 0px) - 2rem);
+  overflow-y: auto;
   background: var(--surface);
   border-radius: 24px;
   padding: var(--space-5);

@@ -235,6 +235,21 @@ export const PlayerBar: React.FC = () => {
     }
   }, [seekRequestId]);
 
+  // The bar draws above page-level modals, so a modal has to know how much of
+  // the window it takes: published as --player-bar-height while it is shown.
+  const publishHeight = useCallback((bar: HTMLDivElement | null) => {
+    if (!bar) return;
+    const root = document.documentElement;
+    const write = () => root.style.setProperty('--player-bar-height', `${bar.getBoundingClientRect().height}px`);
+    write();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(write);
+    observer?.observe(bar);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--player-bar-height');
+    };
+  }, []);
+
   if (!audioUrl) {
     return null;
   }
@@ -305,7 +320,7 @@ export const PlayerBar: React.FC = () => {
   };
 
   return (
-    <div className="player-bar" role="region" aria-label="Player">
+    <div className="player-bar" role="region" aria-label="Player" ref={publishHeight}>
       <audio
         ref={audioCallbackRef}
         onTimeUpdate={handleTimeUpdate}
