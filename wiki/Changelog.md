@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (Mac voices)
+
+- **Mac voices (Beta)** is on the Engines page under **Available to add**, on a Mac. It speaks with the voices already on your computer: no account, and nothing leaves the computer. It sounds plainer than XTTS or cloud voices, so it suits drafts and previews.
+
 ### [Added] - 2027-01-01 (voice languages)
 
 - **Pick voices by language.** When an engine says what language each voice speaks, the voice list has a **Language** menu with plain names such as "English (United Kingdom)" and an **All languages** choice, and groups the voices under language headings. It starts on your browser's language when the list has it.

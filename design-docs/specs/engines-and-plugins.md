@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.32.0
+spec_version: 1.33.0
 updated: 2027-01-01
 status: active
 sources:
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.33.0 | 2027-01-01 | **Mac voices is in the official registry (#805).** `tts_macvoices` "Mac voices (Beta)", macOS only, `min_studio` 2.1.0, pinned to its 1.0.0 commit. `min_studio` on a shipped entry does not hide it; it keeps an older Studio that downloads the list from taking it. |
 | 1.32.0 | 2027-01-01 | **The allowance is also drawn as a bar (#806).** On the engine's row and in its settings: fill is the share used, the percentage is written beside it, and when the answer has both `period_starts_at` and a later `resets_at` a thin marker shows today's place in the period (no marker otherwise). The bar is a `meter` whose name carries the counts, reset date, period and low or used-up state; there is no bar when the plan has no limit. |
 | 1.31.0 | 2027-01-01 | **The TTS Server needs a token on every request (#808).** The watchdog makes one per spawn and passes it on stdin; see `security.md`, TTS Server Access Token. |
 | 1.30.0 | 2027-01-01 | **Account usage on the Engines page, and a plain "used up" failure (#806).** `GET /api/engines/{id}/usage` asks the TTS Server (`GET /engines/{id}/usage`), which asks an engine that declares the `account_usage` feature (plugin-contract 1.33.0, SDK 1.8). It answers `{engine_id, usage}`, where `usage` is the validated answer or null; 404 when the engine does not report usage; a failed lookup is 502 or 503 with the fixed message "Could not check the allowance." and nothing from the engine or the key. Studio keeps the answer for 60 seconds per engine; `?refresh=true` skips that, and saving the engine's settings or updating the plugin clears it. Nothing calls it in the background: the Engines page asks once per row that declares the feature (and is past `needs_setup`) and again on **Refresh**. The row and its open settings show one line: "2,500 of 10,000 characters used · resets 14 January"; under 10 percent left it is prefixed "Running low:" in the warning colour; with nothing left it reads "Your characters for this period are used up"; a failed lookup reads "Could not check your allowance." Engines without the feature show nothing. A render or preview that fails because the allowance is gone carries the code `quota_exceeded` (security.md 1.10.0). No route, queue code or UI names an engine. Not built: a warning before a cloud render whose text is longer than what is left (there is no confirmation step for a cloud render to put it in). |

@@ -98,6 +98,7 @@ Open the demo book and click through its tabs to see a finished setup. The demo 
 
 - **XTTS** runs on your computer and comes with Studio. It is the default.
 - **Voxtral** (Mistral), **ElevenLabs**, **Fish Audio**, **Amazon Polly**, **Azure AI Speech** and **Google Cloud Text-to-Speech** are cloud engines. Fish Audio, Amazon Polly, Azure and Google are in beta until they are fully tested. Install one under **Available to add** on the **Engines** page, then add your own API key.
+- **Mac voices (Beta)** speaks with the voices already on your Mac. No account and no key, and nothing leaves the computer. It needs a Mac and ffmpeg, and sounds plainer than XTTS or cloud voices, so use it for drafts and previews. It is listed under **Available to add** on a Mac only.
 - Each voice has its own engine, so one chapter can mix an XTTS narrator with an ElevenLabs villain.
 
 ## Manual install

@@ -26,7 +26,7 @@ Last updated: 2027-01-01
 | [api-conventions.md](api-conventions.md) | REST URL patterns, standard error shape, API key auth, WebSocket protocol, external TTS API; live reads must bypass browser cache (`no-store`); per-book GC on project open | 1.9.0 |
 | [plugin-contract.md](plugin-contract.md) | `StudioTTSEngine` ABC, manifest schema, SDK types, capability flags | 1.34.0 |
 | [performance-script-format.md](performance-script-format.md) | Canonical `performance_data` JSON shape, rendering-mode resolution (`resolve_rendering()`), INV-2; AI pipeline/export layer explicitly deferred; stage directions and cues read/write paths, render skip | 1.4.1 |
-| [engines-and-plugins.md](engines-and-plugins.md) | Plugin discovery, health state machine, verification flow, hot-reload rules | 1.32.0 |
+| [engines-and-plugins.md](engines-and-plugins.md) | Plugin discovery, health state machine, verification flow, hot-reload rules | 1.33.0 |
 | [video-sample.md](video-sample.md) | Per-chapter shareable MP4 sample (book cover + capped chapter audio); local-only ffmpeg render, letterboxed visual, Studio-logo fallback, orientation/duration params, `POST /chapters/{id}/export-video` | 1.0.2 |
 | [audio-finishing-and-export.md](audio-finishing-and-export.md) | Per-book finishing settings and named export presets (M4B, ACX, Podcast, Custom); silence trim and loudness normalization at assembly; per-chapter ACX loudness check (sidecar, asset route, `acx_status`); defaults leave assembly unchanged; rendered chapter WAVs are never rewritten | 1.2.0 |
 | [voice-bundles.md](voice-bundles.md) | Bundle directory structure, MP3/WAV format rules, voice attribute taxonomy, voice catalog + Voice Lab UI | 1.20.0 |

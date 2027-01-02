@@ -282,8 +282,10 @@ def record(out: Path) -> None:
         shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True, exist_ok=True)
     recorded_at = int(time.time())
+    # A Mac left on its default name is called "Mac", a word the engine list also uses.
+    host = socket.gethostname()
     private = [str(data.resolve()), str(data), str(REPO), str(Path.home()), "/Users/", "/home/runner",
-               socket.gethostname()]
+               "" if host.lower() in ("mac", "localhost") else host]
     for name, group in groups.items():
         text = json.dumps({"version": FORMAT_VERSION, "recordedAt": recorded_at, "answers": group},
                           indent=1, sort_keys=True)
