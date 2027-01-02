@@ -15,7 +15,6 @@ export function useChapterNotes(chapterId: string | null) {
   const [notes, setNotes] = useState<ChapterNote[]>([]);
   const [error, setError] = useState<string | null>(null);
   const chapterRef = useRef(chapterId);
-  chapterRef.current = chapterId;
 
   const refresh = useCallback(async (id: string) => {
     const loaded = await api.fetchChapterNotes(id);
@@ -23,6 +22,7 @@ export function useChapterNotes(chapterId: string | null) {
   }, []);
 
   useEffect(() => {
+    chapterRef.current = chapterId;
     setNotes([]);
     setError(null);
     if (!chapterId) return;
