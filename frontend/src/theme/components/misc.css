@@ -269,6 +269,8 @@ body:has([data-toasts='top']) .toast-stack > :not(:first-child) { display: none;
 
 /* Resume-or-discard prompt after a restart */
 .interrupted-jobs {
+  /* The global reset clears the margin a modal dialog centres with. */
+  margin: auto;
   width: min(26rem, calc(100vw - 2rem));
   padding: var(--space-5);
   border: 1px solid var(--border);
