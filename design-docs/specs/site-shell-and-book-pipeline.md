@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.36.2
+spec_version: 1.36.3
 status: active
 created: 2026-06-13
 updated: 2027-01-02
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.36.3 | 2027-01-02 | **Casting Call accepts a whole chapter; Audition keeps what was clicked.** Accept takes up to 50,000 suggestions in one request (was 2,000). An audition sends the line, text and voices captured at the click (also through the cloud confirm), a late answer never shows under another line, and Use applies to the line the take was rendered from. |
 | 1.36.2 | 2027-01-02 | **A Casting Call suggestion id carries its name (#429).** When the tag is rewritten elsewhere before Accept, the old suggestion is skipped instead of assigning a speaker the person never saw. |
 | 1.36.1 | 2027-01-02 | **Done on a margin note can be undone (#450).** Section 3.2: the note leaves at once and is deleted when the Undo toast closes. |
 | 1.36.0 | 2027-01-01 | **Listening notes sit in the margin (#450).** Section 3.2: the notes list leaves the inspector, which keeps the pins and the note field. When the canvas is at least 720 px wide each note is a card level with its line (pushed down so cards never overlap); narrower, the cards are a list under the text with no line. Choosing a card marks its sentence (tint and underline), jumps the audio there and, beside the text, joins sentence and card with a smooth red cubic curve. The chosen card holds "Render again" and "Done" (which removes the note); Escape lets go. Noted lines are tinted and their accessible name ends "has a note". No API change. |

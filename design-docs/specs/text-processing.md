@@ -1,6 +1,6 @@
 # SP6 — Text Processing Spec
 
-**spec_version:** 1.7.0  
+**spec_version:** 1.8.0  
 **status:** active  
 **owner:** Studio 2.0
 
@@ -10,6 +10,7 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.8.0 | 2027-01-02 | Studio team | **EPUB: a bad link the book does not need is skipped, and `linear="no"` items are left out.** |
 | 1.7.0 | 2027-01-01 | Studio team | EPUB import added to Stage 0: `app/utils/text/epub_import.py` reads the book's own chapter list and returns one text per entry through `POST /api/chapters/epub-preview`; the Add Chapter sheet lists them for review and imports the kept ones as ordinary text chapters. |
 | 1.6.1 | 2026-12-29 | Studio team | I1: rows that jointly spell a sentence each take only their own share of it, even when they hold other sentences too, so a save no longer fails or misplaces words (#729). |
 | 1.6.0 | 2026-12-29 | Studio team | I2: repeated sentences are matched by their neighbours, so adding or removing text above them keeps their voice, split and audio (#718). |
@@ -103,14 +104,16 @@ and stores nothing.
   (cover, title page) is left out. An entry with no text under it is dropped.
 - With no usable chapter list, each spine document with text is a chapter, titled by its first `h1` to `h3`
   or "Chapter N".
+- Spine items marked `linear="no"` are left out, unless no other spine document has text.
 - Text: block elements and `br` become paragraph breaks, runs of spaces collapse, and `script`, `style`,
   `head`, `svg`, `math`, `nav`, `template` and `noscript` contents are left out. The result then goes through
   the same chapter creation as a `.txt` upload, so Stage 1 onward is unchanged.
 - The file is untrusted. Nothing is extracted to disk. Limits (constants in the module): upload 200 MB,
   5,000 zip entries, 8 MB for each XML file, 16 MB for each content document, 64 MB of content in total,
   2,000 chapters; each read is capped as well as checked against the declared size. A member or href that
-  is absolute, has a drive or scheme, a backslash or a `..` part after normalisation is refused, not
-  repaired. XML that declares an entity, or a DOCTYPE with an internal subset, or is UTF-16, is refused
+  is absolute, has a drive or scheme, a backslash or a `..` part after normalisation is never read or
+  fetched, and never repaired. Such a manifest or chapter-list link, or a chapter list the archive does
+  not hold, is skipped; a spine item with such a link refuses the file. XML that declares an entity, or a DOCTYPE with an internal subset, or is UTF-16, is refused
   (a bare public DOCTYPE, which most NCX files carry, is allowed and never fetched). An encrypted zip
   member, `META-INF/rights.xml`, or an `encryption.xml` entry other than the two font-obfuscation
   algorithms answers "This EPUB is copy-protected, so Studio can't read it."

@@ -1,8 +1,8 @@
 # Plugin Contract
 
 ```
-spec_version: 1.34.0
-updated: 2027-01-01
+spec_version: 1.34.1
+updated: 2027-01-02
 status: active
 sources:
   - app/engines/voice/sdk.py
@@ -37,6 +37,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.34.1 | 2027-01-02 | **A failed `account_usage` lookup logs only the exception type, HTTP status and correlation id**, never the engine's text or a traceback. |
 | 1.34.0 | 2027-01-01 | **SDK 1.9: `AccountUsage.period_starts_at` (#806).** Optional Unix time the current allowance period began, so the host can show where today falls between it and `resets_at`. An engine sets it only from a period length its service states, never a guess. The TTS Server drops it unless `resets_at` is present and later. Additive, answer `version` stays 1: an engine that leaves it out is unaffected; a plugin that sets it declares `sdk_version` `"1.9"` and `min_studio` of the first Studio that ships it (2.1.0). |
 | 1.33.0 | 2027-01-01 | **SDK 1.8: optional account usage, and a typed "allowance used up" failure (#806).** (1) An engine that can say how much of its account's allowance is spent declares the `account_usage` feature and implements `account_usage(settings) -> AccountUsage \| None` (default on the ABC: `None`). `AccountUsage` (`studio_plugin_sdk.types`) is `{used, limit, unit, resets_at, plan, fetched_at, version}` with `version` = `ACCOUNT_USAGE_VERSION` = 1; a plain dict of the same keys is accepted. The TTS Server validates the answer before it leaves (`app/tts_server/account_usage.py`): `used` and `limit` are finite, non-negative numbers (`limit` may be null for "no cap"), `unit` matches `^[a-z][a-z ]{0,23}$`, `plan` keeps letters, digits, space and `-_.` up to 40 characters, `resets_at` and `fetched_at` are Unix seconds or dropped (the server fills `fetched_at`), unknown keys are dropped, and any other version or shape is a failed lookup. The method is only called from `GET /engines/{id}/usage`, which a person triggers; nothing polls. (2) `studio_plugin_sdk.errors.AllowanceExhaustedError`: an engine puts it in `TTSResult.exception` when the account has nothing left, and `/synthesize` and `/preview` answer with the new code `quota_exceeded` and a fixed sentence (security.md 1.10.0). Additive: an engine that does neither is unaffected, and `sdk_version` values up to `"1.8"` load. Tests: `tests/tts_server/test_account_usage.py`, `tests/tts_server/test_synthesize_error_detail.py`. |
 | 1.32.0 | 2027-01-01 | **`logo` paths are checked at load (#484).** The optional `logo` object (`svg`, `png`) is what the Engines page shows as the engine's icon; it was never validated. Now `logo` must be an object with only those two keys, and each value a relative, forward-slash path to a file of that type inside the plugin's `assets/` folder (no `..`, no empty part, no leading `/`): anything else is a `PluginLoadError` naming the key. The engine list skips a logo that fails the same check, so one refused plugin (listed as `invalid_config`) can no longer break `GET /engines`; before, a `logo` that was a string raised there. No version field moves: the field and its shape are unchanged. An engine's icon is a file committed in its own repository and is never fetched from a vendor's site. Tests: `tests/engines/test_manifest_logo.py`. |

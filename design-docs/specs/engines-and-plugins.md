@@ -1,8 +1,8 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.33.0
-updated: 2027-01-01
+spec_version: 1.34.0
+updated: 2027-01-02
 status: active
 sources:
   - app/tts_server/server.py
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.34.0 | 2027-01-02 | **Safer plugin updates.** Any error after the engine is unlisted puts the old folder back, loaded and listed; a new install is marked unverified until it loads; updates honour the entry's `platforms`, requirement version specifiers and markers, and must hold the promised, newer version. |
 | 1.33.0 | 2027-01-01 | **Mac voices is in the official registry (#805).** `tts_macvoices` "Mac voices (Beta)", macOS only, `min_studio` 2.1.0, pinned to its 1.0.0 commit. `min_studio` on a shipped entry does not hide it; it keeps an older Studio that downloads the list from taking it. |
 | 1.32.0 | 2027-01-01 | **The allowance is also drawn as a bar (#806).** On the engine's row and in its settings: fill is the share used, the percentage is written beside it, and when the answer has both `period_starts_at` and a later `resets_at` a thin marker shows today's place in the period (no marker otherwise). The bar is a `meter` whose name carries the counts, reset date, period and low or used-up state; there is no bar when the plan has no limit. |
 | 1.31.0 | 2027-01-01 | **The TTS Server needs a token on every request (#808).** The watchdog makes one per spawn and passes it on stdin; see `security.md`, TTS Server Access Token. |
@@ -128,7 +129,7 @@ Ownership split — these boundaries MUST NOT bleed into each other:
 | POST | `/plugins/preview` | Inspect a staged plugin before confirming |
 | POST | `/plugins/preview_github` | Clone and inspect a GitHub plugin repository before confirming |
 | POST | `/plugins/confirm/{token}` | Promote staged plugin to active |
-| POST | `/plugins/update` | Replace an installed plugin with a pinned commit (`engine_id`, `git_url`, `commit`); see "Plugin updates" |
+| POST | `/plugins/update` | Replace an installed plugin with a pinned commit (`engine_id`, `git_url`, `commit`, `version`); see "Plugin updates" |
 | DELETE | `/plugins/staging/{token}` | Discard a staged import |
 | GET | `/engines/{id}/requirements` | List missing pip deps for an engine |
 | GET | `/engines/{id}/voices` | An engine's own voices (engines declaring `stock_voices`); 404 otherwise |
@@ -341,9 +342,10 @@ during the validation phase.
 Open GitHub topic search/browse is post-v2 unless explicitly promoted. It MUST NOT be
 treated as a prerequisite for the release registry or pasted-URL install path.
 
-An `.update_backup_<folder>` directory left by an interrupted update is resolved in the
-same sweep: when the plugin folder has no `manifest.json` the backup is renamed back,
-otherwise the backup is deleted.
+An `.update_backup_<folder>` directory left by an interrupted update is resolved before
+plugins load (and again in the same sweep): when the plugin folder has no `manifest.json`, or
+still carries the `.studio_unverified` marker (it never loaded), the backup is renamed back;
+otherwise the backup is deleted. A backup without a `manifest.json` is never swapped in.
 
 ### Official registry file
 
@@ -426,17 +428,22 @@ update and 409 while any job is active, then calls the TTS Server's
 `POST /plugins/update` with the entry's `repo_url` and `commit`. The server refuses a
 bundled engine (403), an engine that is not installed (404), and any update while a
 synthesis is running (409). It stages the pinned commit exactly as an install does,
-refuses a checkout whose manifest names another engine (400), and refuses one whose
-requirements are not already satisfied (409): new packages are only installed through
+refuses a checkout whose manifest names another engine (400), one whose version is not the
+promised `version` (sent with the request) or is not above the installed one (409), and one whose
+requirements are not already satisfied (409; environment markers and version specifiers count, and a
+requirements file that cannot be read refuses): new packages are only installed through
 the reviewed install dialog, so such an update means uninstall and add again. It then
 shuts the old engine down, renames its folder to `.update_backup_<folder>`, renames the
-staged checkout into place and loads it. If the new version does not load, the new
+staged checkout into place and loads it. The staged folder carries `.studio_unverified`,
+removed once it has loaded, and the backup is deleted only after that. If the new version does not
+load, or anything else fails after the engine was unlisted, the new
 folder is removed, the backup is renamed back and the old version is loaded again
 (500, "The update failed, so the version you had was put back."). If the backup
 cannot be renamed back or loaded, the engine's place in the list is still released and
 the answer is 500, "The update failed and the version you had could not be put back.
 Restart Studio; if the engine is still missing, add it again. Your settings and keys
-are kept." Startup puts an interrupted backup back. Settings, keys and
+are kept." Startup puts an interrupted backup back. The Engines page offers an update only for an
+entry that can run on this computer (`platforms`). Settings, keys and
 voices live in `plugin_data/<id>/` and are not touched. The passed check is tied to
 the plugin version, so an updated engine is unverified; the page runs the check again
 for an engine that had passed.

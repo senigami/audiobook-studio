@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.42.2
+spec_version: 1.42.3
 status: active
 updated: 2027-01-02
 sources:
@@ -44,6 +44,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.42.3 | 2027-01-02 | **Only a real speaker choice is stored as `you` (#810); `state.json` holds unanswered interrupted jobs.** A cue edit that repeats the speaker and a plugin SDK write record nothing; an empty `character_id` is stored as NULL; later entries in one batch are judged against earlier ones; a protected automatic entry leaves `performance_data` alone. |
 | 1.42.2 | 2027-01-02 | **An unlabelled record write cannot replace a person's choice (#810).** A write that sends `needs_review` without `basis: "you"` counts as automatic, so it leaves a `you` line alone. |
 | 1.42.1 | 2027-01-02 | **Joining lines keeps notes and, for a record-only write, audio (#450, #810).** A note on a line that is joined into the one before it moves to the joined line. A range that only records how a line was decided no longer joins rendered lines. |
 | 1.42.0 | 2027-01-01 | **Who says each line, shared with Storyteller Stage (#810).** `speaker_basis` and `needs_review` on `chapter_segments`, additive columns that existed unread since 1.11.0, are now written and read (`app/domain/chapters/speaker_record.py`). No migration: existing rows read as an empty basis that needs no review. See Speaker record. |
@@ -130,9 +131,12 @@ All access is RLock-guarded. Writes are atomic: a uniquely named temp file in th
 ```json
 {
   "jobs": { ... },
-  "settings": { ... }
+  "settings": { ... },
+  "held_recovery": { "version": 1, "jobs": [ ... ] }
 }
 ```
+
+`held_recovery` is present only while interrupted jobs wait for an answer (queue-jobs.md §5.3a).
 
 ### jobs
 
@@ -250,9 +254,9 @@ Managed by `app/db/`. The DB MUST NOT auto-migrate on import — callers invoke 
 
 `PUT /api/chapters/{id}/script-view/assignments` takes optional `basis` (`you`, `text`, `ai`, `pronoun`, and `empty`, `""` or null for nobody knows) and `needs_review` on each assignment and range assignment; `script-view` returns both on every span (`basis` is `""` when empty). An unknown value, or `needs_review: true` with a character, a voice or `basis: "you"`, is refused (422) before anything is written.
 
-- An entry that sends neither field is a person's choice: naming or changing a speaker stores `you`, taking the speaker away stores nothing, and either clears `needs_review`. A cue edit that repeats the line's speaker keeps the record. `PUT /api/segments/{id}` and `POST /api/segments/bulk-update` follow the same rule.
+- An entry that sends neither field is a person's choice: naming or changing a speaker stores `you`, taking the speaker away stores nothing, and either clears `needs_review`. A cue edit that repeats the line's speaker keeps the record. `PUT /api/segments/{id}` and `POST /api/segments/bulk-update` follow the same rule. A plugin SDK write (`StudioPluginContext.update_segment`) is not a person and records nothing. An empty `character_id` is stored as NULL.
 - A line with no speaker needs review when `needs_review` is sent true, or when `basis` `empty`, `pronoun` or `ai` is sent without `needs_review`. A line with a speaker, or one the audiobook does not read, never does.
-- A write that sends either field without `basis: "you"`, or sends `needs_review: true`, is automatic and MUST NOT change a line whose basis is `you`: that line keeps its speaker and record. A range that touches such a line is skipped whole.
+- A write that sends either field without `basis: "you"`, or sends `needs_review: true`, is automatic and MUST NOT change a line whose basis is `you`: that line keeps its speaker, record and `performance_data`. A range that touches such a line is skipped whole. Entries in one request are judged in order, each against the result of the ones before it.
 - A change to the record alone MUST NOT drop audio. A range that only records and covers rendered text is applied to the whole rows instead of splitting them, and never joins a rendered row to its neighbour.
 - Splitting a line, by hand or by a text edit, copies the record to both halves; quotation-free words left beside a quotation that was given a speaker stop needing review. A row whose text is edited keeps its record; new text starts empty. Rows with different `needs_review` are never merged, and a merged row is `you` if either half was. Deleting a character clears the record of its lines.
 

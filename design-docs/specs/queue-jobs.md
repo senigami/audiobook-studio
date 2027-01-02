@@ -1,9 +1,9 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.48.0
+spec_version: 1.49.0
 status: active
-updated: 2027-01-01
+updated: 2027-01-02
 created: 2026-06-10
 sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/state_job_audio.py, app/db/queue.py, app/db/reconcile.py,
          app/domain/chapters/render_output.py,
@@ -44,6 +44,7 @@ sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/stat
 
 ## Changelog
 
+| 1.49.0 | 2027-01-02 | **Held jobs survive another restart, and the list says when it is final (§5.3a).** The held contexts are stored in `state.json` before startup deletes or reconciles anything, and cleared only once resume or discard has handled them. `GET /api/processing_queue/interrupted` adds `ready`; the prompt asks again until it is true. Tests: `tests/orchestration/test_held_recovery_restart.py`, `InterruptedJobsPrompt.test.tsx`. |
 | 1.48.0 | 2027-01-01 | **Audition renders are `voice_ab_test` jobs (#430).** `POST /api/audition` submits one `SampleTestTask` per candidate voice through the orchestrator, with the existing `voice_ab_test` kind, an `abtest-` id and the title "Audition: <voice>". Output goes to `TRANSIENT_DIR/voice-ab-test/<job_id>/render.mp3`, served and swept as version A/B renders are. No new kind, status, event or queue display. `SampleTestTask` gains `record_preview` (default true, carried in its task context); an audition sets it false so the voice's `preview_*` settings are not rewritten with a book line. |
 | 1.47.0 | 2027-01-01 | **Optional resume-or-discard prompt after a restart (§5.3a).** With the `ask_before_resuming_jobs` setting on, boot hands the recoverable contexts to `TaskOrchestrator.hold_recovery` instead of `recover`; the orchestrator holds them until `POST /api/processing_queue/interrupted/{resume|discard}`. Off by default: boot recovers exactly as before. Tests: `tests/orchestration/test_held_recovery.py`, `frontend/tests/unit/app/InterruptedJobsPrompt.test.tsx`. |
 | 1.46.2 | 2026-12-30 | Removed a pointer to the deleted planning folder; no contract change. |
@@ -792,11 +793,13 @@ last step of §5.3. Off, `run_startup_recovery` calls `recover()` as above. On, 
 `TaskOrchestrator.hold_recovery(contexts)`:
 
 - An interrupted assembly is never held. It goes through `recover()` at once and ends `failed`, as in §5.3.
-- Every other context is kept in the orchestrator, in memory. Nothing is published and nothing is
+- Every other context is kept in the orchestrator and in the held-jobs record. Nothing is published and nothing is
   submitted; the queue rows stay `cancelled`, as startup reconciliation left them, so the queue and the
   progress bars show no active work.
 - `GET /api/processing_queue/interrupted` returns `{jobs: [{id, kind, title, project_id, chapter_id,
-  interrupted_status, percent_complete}]}`. `percent_complete` is `get_chapter_summary`'s figure for the
+  interrupted_status, percent_complete}], ready}`. `ready` is false until startup recovery has held,
+  resumed or given up on the jobs; it is also true after a start with nothing to recover, with recovery
+  off, or where recovery raised. `percent_complete` is `get_chapter_summary`'s figure for the
   chapter (finished characters from the line records), or `null` for a job with no chapter. It never
   comes from a file on disk.
 - `POST /api/processing_queue/interrupted/resume` passes the held contexts to `recover()`, so reuse is
@@ -805,10 +808,16 @@ last step of §5.3. Off, `run_startup_recovery` calls `recover()` as above. On, 
 - `POST /api/processing_queue/interrupted/discard` writes each row `cancelled` and drops the contexts.
   No task is built, no audio or line record is touched.
 - Both answers empty the held list, so a second answer does nothing. Any other action is a 404.
-- The held list does not survive another restart: the rows are already `cancelled`, so the next boot
-  finds nothing to recover. Closing Studio without answering is the same as discarding.
+- The held list survives a restart. The record is the top-level `state.json` key `held_recovery`,
+  `{version: 1, jobs: [{task_id, task_type, project_id, chapter_id, payload}]}`. With the setting on, boot
+  writes it before stuck jobs are deleted or rows reconciled, merging the earlier held jobs with the newly
+  interrupted ones: one per chapter, the newest wins. Resume and discard remove what they handled. With the
+  setting turned off in between, the held jobs are recovered with the rest and the record is cleared.
+  `STUDIO_RECOVER_ON_STARTUP=0` neither reads nor writes it. A record that cannot be read is logged and
+  ignored; it never stops startup.
 
-The frontend shows `InterruptedJobsPrompt` (a modal dialog mounted in `App.tsx`) when the list is not
+The frontend asks on load and on reconnect, and every 2 seconds while `ready` is false. It shows
+`InterruptedJobsPrompt` (a modal dialog mounted in `App.tsx`) when the list is not
 empty: each job's title, kind and recorded progress, with **Discard** and **Resume**. Escape does not
 close it. The setting is the **Ask before resuming jobs** row in Settings, General.
 

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2027-01-02 (fixes from the release review)
+
+- **Jobs waiting for your Resume or Discard survive another restart,** and the question also appears when Studio is still starting.
+- **A failed engine update keeps the version you had.** Updates that need a newer package, are for another computer, or don't hold the promised version are refused.
+- **A speaker you chose is harder to overwrite.** Editing only a cue no longer marks a guess as your choice.
+- **Audition plays what you asked for** when you change the line or voices while it is working.
+- **Casting Call accepts a whole long chapter** at once.
+- **EPUB files with a broken link now import,** and pages outside the reading order are left out.
+- **A failed allowance check no longer writes the engine's error text to the log.**
+
 ### [Fixed] - 2027-01-02 (the speaker you chose stays)
 
 - **Casting Call skips a suggestion whose dialogue tag changed** in another window, instead of assigning the new name.
