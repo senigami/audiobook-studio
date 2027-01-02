@@ -349,3 +349,77 @@ def test_a_whole_large_chapter_is_accepted_in_one_request(client, clean_db):
     assert response.status_code == 200, response.text
     assert response.json()["applied"] == 2001
     assert sum(1 for _, name in _rows(large) if name == "Marcus") == 2001
+
+
+def test_a_read_that_fails_after_the_save_keeps_the_characters_the_lines_use(client, chapter, monkeypatch):
+    import sqlite3
+
+    from app.domain.chapters import casting_call, operations
+
+    ids = [line["id"] for line in _suggestions(client, chapter)["lines"] if not line["needs_review"]]
+
+    def unreadable(_chapter_id):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(operations, "get_script_view_payload", unreadable)
+
+    with pytest.raises(sqlite3.OperationalError):
+        casting_call.accept_casting_suggestions(chapter["id"], ids)
+
+    assert any(name for _, name in _rows(chapter))
+    assert _dangling_speakers(chapter) == []
+
+
+def _dangling_speakers(chapter):
+    from app.db.core import get_connection
+
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT id FROM chapter_segments WHERE chapter_id = ? AND character_id IS NOT NULL "
+            "AND character_id NOT IN (SELECT id FROM characters)",
+            (chapter["id"],),
+        ).fetchall()
+
+
+def _hold_lock(chapter_id):
+    import time
+
+    from app.db.core import get_connection
+
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO chapter_locks (chapter_id, held_by, acquired_at) VALUES (?, 'segment_gc', ?)",
+            (chapter_id, time.time()),
+        )
+        conn.commit()
+
+
+@pytest.mark.parametrize("route", ["save", "accept", "compact"])
+def test_a_chapter_being_updated_answers_409(client, chapter, route):
+    from app.db.segments import get_chapter_segments
+
+    base = f"/api/chapters/{chapter['id']}"
+    ids = [line["id"] for line in _suggestions(client, chapter)["lines"] if not line["needs_review"]]
+    first = get_chapter_segments(chapter["id"])[0]["id"]
+    if route == "compact":
+        # Two short neighbours in one voice, so there is a join to make.
+        assert client.post(f"/api/segments/{first}/split", json={"offset": 4}).status_code == 200
+    before = _rows(chapter)
+    _hold_lock(chapter["id"])
+
+    if route == "save":
+        response = client.put(
+            f"{base}/script-view/assignments",
+            json={"assignments": [{"span_ids": [first], "character_id": None}]},
+        )
+    elif route == "accept":
+        response = _accept(client, chapter, ids)
+    else:
+        response = client.post(f"{base}/script-view/compact", json={})
+
+    assert response.status_code == 409, response.text
+    body = response.json()
+    assert (body.get("message") or body.get("detail")) == (
+        "This chapter is busy with another change. Try again in a moment."
+    )
+    assert _rows(chapter) == before

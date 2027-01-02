@@ -197,13 +197,16 @@ def accept_casting_suggestions(
                 "end_offset": suggestion.end,
                 **speaker,
             })
+    committed: list[bool] = []
     try:
         save_script_assignments(
             chapter_id, assignments=whole, range_assignments=ranges, base_revision_id=state["revision"],
+            on_commit=lambda: committed.append(True),
         )
     except Exception:
         # Nothing was assigned, so the characters made for it go too.
-        for character_id in created_ids:
-            delete_character(character_id)
+        if not committed:
+            for character_id in created_ids:
+                delete_character(character_id)
         raise
     return result

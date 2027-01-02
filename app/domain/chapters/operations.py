@@ -3,7 +3,7 @@ import re
 import time
 import uuid
 from contextlib import nullcontext
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal
 
 from app.db.core import _db_lock, get_connection
@@ -206,8 +206,13 @@ def save_script_assignments(
     assignments: Sequence[Mapping[str, Any]],
     range_assignments: Sequence[Mapping[str, Any]] = None,
     base_revision_id: str | None = None,
+    on_commit: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Apply speaker assignments to script spans and return the refreshed read model."""
+    """Apply speaker assignments to script spans and return the refreshed read model.
+
+    ``on_commit`` runs once the save is in the database: anything raised after that
+    (the read back) did not undo it.
+    """
 
     # Validate every performance_data up front so a bad entry rejects the
     # whole request before any range split has touched a row.
@@ -383,6 +388,8 @@ def save_script_assignments(
 
                 batch.finish(has_epoch=_has_render_epoch_column(conn))
                 conn.commit()
+                if on_commit:
+                    on_commit()
 
             project_id = chapter_row.get("project_id")
 
