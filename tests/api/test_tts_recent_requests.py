@@ -79,6 +79,15 @@ def test_newest_comes_first_and_only_the_last_fifty_are_kept(client):
     assert listed[-1]["path"] == "/api/v1/tts/jobs/job-5"
 
 
+def test_a_very_long_path_is_cut_short_so_the_list_stays_small(client):
+    client.get("/api/v1/tts/jobs/" + "x" * 5000, headers={"Authorization": "Bearer wrong"})
+
+    [entry] = _listed(client)
+
+    assert len(entry["path"]) == tts_request_log.MAX_PATH_LENGTH
+    assert entry["path"].startswith("/api/v1/tts/jobs/xxx")
+
+
 def test_a_request_while_outside_apps_is_off_is_listed_as_refused(client):
     update_settings({"tts_api_enabled": False})
 

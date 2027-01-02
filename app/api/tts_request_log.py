@@ -19,6 +19,8 @@ STATUS_CHECK_HEADER = "x-studio-status-check"
 _STATUS_CHECK_APP = "Studio status check"
 _UNKNOWN_APP = "Unknown app"
 _MAX_APP_LENGTH = 60
+MAX_PATH_LENGTH = 200
+_MAX_METHOD_LENGTH = 16
 _UNSAFE = re.compile(r"[^\x20-\x7e]")
 
 _lock = threading.Lock()
@@ -51,9 +53,9 @@ def record_request(*, app: str, client: str, method: str, path: str, status: int
     entry = {
         "at": time.time() if at is None else at,
         "app": app,
-        "client": client,
-        "method": method,
-        "path": path,
+        "client": str(client)[:_MAX_APP_LENGTH],
+        "method": _UNSAFE.sub("", str(method))[:_MAX_METHOD_LENGTH],
+        "path": _UNSAFE.sub("", str(path))[:MAX_PATH_LENGTH],
         "status": int(status),
         "result": result_for_status(int(status)),
         "duration_ms": max(0, int(round(duration_ms))),
