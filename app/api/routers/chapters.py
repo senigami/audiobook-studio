@@ -23,7 +23,7 @@ from ...db.state import update_job
 from ...core.constants import DEFAULT_VOICE_SENTINEL
 from ..ws import broadcast_chapter_updated, broadcast_queue_update
 from ...domain.chunk_groups import default_voice_profile, load_chunk_segments, rows_as_groups
-from ...db.chapter_locks import ChapterLockHeldError
+from ...db.chapter_locks import CHAPTER_BUSY_MESSAGE, ChapterLockHeldError
 from ...db.chapters import ChapterTextConflict
 from ...db.segment_contiguity import OUT_OF_STEP_MESSAGE, ContiguityViolation
 from ...domain.chapters.operations import split_segment, SegmentSplitOffsetError
@@ -389,10 +389,7 @@ async def api_update_segment_route(segment_id: str, request: Request):
             lambda: update_segment(segment_id, **updates)
         )
     except ChapterLockHeldError:
-        raise HTTPException(
-            status_code=409,
-            detail="This chapter is busy with another change. Try again in a moment.",
-        ) from None
+        raise HTTPException(status_code=409, detail=CHAPTER_BUSY_MESSAGE) from None
     except ContiguityViolation:
         raise HTTPException(status_code=409, detail=OUT_OF_STEP_MESSAGE) from None
     return JSONResponse({"status": "ok" if success else "error"})
@@ -410,10 +407,7 @@ async def api_split_segment(segment_id: str, request: Request):
     except SegmentSplitOffsetError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     except ChapterLockHeldError:
-        raise HTTPException(
-            status_code=409,
-            detail="This chapter is busy with another change. Try again in a moment.",
-        ) from None
+        raise HTTPException(status_code=409, detail=CHAPTER_BUSY_MESSAGE) from None
     except ContiguityViolation:
         raise HTTPException(status_code=409, detail=OUT_OF_STEP_MESSAGE) from None
     if data is None:

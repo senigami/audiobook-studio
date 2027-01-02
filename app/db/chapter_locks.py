@@ -36,6 +36,9 @@ CHAPTER_LOCK_STALE_AFTER_SECONDS = 900
 _PROCESS_STARTED_AT = time.time()
 
 
+CHAPTER_BUSY_MESSAGE = "This chapter is busy with another change. Try again in a moment."
+
+
 class ChapterLockHeldError(Exception):
     """Raised when a chapter's lock row is already held by a live operation."""
 

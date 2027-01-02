@@ -7,6 +7,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from ...db.chapter_locks import CHAPTER_BUSY_MESSAGE, ChapterLockHeldError
 from ...db.segment_contiguity import ContiguityViolation
 from ...domain.chapters import casting_call
 from ...domain.chapters.helpers import RevisionMismatch
@@ -64,4 +65,6 @@ async def api_accept_casting_suggestions(chapter_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Chapter not found.") from None
     except (RevisionMismatch, ContiguityViolation):
         raise HTTPException(status_code=409, detail=CHANGED_MESSAGE) from None
+    except ChapterLockHeldError:
+        raise HTTPException(status_code=409, detail=CHAPTER_BUSY_MESSAGE) from None
     return JSONResponse({"status": "success", **result})
