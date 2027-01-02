@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type ChapterNote } from '@/api';
+import { usePendingDeletes } from '@/hooks/usePendingDeletes';
 import { deleteAnnotation, getAnnotations } from '@/store/annotations';
 
 function reason(error: unknown, fallback: string): string {
@@ -72,12 +73,25 @@ export function useChapterNotes(chapterId: string | null) {
     (id) => api.addChapterNote(id, { segment_id: segmentId, text, position_seconds: positionSeconds }),
     'The note could not be saved.',
   ), [run]);
-  const deleteNote = useCallback((noteId: string) => run(
-    (id) => api.deleteChapterNote(id, noteId), 'The note could not be deleted.',
-  ), [run]);
+  // Done goes through the app's undoable delete: the note leaves at once and is
+  // deleted only when the Undo toast is gone, so Undo brings back the same note.
+  const { hiddenIds, schedule } = usePendingDeletes();
+  const doneNote = useCallback((noteId: string, message: string) => {
+    const id = chapterRef.current;
+    if (!id) return;
+    schedule(noteId, {
+      message,
+      failureMessage: "Couldn't remove the note",
+      run: async () => {
+        await api.deleteChapterNote(id, noteId);
+        setNotes((current) => current.filter((note) => note.id !== noteId));
+      },
+    });
+  }, [schedule]);
+  const shown = useMemo(() => notes.filter((note) => !hiddenIds.has(note.id)), [notes, hiddenIds]);
   const rerenderNote = useCallback((noteId: string) => run(
     (id) => api.rerenderChapterNote(id, noteId), 'That line could not be sent to render.',
   ), [run]);
 
-  return { notes, error, addNote, deleteNote, rerenderNote };
+  return { notes: shown, error, addNote, doneNote, rerenderNote };
 }

@@ -297,7 +297,10 @@ const BoothToolBody: React.FC = () => {
           error={failedNoteId && chapterNotes.error ? { noteId: failedNoteId, message: chapterNotes.error } : null}
           onSelect={selectNote}
           onRerender={(id) => noteAction(id, chapterNotes.rerenderNote)}
-          onDone={(id) => noteAction(id, chapterNotes.deleteNote)}
+          onDone={(id) => {
+            const number = lineNumberById.get(chapterNotes.notes.find((note) => note.id === id)?.segment_id ?? '');
+            chapterNotes.doneNote(id, number ? `Removed the note on line ${number}` : 'Removed the note');
+          }}
         />
       ) : null}
 

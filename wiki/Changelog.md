@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Changed] - 2027-01-02 (undo a finished note)
+
+- **Done on a listening note can be undone.** The note leaves at once, and **Undo** brings back the same note on the same line.
+
 ### [Changed] - 2027-01-02 (the end of a render)
 
 - **A time estimate that arrives partway through a render now counts down**, instead of reading "ETA: 0:00" until the job ends.

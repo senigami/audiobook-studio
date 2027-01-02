@@ -22,7 +22,8 @@ export interface NotesMarginProps {
   error: { noteId: string; message: string } | null;
   onSelect: (note: ChapterNote) => void;
   onRerender: (noteId: string) => Promise<unknown>;
-  onDone: (noteId: string) => Promise<unknown>;
+  /** Removes the note; the toast it raises offers Undo. */
+  onDone: (noteId: string) => void;
 }
 
 /**
@@ -142,7 +143,7 @@ export function NotesMargin({
                       type="button"
                       className="inspector-btn inspector-btn--accent"
                       disabled={busy}
-                      onClick={() => void act(() => onDone(note.id))}
+                      onClick={() => onDone(note.id)}
                       aria-label={`Done, remove the note on ${where}`}
                     >
                       Done

@@ -7,6 +7,7 @@ import { getSnapshot, reportTime, resetPlayerBusForTests, notifyEnded } from '@/
 import { getAnnotations, saveAnnotation } from '@/store/annotations';
 import type { ScriptSpan, ScriptViewResponse } from '@/types';
 import type { ChapterNote } from '@/api';
+import { APP_TOAST_EVENT, TOAST_UNDO_MS, type ToastAction } from '@/utils/toast';
 
 const BoothToolBody = BoothTool.component;
 
@@ -341,6 +342,45 @@ describe('Listen', () => {
 
     expect(await screen.findByText('No voice available')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Render line 2 again' })).toBeInTheDocument();
+  });
+
+  const doneOnLineTwo = async () => {
+    serverNotes = [{ id: 'n1', chapter_id: 'chap-1', segment_id: 's3', position_seconds: 7, text: 'Too fast here', created_at: 1, rerender_job_id: null, rerender_requested_at: null }];
+    await renderListenLoaded();
+    const toasts: Array<{ message: string; action?: ToastAction }> = [];
+    const onToast = (event: Event) => { toasts.push((event as CustomEvent).detail); };
+    window.addEventListener(APP_TOAST_EVENT, onToast);
+    fireEvent.click(await screen.findByRole('button', { name: /Too fast here/ }));
+    const done = await screen.findByRole('button', { name: 'Done, remove the note on line 2' });
+    vi.useFakeTimers();
+    fireEvent.click(done);
+    window.removeEventListener(APP_TOAST_EVENT, onToast);
+    return toasts;
+  };
+
+  it('Done removes the note at once and Undo brings back the same note', async () => {
+    const toasts = await doneOnLineTwo();
+    expect(screen.queryByText('Too fast here')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('gutter-glyph-note-s3')).not.toBeInTheDocument();
+    expect(toasts.map((toast) => [toast.message, toast.action?.label])).toEqual([['Removed the note on line 2', 'Undo']]);
+
+    act(() => toasts[0].action!.onClick());
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOAST_UNDO_MS); });
+
+    expect(screen.getByText('Too fast here')).toBeInTheDocument();
+    expect(screen.getByText('Line 2 · 0:07')).toBeInTheDocument();
+    expect(screen.getByTestId('gutter-glyph-note-s3')).toBeInTheDocument();
+    expect(notesApi.deleteChapterNote).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('Done deletes the note once the Undo window closes', async () => {
+    await doneOnLineTwo();
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOAST_UNDO_MS); });
+
+    expect(notesApi.deleteChapterNote.mock.calls).toEqual([['chap-1', 'n1']]);
+    expect(screen.queryByText('Too fast here')).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it('hands notes from this browser over to Studio once, and keeps one Studio refused', async () => {
