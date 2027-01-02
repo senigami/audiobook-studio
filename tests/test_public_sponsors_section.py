@@ -6,7 +6,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SPONSORS_URL = "https://github.com/sponsors/senigami"
-NO_SAY = "They get no say over the app, its roadmap or which voice engines it lists."
+REVIEWED = "Every request is reviewed first, and anything built goes into the free app for everyone."
+INPUT = [
+    "Send suggestions any time",
+    "Your suggestions are looked at first when a release is planned",
+    "one request at a time gets priority for the next release",
+]
 LEVELS = [("Supporter", "$25"), ("Backer", "$100"), ("Sponsor", "$500")]
 
 
@@ -25,13 +30,15 @@ def _site_section() -> str:
 
 
 @pytest.mark.parametrize("section", [_readme_section, _site_section], ids=["readme", "site"])
-def test_the_section_invites_companies_names_three_levels_and_promises_no_say(section):
+def test_the_section_invites_companies_names_three_levels_and_gives_each_its_input(section):
     text = section()
 
     assert SPONSORS_URL in text
     for name, amount in LEVELS:
         assert re.search(rf"{name}\b.{{0,80}}{re.escape(amount)}\b", text, re.S), f"{name} at {amount} a month"
-    assert NO_SAY in text
+    for promise in INPUT:
+        assert promise in text
+    assert REVIEWED in text
 
 
 @pytest.mark.parametrize("section", [_readme_section, _site_section], ids=["readme", "site"])
