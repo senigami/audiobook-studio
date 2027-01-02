@@ -19,7 +19,6 @@ from app.db.migrations.steps.queue_force_rerender import (
     migrate_004_queue_force_rerender,
 )
 from app.db.migrations.steps.queue_kind import migrate_005_queue_kind
-from app.db.migrations.steps.chapter_notes import migrate_006_chapter_notes
 
 MIGRATIONS: list[Migration] = [
     Migration(
@@ -46,10 +45,5 @@ MIGRATIONS: list[Migration] = [
         version=5,
         name="processing_queue_kind",
         up=migrate_005_queue_kind,
-    ),
-    Migration(
-        version=6,
-        name="chapter_notes",
-        up=migrate_006_chapter_notes,
     ),
 ]

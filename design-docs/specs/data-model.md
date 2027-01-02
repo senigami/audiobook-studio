@@ -44,7 +44,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
-| 1.41.0 | 2027-01-01 | **`chapter_notes` table (#450).** Listening notes, one row per note: the chapter, the line (`segment_id`), the time in the chapter audio (`position_seconds`, null when none was loaded), the text, and the job that renders the line again once one was asked for. Additive: created by `init_db` on a fresh database and by migration 6 (`chapter_notes`, `CREATE TABLE IF NOT EXISTS`) on an existing one. Deleting a chapter or a book deletes its notes. |
+| 1.41.0 | 2027-01-01 | **`chapter_notes` table (#450).** Listening notes, one row per note: the chapter, the line (`segment_id`), the time in the chapter audio (`position_seconds`, null when none was loaded), the text, and the job that renders the line again once one was asked for. Additive: `init_db` creates it with `CREATE TABLE IF NOT EXISTS` on every boot, so a fresh database and an existing one both have it and no runner version is added (the shipped demo library stays at the versions it records). The notes payload carries `version: 1`. Deleting a chapter or a book deletes its notes. |
 | 1.40.0 | 2027-01-01 | **`lexicon` entries for a series or every book (#428).** Two additive nullable columns, `scope` (`book` \| `series` \| `global`; null reads as `book`) and `series` (the series name a series entry belongs to). `get_lexicon(project_id)` now returns what a render substitutes: the book's entries, its series' and the global ones, one per word with the most specific scope winning. `list_lexicon(project_id)` returns all of them with `active`. Every render path already reads `get_lexicon`, so precedence is decided in one place. The unused `app/domain/text/pronunciation.py` stub is removed. |
 | 1.39.0 | 2027-01-01 | **Book templates (#446).** New section: one versioned JSON file per template in the templates folder, holding chapter titles, book-wide cast and settings, never text or audio. No database change. |
 | 1.38.0 | 2026-12-29 | **Stored text is LF only, and drifted rows are realigned before an edit.** A save with Windows line endings left them on the segment rows, so a later line edit cut the chapter text in the wrong place. Saves now normalize line endings for the chapter and its rows, and an edit, split, range paint or compaction on a chapter whose rows differ only in whitespace repairs it first, converting the chosen positions; any difference in words is refused with 409. No schema change. |
@@ -367,7 +367,7 @@ Listening notes written in Listen (#450). One row per note; a line can hold seve
 | `rerender_job_id` | TEXT | the line render job asked for from this note; null until then |
 | `rerender_requested_at` | REAL | when that job was asked for |
 
-Index `idx_chapter_notes_chapter_id`. Access is `app/db/chapter_notes.py`; the routes are in `app/api/routers/chapter_notes.py` and answer `{ version: 1, notes }`. A note is accepted only for a line of its own chapter. `delete_chapter` and `delete_project` delete the notes with the chapter. Notes are not part of a book backup or a template.
+Index `idx_chapter_notes_chapter_id`. Created by `init_db` (`CREATE TABLE IF NOT EXISTS`), not by a runner migration. Access is `app/db/chapter_notes.py`; the routes are in `app/api/routers/chapter_notes.py` and answer `{ version: 1, notes }`. A note is accepted only for a line of its own chapter. `delete_chapter` and `delete_project` delete the notes with the chapter. Notes are not part of a book backup or a template.
 
 ### speakers
 
@@ -576,8 +576,7 @@ Two independent migration mechanisms run at boot, in order:
      pre-migration backup file (see above).
    - Registered versions: 1 `segment_render_block_foundations`, 2 `segment_render_block_collapse`,
      3 `processing_queue_nullable_ids`, 4 `processing_queue_force_rerender`,
-     5 `processing_queue_kind`, 6 `chapter_notes` (a new table, created with the same statement
-     `init_db` uses, so it is a no-op on a fresh database). A column added by a
+     5 `processing_queue_kind`. A column added by a
      migration also goes into `init_db`'s `CREATE TABLE` when the code writes it unconditionally,
      so a fresh database has it and the migration is a no-op there (versions 4 and 5; version 3 is
      likewise a no-op on a fresh database, whose table is already nullable).
