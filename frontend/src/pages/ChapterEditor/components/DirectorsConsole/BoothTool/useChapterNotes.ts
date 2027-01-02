@@ -6,6 +6,9 @@ function reason(error: unknown, fallback: string): string {
   return error instanceof Error && error.message && error.message !== 'Request failed' ? error.message : fallback;
 }
 
+// Chapters whose browser notes are on their way to Studio: a second mount must not send them again.
+const handingOver = new Set<string>();
+
 /**
  * A chapter's listening notes, kept by Studio. Notes written before Studio
  * kept them lived in this browser's storage; they are handed over once, and a
@@ -30,14 +33,19 @@ export function useChapterNotes(chapterId: string | null) {
       try {
         await refresh(chapterId);
         const local = getAnnotations(chapterId);
-        if (local.length === 0) return;
-        for (const old of local) {
-          try {
-            await api.addChapterNote(chapterId, { segment_id: old.segmentId, text: old.notes, position_seconds: null });
-            deleteAnnotation(chapterId, old.segmentId);
-          } catch {
-            // Its line is gone or Studio refused it: it stays in the browser.
+        if (local.length === 0 || handingOver.has(chapterId)) return;
+        handingOver.add(chapterId);
+        try {
+          for (const old of local) {
+            try {
+              await api.addChapterNote(chapterId, { segment_id: old.segmentId, text: old.notes, position_seconds: null });
+              deleteAnnotation(chapterId, old.segmentId);
+            } catch {
+              // Its line is gone or Studio refused it: it stays in the browser.
+            }
           }
+        } finally {
+          handingOver.delete(chapterId);
         }
         await refresh(chapterId);
       } catch {
