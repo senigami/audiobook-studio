@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Radar } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import type { DirectorsTool } from '../types';
@@ -19,7 +19,7 @@ function reason(error: unknown, fallback: string): string {
 /** A character row's tick follows its lines: on, off, or some of them. */
 function GroupCheckbox({ label, checked, mixed, onChange }: { label: string; checked: boolean; mixed: boolean; onChange: () => void }) {
   const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (ref.current) ref.current.indeterminate = mixed;
   }, [mixed]);
   return <input ref={ref} type="checkbox" aria-label={label} checked={checked} onChange={onChange} />;
