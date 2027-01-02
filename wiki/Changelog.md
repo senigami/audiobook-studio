@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 - **A half-deleted copy of an old engine version is never put back.**
 - **Accepting a large Casting Call no longer freezes the rest of Studio** while it saves.
 - **If resuming interrupted jobs fails part way, only the ones not yet started are asked about again.**
+- **Accepting a Casting Call in two windows at once no longer clears a speaker** the other window just saved.
+- **A removed engine no longer comes back after a restart,** and an interrupted job that can't be restarted now shows as failed.
 
 ### [Fixed] - 2027-01-02 (second pass on the release review fixes)
 

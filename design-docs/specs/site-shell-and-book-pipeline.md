@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.36.4
+spec_version: 1.36.5
 status: active
 created: 2026-06-13
 updated: 2027-01-02
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.36.5 | 2027-01-02 | **Casting Call accepts run one at a time.** A refused accept removes a character it created only when no line uses it, checked and deleted in one step, so it never clears a speaker saved from another window. |
 | 1.36.4 | 2027-01-02 | **A cast save is all or nothing, and large ones are quick.** Accept, and every script-view assignment save, writes all of its splits, paints and joins in one transaction: an error leaves the chapter and the cast as they were. 2,001 quotations inside sentences take about a second (was over a minute). |
 | 1.36.3 | 2027-01-02 | **Casting Call accepts a whole chapter; Audition keeps what was clicked.** Accept takes up to 50,000 suggestions in one request (was 2,000). An audition sends the line, text and voices captured at the click (also through the cloud confirm), a late answer never shows under another line, and Use applies to the line the take was rendered from. |
 | 1.36.2 | 2027-01-02 | **A Casting Call suggestion id carries its name (#429).** When the tag is rewritten elsewhere before Accept, the old suggestion is skipped instead of assigning a speaker the person never saw. |
