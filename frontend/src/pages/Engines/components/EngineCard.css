@@ -62,16 +62,6 @@
   flex: 1 1 12rem;
 }
 
-/* The tile shows the manifest logo over the engine's first letter. */
-.engine-row__icon {
-  position: relative;
-}
-
-.engine-row__icon img {
-  position: absolute;
-  inset: 0;
-}
-
 .engine-row__title-line {
   display: flex;
   align-items: center;

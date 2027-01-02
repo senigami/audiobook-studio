@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { api } from '@/api';
 import { StatusCapsule } from '@/components/ui/StatusCapsule';
 import { SettingsGroup, SettingsRow } from '@/pages/Settings/components/SettingsComponents';
+import { EngineLogoTile } from '@/pages/Engines/components/EngineLogoTile';
 
 interface RegistryPlugin {
   id: string;
@@ -14,6 +15,8 @@ interface RegistryPlugin {
   homepage?: string;
   docs_url?: string;
   icon?: string;
+  /** Address of the logo Studio ships for this entry, when it has one. */
+  logo_url?: string;
   tags?: string[];
   min_studio?: string;
   compatibility?: string[];
@@ -91,11 +94,7 @@ export const OfficialRegistryPanel: React.FC<OfficialRegistryPanelProps> = ({ on
             <SettingsRow
               key={plugin.id}
               testId={`registry-row-${plugin.id}`}
-              leading={
-                <span className="inset-nav-row__icon" aria-hidden="true">
-                  {(plugin.name || plugin.id).charAt(0).toUpperCase()}
-                </span>
-              }
+              leading={<EngineLogoTile logos={[plugin.logo_url]} name={plugin.name || plugin.id} />}
               title={plugin.name}
               description={plugin.summary}
               hint={

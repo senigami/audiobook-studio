@@ -2,6 +2,7 @@ import React from 'react';
 import type { TtsEngine } from '@/types';
 import type { PluginUpdate } from '@/api';
 import { SettingsRow } from '@/pages/Settings/components/SettingsComponents';
+import { EngineLogoTile } from '@/pages/Engines/components/EngineLogoTile';
 import { lastCheckedText, type PluginUpdatesModel, type RowState } from '@/pages/Engines/components/usePluginUpdates';
 
 const VersionLine: React.FC<{ item: PluginUpdate; state?: RowState }> = ({ item, state }) => (
@@ -20,7 +21,12 @@ const VersionLine: React.FC<{ item: PluginUpdate; state?: RowState }> = ({ item,
 );
 
 /** The group at the top of the Engines page: one row per outdated plugin, and Update All. */
-export const PluginUpdatesGroup: React.FC<{ model: PluginUpdatesModel; engines: TtsEngine[] }> = ({ model, engines }) => {
+export const PluginUpdatesGroup: React.FC<{
+  model: PluginUpdatesModel;
+  engines: TtsEngine[];
+  /** Registry logo address by engine id, used when the plugin has no logo of its own. */
+  registryLogos?: Record<string, string>;
+}> = ({ model, engines, registryLogos = {} }) => {
   const { rows, states, running, pending } = model;
   if (rows.length === 0) return null;
   const title = running ? 'Updating plugins' : pending.length > 0 ? 'Updates available' : 'Plugins updated';
@@ -43,11 +49,7 @@ export const PluginUpdatesGroup: React.FC<{ model: PluginUpdatesModel; engines: 
             <SettingsRow
               key={item.engine_id}
               testId={`plugin-update-${item.engine_id}`}
-              leading={
-                <span className="inset-nav-row__icon" aria-hidden="true">
-                  {logo ? <img src={logo} alt="" /> : item.name.charAt(0).toUpperCase()}
-                </span>
-              }
+              leading={<EngineLogoTile logos={[logo, registryLogos[item.engine_id]]} name={item.name} />}
               title={item.name}
               description={item.whats_new || undefined}
               hint={<VersionLine item={item} state={state} />}

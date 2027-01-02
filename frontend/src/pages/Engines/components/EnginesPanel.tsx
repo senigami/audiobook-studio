@@ -67,6 +67,13 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
     const entry = registry.find((p) => p?.id === `tts_${engineId}` && p?.trust_level === 'official');
     return entry ? safeHttpUrl(entry.homepage) ?? safeHttpUrl(entry.repo_url) : null;
   };
+  // Logos Studio ships for official engines, by engine id; a plugin's own logo wins over these.
+  const registryLogos: Record<string, string> = {};
+  for (const entry of registry) {
+    if (typeof entry?.id === 'string' && typeof entry?.logo_url === 'string' && entry.id.startsWith('tts_')) {
+      registryLogos[entry.id.slice(4)] = entry.logo_url;
+    }
+  }
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const logsEndRef = useRef<HTMLDivElement | null>(null);
   // Track the active staging token so we can clean it up if the panel unmounts
@@ -441,7 +448,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
       {/* Same rule and wording as the app-wide banner, from this page's live list (#568). */}
       <EngineVerifyNotice engines={engines} onRefresh={refreshAppState} onEnginesPage />
 
-      <PluginUpdatesGroup model={updates} engines={engines} />
+      <PluginUpdatesGroup model={updates} engines={engines} registryLogos={registryLogos} />
 
       <SettingsGroup
         id="engines-installed"
@@ -469,6 +476,7 @@ export const EnginesPanel: React.FC<EnginesPanelProps> = ({ onShowNotification, 
               memoryMeasurable={memoryMeasurable}
               onLimitsRefresh={refreshLimits}
               websiteUrl={websiteFor(engine.engine_id)}
+              registryLogoUrl={registryLogos[engine.engine_id]}
             />
           ))
         )}

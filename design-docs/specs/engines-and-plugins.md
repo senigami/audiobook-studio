@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.27.0
+spec_version: 1.28.0
 updated: 2027-01-01
 status: active
 sources:
@@ -29,6 +29,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.28.0 | 2027-01-01 | **Logos for official registry entries (#484).** A registry entry may name a `logo`, a file Studio ships in `app/engines/registry_logos/`. A logo that fails its checks is dropped and the entry stays. New route `GET /api/engines/registry/{id}/logo`; `GET /api/engines/registry` adds `logo_url` to an entry that has one. The Engines page shows the plugin's own manifest logo first, then the registry logo, then the letter tile, always in an `img` tag. `registry_version` stays `"1.0"`: the field is optional and older Studios ignore it. See "Official registry file". Tests: `tests/engines/test_official_registry.py`, `frontend/tests/unit/pages/Engines/EngineLogoTile.test.tsx`. |
 | 1.27.0 | 2027-01-01 | **Plugin updates: no work starts on the engine during an update; a failed rollback is reported (#741).** `VoiceBridge.hold_for_update` makes the engine unavailable to new work before the job check and until the update ends. When the old version cannot be put back, the engine's slot is still released and the answer says so. Tests: `tests/tts_server/test_plugin_update_e2e.py`. |
 | 1.26.0 | 2027-01-01 | **What makes an engine's settings wait, and XTTS 1.0.3 (#802).** `engine_has_pending_work` (`app/domain/chapters/engine_usage.py`, behind the 409 on `PUT /api/engines/{id}/settings` and `GET /api/engines/{id}/busy`) no longer counts an M4B export (no engine reads anything) or a voice build, test or A/B render for a voice on another engine; a voice job whose engine cannot be named still counts for every engine. It now counts a long TTS API request for that engine, which has no queue row: the orchestrator lists it (`TaskOrchestrator.unfinished_tasks`). `tts_xtts` is 1.0.3: a line that comes out at a normal length clears that voice's slow mark, so retries for made-up words come back without a restart. The version bump means XTTS is checked again at first start. Tests: `tests/domain/test_engine_usage.py`, `tts_engines/tts_xtts/tests/test_made_up_speech.py`. |
 | 1.25.0 | 2027-01-01 | **Plugin updates (#741).** The Engines page lists installed plugins whose reviewed version is newer, with **Update** per row and **Update All**; "Available to add" rows show their version. New section "Plugin updates"; new TTS Server route `POST /plugins/update`; new Studio routes `GET /api/engines/updates`, `POST /api/engines/updates/check`, `POST /api/engines/{id}/update`. Registry entries may carry an optional `whats_new` text (additive, `registry_version` stays `"1.0"`). Tests: `tests/engines/test_plugin_updates.py`, `tests/tts_server/test_plugin_update_e2e.py`, `frontend/tests/unit/pages/Engines/PluginUpdates.test.tsx`. |
@@ -343,6 +344,28 @@ project, and the entry pins an exact commit. An entry that fails either makes th
 whole file invalid; the route then answers 500 and a pasted official URL falls back to
 the community install path (consent dialog, no pin). See the 1.7.0 changelog row for
 the entry fields and the pinned-staging behaviour.
+
+**Logos.** An entry may carry an optional `logo`: the name of an image in
+`app/engines/registry_logos/`, shipped with Studio. It is checked when the registry is
+read (`registry_logo_file`): a plain lower-case file name ending in `.svg` or `.png`,
+joined with `secure_join_flat`, an existing file inside that folder (a link that leaves
+it is refused), at most 64 KB. A value that fails any check is removed from the entry
+with a warning; the entry and the registry stay valid. This also covers a downloaded
+copy of the registry that names an image this Studio does not ship. The field is
+optional and unknown fields were always ignored, so `registry_version` stays `"1.0"`;
+raising it would make every released Studio refuse the downloaded list.
+
+`GET /api/engines/registry/{id}/logo` takes only a registry id, finds the file from the
+checked entry (never from the request) and sends it with a fixed content type,
+`X-Content-Type-Options: nosniff` and, for SVG,
+`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`. An unknown
+id, or an entry with no logo, answers 404. `GET /api/engines/registry` adds `logo_url`
+to each entry that kept its logo. The Engines page shows a logo only in an `img` tag,
+never as inline SVG, on a light tile in both themes: the installed plugin's own
+manifest logo first, then the registry logo, then the first letter of the name. This
+holds for "Available to add", the updates group and installed engines, and nothing
+branches on an engine id. The marks are trademarks of their owners and are listed in
+`THIRD_PARTY_NOTICES.md`; a vendor whose terms do not allow the use keeps the letter.
 
 ### Plugin updates
 

@@ -163,6 +163,7 @@
   --toast-error-fg: #ffffff;                       /* text on the red error toast (--action-danger), 5.98:1 */
   --toast-error-action-bg: rgba(255, 255, 255, 0.15); /* Try again button on the error toast; white text 4.88:1 on --action-danger */
   --surface-white: #ffffff;                        /* explicit white surface (btn-glass, select-glass) */
+  --logo-tile-bg: #ffffff;                         /* tile behind a vendor logo; stays light in dark mode */
   --surface-pressed: #e2e8f0;                      /* pressed/active glass btn */
   --border-muted: #cbd5e1;                         /* muted border (lighter than --border) */
   --surface-code: #1a1a1a;                         /* code/log panel dark bg */
@@ -297,6 +298,7 @@
   --surface-reading:      #1c1f2a;   /* NEW; pending — manuscript reading column; not yet wired (no migration phase owns reading-column adoption) */
   --surface-light:        #1a1d27;
   --surface-white:        #1a1d27;
+  --logo-tile-bg:         #f1f3f7;   /* light on purpose: a dark vendor mark must stay visible */
   --surface-pressed:      #2d3148;
   --surface-tinted-light: rgba(30, 40, 70, 0.9);
   --surface-glass-white:  rgba(26, 29, 39, 0.85);

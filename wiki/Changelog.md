@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (engine logos)
+
+- **Engine logos.** On the Engines page, ElevenLabs and Voxtral (Mistral AI) show their logo in place of a letter, whether installed or still in **Available to add**. Engines whose owners do not allow their logo to be shown this way keep the letter.
+
 ### [Added] - 2027-01-01 (render changes)
 
 - **Render changes.** When you have edited a chapter that was already rendered, its menu on Contents and the chapter's **...** menu offer **Render changes**, which renders only the lines you edited and keeps the rest. **Render chapter** still renders everything again.

@@ -15,6 +15,7 @@ import { mergeScenarioEngine } from '@/pages/Engines/components/engineScenarioMe
 import { EngineCalibrationChip, EngineCalibrationSection } from '@/pages/Engines/components/EngineCalibrationSection';
 import { EngineSettingsForm } from '@/pages/Engines/components/EngineSettingsForm';
 import { EngineTestSample } from '@/pages/Engines/components/EngineTestSample';
+import { EngineLogoTile } from '@/pages/Engines/components/EngineLogoTile';
 import { EngineSetupNotices } from '@/pages/Engines/components/EngineSetupNotices';
 import { MODEL_LOADING_NOTE, verificationReason } from '@/utils/engineVerification';
 import '@/pages/Engines/components/EngineCard.css';
@@ -43,7 +44,9 @@ export const EngineCard: React.FC<{
   onLimitsRefresh?: () => void;
   /** Official plugin website from the registry; only shown in this expanded detail. */
   websiteUrl?: string | null;
-}> = ({ engine, onUpdate, onShowNotification, settings, safeMax, hardMax, effectiveCap, requestedCap, limitedBy, memoryMeasurable = true, onLimitsRefresh, websiteUrl }) => {
+  /** Logo Studio ships for this engine's registry entry; used when the plugin has none of its own. */
+  registryLogoUrl?: string | null;
+}> = ({ engine, onUpdate, onShowNotification, settings, safeMax, hardMax, effectiveCap, requestedCap, limitedBy, memoryMeasurable = true, onLimitsRefresh, websiteUrl, registryLogoUrl }) => {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
@@ -270,19 +273,10 @@ export const EngineCard: React.FC<{
           setOpen((value) => !value);
         }}
       >
-        <span className="inset-nav-row__icon engine-row__icon" aria-hidden="true">
-          {engine.logo_url ? (
-            <img
-              src={engine.logo_url}
-              alt=""
-              onError={(e) => {
-                // Fallback for broken images: the tile keeps its letter.
-                (e.target as HTMLImageElement).style.display = 'none';
-              }}
-            />
-          ) : null}
-          <span className="engine-row__letter">{(displayEngine.display_name || displayEngine.engine_id).charAt(0).toUpperCase()}</span>
-        </span>
+        <EngineLogoTile
+          logos={[engine.logo_url, registryLogoUrl]}
+          name={displayEngine.display_name || displayEngine.engine_id}
+        />
         <span className="inset-nav-row__text">
           <span className="engine-row__title-line">
             <h3 className="inset-nav-row__title engine-row__title">
