@@ -16,7 +16,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["casting-call"])
 
-MAX_ACCEPTED = 2000
+# Far above any real chapter: one Accept covers the whole of it.
+MAX_ACCEPTED = 50_000
 MAX_NAME_CHARS = 80
 CHANGED_MESSAGE = "The chapter changed while you were choosing. Look at the suggestions again."
 

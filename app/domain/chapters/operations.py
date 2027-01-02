@@ -282,17 +282,21 @@ def save_script_assignments(
             stale_segment_ids: list[str] = []
             stale_audio_files: list[str] = []
             if flat_assignments:
-                placeholders = ",".join("?" * len(flat_assignments))
                 span_id_list = [sid for *_, sid in flat_assignments]
-                cursor.execute(
-                    f"""
-                    SELECT id, character_id, speaker_profile_name, performance_data, audio_file_path
-                    FROM chapter_segments
-                    WHERE id IN ({placeholders}) AND chapter_id = ? AND audio_status = 'done'
-                    """,
-                    span_id_list + [chapter_id],
-                )
-                current_map = {row["id"]: dict(row) for row in cursor.fetchall()}
+                current_map = {}
+                # In batches: SQLite limits how many values one statement binds.
+                for first in range(0, len(span_id_list), 900):
+                    batch = span_id_list[first:first + 900]
+                    placeholders = ",".join("?" * len(batch))
+                    cursor.execute(
+                        f"""
+                        SELECT id, character_id, speaker_profile_name, performance_data, audio_file_path
+                        FROM chapter_segments
+                        WHERE id IN ({placeholders}) AND chapter_id = ? AND audio_status = 'done'
+                        """,
+                        batch + [chapter_id],
+                    )
+                    current_map.update({row["id"]: dict(row) for row in cursor.fetchall()})
                 for new_char_id, new_prof_name, write_perf, perf_json, sid in flat_assignments:
                     cur = current_map.get(sid)
                     if cur is None:

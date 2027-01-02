@@ -329,3 +329,25 @@ def test_a_line_a_person_decided_is_not_offered_again(client, chapter):
     _mark(client, chapter, "Who goes there", basis="you")
 
     assert "\u201cWho goes there?\u201d" not in _by_quote(_suggestions(client, chapter))
+
+
+# Slow on purpose: each quotation inside a sentence is split in the database.
+@pytest.mark.timeout(300)
+def test_a_whole_large_chapter_is_accepted_in_one_request(client, clean_db):
+    from app.db.chapters import create_chapter
+    from app.db.projects import create_project
+    from app.db.segments import sync_chapter_segments
+
+    text = "\n\n".join(f"\u201cLine {n},\u201d said Marcus." for n in range(2001))
+    pid = create_project("Long Book")
+    cid = create_chapter(pid, "One", text)
+    sync_chapter_segments(cid, text)
+    large = {"project_id": pid, "id": cid}
+    ids = [line["id"] for line in _suggestions(client, large)["lines"]]
+    assert len(ids) == 2001
+
+    response = _accept(client, large, ids)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["applied"] == 2001
+    assert sum(1 for _, name in _rows(large) if name == "Marcus") == 2001
