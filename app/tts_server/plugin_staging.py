@@ -883,14 +883,13 @@ def update_installed_plugin(*, engine_id: str, git_url: str, commit: str, plugin
         raise HTTPException(status_code=400, detail="Pinned commit must be a full 40-character SHA.")
     url = _normalize_github_repo_url(git_url)
     folder = f"tts_{engine_id}"
-    if (plugins_dir / folder).is_symlink():
-        raise HTTPException(status_code=404, detail="This engine is not installed.")
     try:
         target = secure_join_flat(plugins_dir, folder)
         backup = secure_join_flat(plugins_dir, f"{UPDATE_BACKUP_PREFIX}{folder}")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid engine id.") from exc
-    if target.is_symlink() or not (target / "manifest.json").is_file():
+    # The guard resolves links, so a different name means the folder was a symlink.
+    if target.name != folder or not (target / "manifest.json").is_file():
         raise HTTPException(status_code=404, detail="This engine is not installed.")
     if _server.is_rendering():
         raise HTTPException(status_code=409, detail=UPDATE_BUSY_DETAIL)
