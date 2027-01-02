@@ -48,6 +48,20 @@ export const formatStatusLabel = (status?: string) => status
 
 export const ETA_TICK_MS = 250;
 
+/**
+ * True once the server says no line of the job is still being rendered: progress
+ * is complete, or every render group is done. Takes the job snapshot and its live
+ * overlay, either of which may be the fresher one.
+ */
+export const isRenderComplete = (...jobs: Array<{
+    progress?: number | null;
+    render_group_count?: number | null;
+    completed_render_groups?: number | null;
+} | null | undefined>) => jobs.some(job => !!job && (
+    (job.progress ?? 0) >= 0.999
+    || ((job.render_group_count ?? 0) > 0 && (job.completed_render_groups ?? 0) >= (job.render_group_count ?? 0))
+));
+
 // ---------------------------------------------------------------------------
 // ETA Confidence Model — constants and pure helpers
 // ---------------------------------------------------------------------------

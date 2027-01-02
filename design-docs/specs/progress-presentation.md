@@ -1,8 +1,8 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.12
-updated: 2027-01-01
+spec_version: 1.17.13
+updated: 2027-01-02
 status: active
 sources:
   - app/api/ws.py
@@ -43,6 +43,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.13 | 2027-01-02 | **The last moment of a render reads "Finishing..." (#807).** In place of "ETA: 0:00" once nothing is left to render and the job has not ended; the queue header says it at the same time (§3.4a). |
 | 1.17.12 | 2027-01-01 | **1.17.10 withdrawn (#770).** In live renders the queue total still read "1m remaining" beside a row at "ETA: 0:00": the row's bar reaches its end before the server's estimate does, so counting the total on the estimate's own clock changed nothing a person could see. `QueueStats` is back to its earlier sums. |
 | 1.17.11 | 2027-01-01 | **The countdown stays off for the whole chapter when the load time is unknown (#770).** 1.17.8 brought the estimate back at the first finished line. That first late estimate reached the page one frame ahead of its update time, so the bar anchored it to the job's start and read "ETA: 0:00" for the rest of the chapter. The chapter now shows its real percent and no countdown; the next chapter, with the engine warm, counts down as usual (§2.6). |
 | 1.17.10 | 2027-01-01 | **The queue total counts a remaining-time estimate from when it was made (#770).** For a job in progress whose `eta_basis` is `remaining_from_update`, `QueueStats` subtracts the time since `eta_updated_at` (else `updated_at`) from `eta_seconds`, on the progress clock. It used to scale the estimate by the unfinished fraction, which never reaches zero, so the header read "1m remaining" beside a row at "ETA: 0:00". It now reads the existing "Finishing..." then. Waiting jobs and jobs with a start time are summed as before (§4A). |
@@ -245,6 +246,12 @@ When a lane reaches the `done` (completed) status and the previous `presentation
 `doneTransitionPendingRef` is **never** set for `failed` or `cancelled` — those statuses render `localProgress: 1` (failed) or `localProgress: 0` (cancelled) with no hold animation and no pending flag.
 
 **MUST NOT** abruptly remove the bar on `done` status without waiting for the completion animation.
+
+### 3.4a The last moment: "Finishing..."
+
+The status row shows "Finishing..." in place of the estimate, keeping the percent and fill, only when all of these hold: the caller passes `renderComplete` (`isRenderComplete`: job progress complete, or every render group done), the state is `running`, `processing` or `finalizing`, the queue is not paused, the bar is determinate, it displays 100%, and its countdown is 0:00. While lines are still being rendered the row is unchanged, even at 0:00. Once shown it stays through a later frame with no estimate, and ends when any other condition stops holding.
+
+`QueueItem` records which jobs read this way (`finishingStore.ts`). `QueueStats` shows "Finishing..." when every job it counts is recorded, so the header and the row agree.
 
 ### 3.5 Floor semantics (`progressMemory`)
 

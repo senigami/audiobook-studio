@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { RefreshCw, Zap, CheckCircle, Pencil, Copy, Play, Pause } from 'lucide-react';
 import { usePlayerBus, loadAndPlay, play, pause } from '@/store/playerBus';
 import type { Chapter } from '@/types';
+import { isRenderComplete } from '@/components/progress/PredictiveProgressBar/predictiveProgressBarHelpers';
 import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressBar/PredictiveProgressBar';
 import { buildSegmentProgressBarProps } from '@/components/progress/progressBarContracts';
 import { useSegmentHandoffQueue, recordExternalHandoffEvent } from '@/hooks/useSegmentHandoffQueue';
@@ -283,7 +284,7 @@ export const ChapterScriptToolbar: React.FC<{
                             onDebugSnapshot: onProgressBarDebugSnapshot,
                         });
                         const { key, ...progressBarProps } = progressBarConfig;
-                        return <PredictiveProgressBar key={key} {...progressBarProps} />;
+                        return <PredictiveProgressBar key={key} {...progressBarProps} renderComplete={isRenderComplete(status.liveSegmentProgressJob)} />;
                     })()}
                 </div>
             );

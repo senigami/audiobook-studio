@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Changed] - 2027-01-02 (the end of a render)
+
+- **The last moment of a render reads "Finishing..."** in the queue row and the queue total, instead of "ETA: 0:00".
+
 ### [Changed] - 2027-01-01 (notes in the margin)
 
 - **Listening notes sit beside their lines.** Click one and a red curve joins it to its sentence, which is highlighted. **Render again** and **Done** are on the note. On a narrow screen the notes are listed under the text.

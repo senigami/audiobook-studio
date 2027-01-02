@@ -3,6 +3,7 @@ import { Clock } from 'lucide-react';
 import type { ProcessingQueueItem, Job } from '@/types';
 import { useNow } from '@/hooks/useNow';
 import { toProgressTime } from '@/components/progress/progressClock';
+import { useFinishingJobs } from '@/components/queue/finishingStore';
 import { HAS_LIVE_ETA_STATUSES, isPendingJobStatus } from '@/utils/jobStatus';
 
 interface QueueStatsProps {
@@ -13,12 +14,16 @@ interface QueueStatsProps {
 export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }) => {
     // P6: use shared clock hook so N mounted instances share one interval.
     const now = useNow();
+    const finishingJobs = useFinishingJobs();
 
     const activeProcessing = queue.filter(q => isPendingJobStatus(q.status) || HAS_LIVE_ETA_STATUSES.has(q.status));
     
     if (activeProcessing.length === 0) return null;
 
     const totalSeconds = (() => {
+        // Every job left is at the end of its render: say what the rows say.
+        if (activeProcessing.every(q => finishingJobs.has(q.id))) return 0;
+
         let total = 0;
         let hasUncalibrated = false;
 

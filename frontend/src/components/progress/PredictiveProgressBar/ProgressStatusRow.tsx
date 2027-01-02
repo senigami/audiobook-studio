@@ -10,6 +10,8 @@ export interface ProgressStatusRowProps {
     displayedRemaining: number | null;
     terminalStatusText: string | null;
     busyStatusText: string | null;
+    /** Show "Finishing..." where the run-out estimate would be. */
+    finishing: boolean;
 }
 
 /**
@@ -26,6 +28,7 @@ export const ProgressStatusRow: React.FC<ProgressStatusRowProps> = ({
     displayedRemaining,
     terminalStatusText,
     busyStatusText,
+    finishing,
 }) => {
     if (!(showLabel || showPercent || showEta)) return null;
 
@@ -35,7 +38,7 @@ export const ProgressStatusRow: React.FC<ProgressStatusRowProps> = ({
                 {showLabel && <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', fontWeight: 600 }}>{label}</span>}
             </div>
             <div>
-                {showEta && displayedRemaining !== null && !terminalStatusText && (!busyStatusText || displayedRemaining > 0) ? (
+                {showEta && !terminalStatusText && (finishing || (displayedRemaining !== null && (!busyStatusText || displayedRemaining > 0))) ? (
                     // Parallel-render model (§2.6 / I10 v1.8.0 amended): a real positive
                     // ETA renders its countdown in EVERY non-terminal state, including
                     // running+indeterminate (the model-load window).  The busy label
@@ -44,7 +47,7 @@ export const ProgressStatusRow: React.FC<ProgressStatusRowProps> = ({
                     <div style={{ display: 'flex', gap: '8px' }}>
                         {showPercent && <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>{Math.round(localProgress * 100)}%</span>}
                         <span style={{ fontSize: '0.6875rem', color: 'var(--action-primary)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                            ETA: {formatTime(displayedRemaining)}
+                            {finishing || displayedRemaining === null ? 'Finishing...' : `ETA: ${formatTime(displayedRemaining)}`}
                         </span>
                     </div>
                 ) : (
