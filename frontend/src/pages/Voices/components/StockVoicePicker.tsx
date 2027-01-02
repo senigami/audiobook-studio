@@ -171,7 +171,7 @@ export const StockVoicePicker: React.FC<StockVoicePickerProps> = ({ engineId, va
                     <label className="voice-field-label" htmlFor={`${ids}-language`}>Language</label>
                     <select
                         id={`${ids}-language`}
-                        className="inset-row__select stock-voice-picker__language"
+                        className="stock-voice-picker__language"
                         value={language}
                         onChange={(e) => setLanguage(e.target.value)}
                     >
