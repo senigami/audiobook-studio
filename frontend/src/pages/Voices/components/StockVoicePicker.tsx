@@ -64,7 +64,7 @@ export const StockVoicePicker: React.FC<StockVoicePickerProps> = ({ engineId, va
     const bus = usePlayerBus();
     const ids = useId();
     const valueRef = useRef(value);
-    valueRef.current = value;
+    useEffect(() => { valueRef.current = value; }, [value]);
 
     useEffect(() => {
         let cancelled = false;

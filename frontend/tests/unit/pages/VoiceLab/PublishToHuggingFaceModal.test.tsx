@@ -119,9 +119,11 @@ describe('PublishToHuggingFaceModal', () => {
     renderOpen();
     await continueToReview();
 
+    const publishButton = screen.getByRole('button', { name: 'Publish' });
+    const publicChoice = screen.getByRole('radio', { name: /Public/ });
     expect(screen.getByRole('radio', { name: /Private/ })).toBeChecked();
-    fireEvent.click(screen.getByRole('radio', { name: /Public/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(publicChoice);
+    fireEvent.click(publishButton);
     await flush();
 
     expect(api.uploadHfVoice).toHaveBeenCalledWith(expect.objectContaining({ isPrivate: false }));
