@@ -187,3 +187,28 @@ def test_the_setting_is_saved_through_the_settings_route(ask_first):
     response = client.post("/api/settings", json={"ask_before_resuming_jobs": False})
     assert response.status_code == 200
     assert get_settings()["ask_before_resuming_jobs"] is False
+
+
+def test_a_resume_that_fails_part_way_holds_only_the_jobs_not_submitted(
+    clean_db, orchestrator, progress_service, monkeypatch
+):
+    from app.orchestration.scheduler.recovery import load_held_record
+
+    monkeypatch.setattr(orchestrator, "submit", lambda task: None)
+    for job_id in ("part-1", "part-2", "part-3"):
+        upsert_queue_row(job_id, status="running", custom_title=job_id, engine="xtts")
+
+    def publish(**kwargs):
+        if kwargs["job_id"] == "part-2":
+            raise RuntimeError("publish failed")
+
+    progress_service.publish.side_effect = publish
+    orchestrator.hold_recovery([_render("part-1"), _render("part-2"), _render("part-3")])
+
+    with pytest.raises(RuntimeError):
+        orchestrator.resume_held_recovery()
+
+    assert [job["id"] for job in orchestrator.held_recovery()] == ["part-2", "part-3"]
+    assert [c.task_id for c in load_held_record()] == ["part-2", "part-3"]
+    assert orchestrator.discard_held_recovery() == ["part-2", "part-3"]
+    assert _row_status("part-1") == "running"

@@ -970,12 +970,20 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             for job in get_jobs().values()
             if getattr(job, "status", None) not in terminal
         }
+        resumed: list[str] = []
+        submitted: set[str] = set()
         try:
-            resumed = self.recover(contexts=[c for c in held if not c.chapter_id or c.chapter_id not in busy_chapters])
+            # One at a time, so a failure says which jobs were already submitted.
+            for context in held:
+                if context.chapter_id and context.chapter_id in busy_chapters:
+                    continue
+                resumed += self.recover(contexts=[context])
+                submitted.add(context.task_id)
         except Exception:
-            # Still unanswered: keep them, here and in the stored record.
+            # The rest are still unanswered: keep them, here and in the stored record.
             with self._held_recovery_lock:
-                self._held_recovery = held
+                self._held_recovery = [c for c in held if c.task_id not in submitted]
+            forget_held_jobs(list(submitted))
             raise
         forget_held_jobs([c.task_id for c in held])
         return resumed
