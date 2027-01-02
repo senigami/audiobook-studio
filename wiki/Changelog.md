@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### [Fixed] - 2027-01-02 (the speaker you chose stays)
 
-- **Casting Call only assigns the name you saw.** If the text changed in another window first, that suggestion is skipped.
+- **Casting Call skips a suggestion whose dialogue tag changed** in another window, instead of assigning the new name.
 - **Another app can't replace a speaker you chose** unless it says a person made the change.
 
 ### [Fixed] - 2027-01-02 (publishing a voice with no sample)
