@@ -26,7 +26,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from app.utils.pathing import safe_join
+from app.utils.pathing import safe_join, secure_join_flat
 from app.engines.engine_ids import PLUGIN_FOLDER_RE, is_built_in, is_valid_engine_id
 
 logger = logging.getLogger(__name__)
@@ -883,7 +883,13 @@ def update_installed_plugin(*, engine_id: str, git_url: str, commit: str, plugin
         raise HTTPException(status_code=400, detail="Pinned commit must be a full 40-character SHA.")
     url = _normalize_github_repo_url(git_url)
     folder = f"tts_{engine_id}"
-    target = plugins_dir / folder
+    if (plugins_dir / folder).is_symlink():
+        raise HTTPException(status_code=404, detail="This engine is not installed.")
+    try:
+        target = secure_join_flat(plugins_dir, folder)
+        backup = secure_join_flat(plugins_dir, f"{UPDATE_BACKUP_PREFIX}{folder}")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid engine id.") from exc
     if target.is_symlink() or not (target / "manifest.json").is_file():
         raise HTTPException(status_code=404, detail="This engine is not installed.")
     if _server.is_rendering():
@@ -893,7 +899,6 @@ def update_installed_plugin(*, engine_id: str, git_url: str, commit: str, plugin
     with _staging_lock:
         entry = _staging.pop(staged["staging_token"])
     staging_dir: Path = entry["staging_dir"]
-    backup = plugins_dir / f"{UPDATE_BACKUP_PREFIX}{folder}"
     try:
         if staged["engine_id"] != engine_id:
             raise HTTPException(status_code=400, detail="That repository holds a different engine.")
