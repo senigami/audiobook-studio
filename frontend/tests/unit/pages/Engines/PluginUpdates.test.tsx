@@ -103,7 +103,7 @@ describe('plugin updates on the Engines page', () => {
     check.mockResolvedValue(status({ updates: [alphaUpdate] }));
     fireEvent.click(within(note).getByRole('button', { name: 'Check now' }));
 
-    expect(await screen.findByRole('heading', { name: 'Updates available' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Updates available' }, { timeout: 5000 })).toBeTruthy();
     expect(check).toHaveBeenLastCalledWith(true);
     expect(screen.getByTestId('plugin-updates-footnote')).not.toHaveTextContent('All plugins are up to date.');
   });

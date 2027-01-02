@@ -48,13 +48,20 @@ def _load_engine_ids_standalone() -> None:
 
     if "app.engines.engine_ids" in sys.modules:
         return
-    for name in ("app", "app.engines"):
+    for name in ("app", "app.engines", "app.utils"):
         if name not in sys.modules:
             pkg = types.ModuleType(name)
             pkg.__path__ = []  # marks it as a package so the submodule import resolves
             sys.modules[name] = pkg
     spec = importlib.util.spec_from_file_location(
         "app.engines.engine_ids", _REPO_ROOT / "app" / "engines" / "engine_ids.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    # The registry's path guard, also stdlib-only.
+    spec = importlib.util.spec_from_file_location(
+        "app.utils.pathing", _REPO_ROOT / "app" / "utils" / "pathing.py"
     )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
