@@ -7,10 +7,10 @@ All notable changes to this project will be documented in this file.
 ### [Fixed] - 2027-01-02 (fixes from the release review)
 
 - **Jobs waiting for your Resume or Discard survive another restart,** and the question also appears when Studio is still starting.
-- **A failed engine update keeps the version you had.** Updates that need a newer package, are for another computer, or don't hold the promised version are refused.
-- **A speaker you chose is harder to overwrite.** Editing only a cue no longer marks a guess as your choice.
+- **A failed engine update keeps the version you had.** Updates that need a newer package, are for another computer, or don't hold the promised version are refused. An engine that keeps its packages in its own environment is not refused for them.
+- **A speaker you chose is harder to overwrite.** Editing only a cue no longer marks a guess as your choice, and an engine that changes a line's speaker no longer shows it as yours.
 - **Audition plays what you asked for** when you change the line or voices while it is working.
-- **Casting Call accepts a whole long chapter** at once.
+- **Casting Call accepts a whole long chapter** at once, in seconds, and if anything goes wrong nothing is half assigned.
 - **EPUB files with a broken link now import,** and pages outside the reading order are left out.
 - **A failed allowance check no longer writes the engine's error text to the log.**
 
