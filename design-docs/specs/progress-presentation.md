@@ -1,7 +1,7 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.13
+spec_version: 1.17.14
 updated: 2027-01-02
 status: active
 sources:
@@ -43,6 +43,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.14 | 2027-01-02 | **A late first estimate is counted from when it was made (#807).** The client reads `queue_item_status.updatedAt` into `eta_updated_at` only (never `updated_at`, so the stale-frame and newer-run guards see what they saw before). The Contents row anchors on the later of `updated_at` and `eta_updated_at`. Before, the row could read "ETA: 0:00" for the rest of the job. The 1.17.11 hold is unchanged. |
 | 1.17.13 | 2027-01-02 | **The last moment of a render reads "Finishing..." (#807).** In place of "ETA: 0:00" once nothing is left to render and the job has not ended; the queue header says it at the same time (§3.4a). |
 | 1.17.12 | 2027-01-01 | **1.17.10 withdrawn (#770).** In live renders the queue total still read "1m remaining" beside a row at "ETA: 0:00": the row's bar reaches its end before the server's estimate does, so counting the total on the estimate's own clock changed nothing a person could see. `QueueStats` is back to its earlier sums. |
 | 1.17.11 | 2027-01-01 | **The countdown stays off for the whole chapter when the load time is unknown (#770).** 1.17.8 brought the estimate back at the first finished line. That first late estimate reached the page one frame ahead of its update time, so the bar anchored it to the job's start and read "ETA: 0:00" for the rest of the chapter. The chapter now shows its real percent and no countdown; the next chapter, with the engine warm, counts down as usual (§2.6). |

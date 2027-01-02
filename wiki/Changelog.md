@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### [Changed] - 2027-01-02 (the end of a render)
 
+- **A time estimate that arrives partway through a render now counts down**, instead of reading "ETA: 0:00" until the job ends.
 - **The last moment of a render reads "Finishing..."** in the queue row and the queue total, instead of "ETA: 0:00".
 
 ### [Changed] - 2027-01-01 (notes in the margin)

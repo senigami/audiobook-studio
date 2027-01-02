@@ -1,9 +1,9 @@
 # Live Event Stream Contract
 
 ```
-spec_version: 1.11.1
+spec_version: 1.12.0
 status: active
-updated: 2026-12-30
+updated: 2027-01-02
 sources:
   - app/api/ws.py
   - app/api/contracts/events.py
@@ -26,6 +26,7 @@ sources:
 
 | Version | Date       | Change                      |
 |---------|------------|-----------------------------|
+| 1.12.0 | 2027-01-02 | **`queue_item_status` may carry `updatedAt` (#807).** Additive: when the estimate in `etaSeconds` was made, sent by `ProgressService` only beside an estimate. The client reads it as the estimate's time, never as the row's update time. |
 | 1.11.1 | 2027-01-01 | **A failed line's `reason_code` may be `quota_exceeded` (#806).** The closed set gains the code security.md 1.10.0 added for a used-up allowance, so the chapter editor names it instead of falling back to "the render did not finish". No wire-shape change. |
 | 1.11.0 | 2026-12-30 | First use of `system.events`: the `engine_first_start` detail, a nudge to refetch the engine list. |
 | 1.10.4  | 2026-12-30 | **Every job end refreshes the book.** `useJobs` reports a job that finishes, fails, is cancelled, or leaves the list while active (`onJobEnd`, was `onJobComplete`, done only), so a cancelled chapter's row shows its finished segments without a reload. Ends within 300 ms of each other cause one book reload. Jobs already over in the first snapshot stay silent. Book reloads that overlap never let an older answer replace a newer one. |
@@ -188,6 +189,7 @@ interface QueueItemPayload {
   status?: 'queued'|'waiting_for_resources'|'preparing'|'running'|'finalizing'|'done'|'failed'|'cancelled';
   progress?: number;
   etaSeconds?: number | null;
+  updatedAt?: number;                // 1.12.0, epoch seconds: when etaSeconds was made; only beside an estimate
   message?: string | null;
   reasonCode?: string | null;
   classification?: 'job'|'chapter'|'segment';

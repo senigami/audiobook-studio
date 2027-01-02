@@ -58,7 +58,11 @@ export const copyRenderGroupFields = (target: Record<string, any>, source: Recor
 };
 
 export const adaptEventToJobUpdates = (event: any) => {
-  const payload = event.payload || {};
+  // #807: on a queue.items frame `updatedAt` is when its estimate was made, and
+  // nothing else. Reading it as the row's update time would make every frame look
+  // like a newer run (detectNewerRun) and let the stale-frame guard drop rows.
+  const { updatedAt: queueEtaMadeAt, ...queuePayload } = event.payload || {};
+  const payload = event.topic === 'queue.items' ? queuePayload : (event.payload || {});
   const rCode = getPayloadValue(payload, 'reasonCode', 'reason_code');
   const shouldOmitMessage = event.topic === 'chapters.progress' && (
     rCode === 'segment_start'
@@ -95,7 +99,9 @@ export const adaptEventToJobUpdates = (event: any) => {
         ? Date.parse(getPayloadValue(payload, 'startedAt', 'started_at') as string) / 1000
         : undefined),
     estimated_end_at: getPayloadValue(payload, 'estimatedEndAt', 'estimated_end_at'),
-    eta_updated_at: getPayloadValue(payload, 'etaUpdatedAt', 'eta_updated_at'),
+    eta_updated_at: event.topic === 'queue.items'
+      ? queueEtaMadeAt
+      : getPayloadValue(payload, 'etaUpdatedAt', 'eta_updated_at'),
     confidence: getPayloadValue(payload, 'confidence', 'confidence'),
     reason_code: rCode,
     render_group_count: getPayloadValue(payload, 'renderGroupCount', 'render_group_count'),

@@ -325,7 +325,8 @@ export function ChapterTable({
                       startedAt={activeJob.started_at}
                       etaSeconds={activeJob.eta_seconds}
                       etaBasis={activeJob.eta_basis ?? (activeJob.eta_seconds != null ? 'remaining_from_update' : undefined)}
-                      updatedAt={activeJob.updated_at}
+                      // A queue frame dates only its estimate (#807).
+                      updatedAt={Math.max(activeJob.updated_at ?? 0, activeJob.eta_updated_at ?? 0) || undefined}
                       persistenceKey={activeJob.id}
                       status={displayStatus}
                       state={

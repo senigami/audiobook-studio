@@ -405,6 +405,7 @@ class ProgressService(EmitGateMixin, EnrichMixin):
                 confidence=payload.get("eta_confidence"),
                 indeterminate=payload.get("indeterminate") if isinstance(payload.get("indeterminate"), bool) else None,
                 loading_elapsed_seconds=payload.get("loading_elapsed_seconds"),
+                updated_at=payload.get("eta_updated_at") or payload.get("updated_at"),
             )
             self.broadcaster(payload=queue_event, channel="jobs")
 
@@ -589,6 +590,7 @@ class ProgressService(EmitGateMixin, EnrichMixin):
                 source=payload.get("source"),
                 has_segment_support=resolved_has_segment_support,
                 confidence=payload.get("eta_confidence"),
+                updated_at=payload.get("eta_updated_at") or payload.get("updated_at"),
             )
             self.broadcaster(payload=queue_event, channel="jobs")
 
