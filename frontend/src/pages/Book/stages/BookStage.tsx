@@ -1,3 +1,4 @@
+import { BookTemplatesCard } from '@/pages/Book/components/BookTemplatesCard';
 import { BookInfoCard } from '@/pages/Book/components/BookInfoCard';
 import { useBookDataContext } from '@/pages/Book/BookDataContext';
 
@@ -25,6 +26,7 @@ export function BookStage() {
         audiobooks={availableAudiobooks}
         onUpdateProject={actions.handleUpdateProject}
       />
+      <BookTemplatesCard project={project} />
     </section>
   );
 }

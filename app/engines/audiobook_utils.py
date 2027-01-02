@@ -28,8 +28,13 @@ def assemble_audiobook(
     narrator: str | None = None,
     chapters: list[dict[str, str]] | None = None,  # List of {filename, title}
     cover_path: str | None = None,
+    bitrate_kbps: int | None = None,
 ) -> int:
-    """Combine audio segments into a single M4B audiobook with chapters."""
+    """Combine audio segments into a single M4B audiobook with chapters.
+
+    ``bitrate_kbps`` overrides the default AAC bitrate; its pre-encoded
+    chapters are cached under their own names, so the two never mix.
+    """
     from .audio_ops import _ffmpeg_concat_entry, get_audio_duration
     from .proc_utils import run_cmd_stream
 
@@ -84,6 +89,8 @@ def assemble_audiobook(
     target_rate = max(known_rates) if known_rates else None
     mixed_rates = len(set(known_rates)) > 1
     part_output = output_m4b.with_name(output_m4b.name + PARTIAL_SUFFIX)
+    bitrate = f"{bitrate_kbps}k" if bitrate_kbps else str(AUDIOBOOK_BITRATE)
+    cache_tag = f".b{bitrate_kbps}" if bitrate_kbps else ""
 
     try:
         with open(list_file, "w") as lf:
@@ -95,7 +102,7 @@ def assemble_audiobook(
                     on_output(f"Missing input audio file: {file_path}\n")
                     return 1
 
-                m4a_path = _cached_m4a_path(input_folder, file_path)
+                m4a_path = _cached_m4a_path(input_folder, file_path, cache_tag)
                 needs_encode = not _cache_is_complete(m4a_path, file_path, get_audio_duration, target_rate)
 
                 if needs_encode:
@@ -111,7 +118,7 @@ def assemble_audiobook(
                         "-c:a",
                         "aac",
                         "-b:a",
-                        str(AUDIOBOOK_BITRATE),
+                        bitrate,
                         "-ac",
                         "1",
                         "-vn",
@@ -270,15 +277,15 @@ def _create_temp_manifest(prefix: str, suffix: str) -> Path:
     return Path(tmp)
 
 
-def _cached_m4a_path(input_folder: Path, source_path: Path) -> Path:
+def _cached_m4a_path(input_folder: Path, source_path: Path, tag: str = "") -> Path:
     """Return the AAC cache path for an assembly input."""
     try:
         if source_path.parent.resolve() == input_folder.resolve():
-            return input_folder / f"{source_path.stem}.m4a"
+            return input_folder / f"{source_path.stem}{tag}.m4a"
     except OSError:
         if source_path.parent == input_folder:
-            return input_folder / f"{source_path.stem}.m4a"
+            return input_folder / f"{source_path.stem}{tag}.m4a"
 
     parent = re.sub(r"[^A-Za-z0-9._-]+", "_", source_path.parent.name).strip("._-")
     prefix = f"{parent}_" if parent else ""
-    return input_folder / f"{prefix}{source_path.stem}.m4a"
+    return input_folder / f"{prefix}{source_path.stem}{tag}.m4a"

@@ -24,7 +24,7 @@ The **Discover** tab searches Hugging Face for shared voices (see [Sharing on Hu
 1. Click **New voice**, name it, and pick an engine.
 2. Give it something to sound like:
    - **XTTS:** add clean samples (the in-app guide suggests 10 to 15 clips), or record takes in the app with the on-screen cue cards. The [[Recording Guide]] has tips and practice lines.
-   - **An engine with a voice list (ElevenLabs):** pick one of the engine's ready-made voices from a searchable list, with a play button on each. You can also paste a voice id.
+   - **An engine with a voice list (ElevenLabs):** pick one of the engine's ready-made voices from a searchable list, with a play button on each. When the engine says what language each voice speaks, a **Language** menu appears and the voices are grouped by language. You can also paste a voice id.
    - **Voxtral:** use reference audio or a saved voice id.
 3. **Build** the voice (XTTS turns the samples into a speaker profile), then **Test** it on a passage to hear the result.
 4. Add more variants for other moods or styles.
@@ -70,8 +70,10 @@ A character's **Suggest voices** (in its menu on the book's **Cast** tab) is an 
 
 Hugging Face sharing is in the app as an early version. It hasn't been fully tested yet, and full support is coming in a later update.
 
-- **Import a voice:** open **Discover** on the Voices page and search. Results are voices tagged `audiobook-studio-voice`. Each one shows its licence before you import it; a restrictive licence gets a warning but doesn't block you.
-- **Publish a voice:** first save a Hugging Face token with write access in **Settings** > **General** (under Publishing). Then pick **Publish to Hugging Face** in the voice's **...** menu and name the repo (`your-username/voice-name`). Studio makes a preview sample if the voice needs one, and uploads the voice as a bundle (below).
+- **Import a voice:** open **Discover** on the Voices page and search. Results are voices tagged `audiobook-studio-voice`, each with its author. At most 50 are listed, and the page says when more match. Each one shows its licence before you import it; a restrictive licence gets a warning but doesn't block you.
+- **Publish a voice:** first save a Hugging Face token with write access in **Settings** > **General** (under Publishing). Then pick **Publish to Hugging Face** in the voice's **...** menu and name the repo (`your-username/voice-name`). Studio makes a preview sample if the voice needs one, then shows the destination, whether the repo is public or private, and every file that would be sent. Nothing is uploaded until you press **Publish**. For a new repo you choose **Private** (the default) or **Public**. If the voice or the repo changes between the review and **Publish**, Studio sends nothing and shows you the new list. A voice you imported keeps its licence when you publish it again, and your source recordings are not uploaded.
+- **Where it came from:** an imported or published voice shows the repo, the exact revision and the licence under **Hugging Face** on its page.
+- **Your token** is kept on your computer, as plain text in `state.json` in Studio's data folder.
 
 ## Voice bundles
 

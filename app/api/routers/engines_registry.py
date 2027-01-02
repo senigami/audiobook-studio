@@ -53,13 +53,48 @@ def retry_engine_first_start(engine_id: str):
 
 @router.get("/registry")
 def get_official_registry_list():
-    """Return the official plugin registry."""
-    from ...engines.official_registry import RegistryError, get_official_registry
+    """Return the official plugins that can work on the computer running Studio."""
+    from ...engines.official_registry import RegistryError, entries_for_this_system, get_official_registry
     try:
-        return JSONResponse(get_official_registry())
+        entries = entries_for_this_system(get_official_registry())
     except RegistryError:
         logger.exception("Official plugin registry is invalid")
         return JSONResponse({"status": "error", "message": "Plugin registry is unavailable"}, status_code=500)
+    # ``logo`` survives loading only when its file passed the checks.
+    return JSONResponse(
+        [{**e, "logo_url": f"/api/engines/registry/{e['id']}/logo"} if e.get("logo") else e for e in entries]
+    )
+
+
+@router.get("/registry/{plugin_id}/logo")
+def get_official_registry_logo(plugin_id: str):
+    """Send the shipped logo of one registry entry.
+
+    The file is found from the checked registry entry, never from the request.
+    """
+    from pathlib import Path
+    from fastapi.responses import Response
+    from ...engines.official_registry import (
+        LOGO_MEDIA_TYPES,
+        RegistryError,
+        get_official_registry,
+        registry_logo_file,
+    )
+    try:
+        entry = next((e for e in get_official_registry() if e["id"] == plugin_id), None)
+    except RegistryError:
+        entry = None
+    path: Path | None = registry_logo_file(entry.get("logo")) if entry else None
+    if path is None:
+        return JSONResponse({"status": "error", "message": "No logo for this plugin"}, status_code=404)
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=3600"}
+    if path.suffix == ".svg":
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
+    try:
+        content = path.read_bytes()
+    except OSError:
+        return JSONResponse({"status": "error", "message": "No logo for this plugin"}, status_code=404)
+    return Response(content=content, media_type=LOGO_MEDIA_TYPES[path.suffix], headers=headers)
 
 
 def _resolved_global_cap(global_safe: int, cap_is_auto: bool) -> int:
@@ -273,6 +308,8 @@ def update_engine_settings(engine_id: str, settings: dict[str, Any] = Body(...))
         # A new API key can change which voices the engine lists.
         from .engines_voices import clear_voice_cache
         clear_voice_cache(engine_id)
+        from .engines_usage import clear_usage_cache
+        clear_usage_cache(engine_id)
         return JSONResponse(result)
     except EngineUnavailableError:
         logger.warning("TTS Server unavailable while updating settings for %r", engine_id, exc_info=True)

@@ -4,15 +4,45 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { BoothTool } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool';
 import { resetLineFlagsForTests } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool/LineFlags';
 import { getSnapshot, reportTime, resetPlayerBusForTests, notifyEnded } from '@/store/playerBus';
-import { saveAnnotation } from '@/store/annotations';
+import { getAnnotations, saveAnnotation } from '@/store/annotations';
 import type { ScriptSpan, ScriptViewResponse } from '@/types';
+import type { ChapterNote } from '@/api';
+import { APP_TOAST_EVENT, TOAST_UNDO_MS, type ToastAction } from '@/utils/toast';
 
 const BoothToolBody = BoothTool.component;
 
 // Boundaries only: the network (api) and the book context provider. The
-// player bus, pins store and annotations store run for real.
+// player bus, pins store and notes hook run for real.
 let mockFetchScriptView = vi.fn();
 const mockGenerateSegments = vi.fn().mockResolvedValue({ status: 'ok' });
+// Stands in for Studio's notes routes: what was added is what is listed.
+let serverNotes: ChapterNote[] = [];
+const notesApi = {
+  fetchChapterNotes: vi.fn(),
+  addChapterNote: vi.fn(),
+  deleteChapterNote: vi.fn(),
+  rerenderChapterNote: vi.fn(),
+};
+function resetNotesApi() {
+  serverNotes = [];
+  notesApi.fetchChapterNotes = vi.fn(async () => serverNotes.map((item) => ({ ...item })));
+  notesApi.addChapterNote = vi.fn(async (chapterId: string, body: { segment_id: string; text: string; position_seconds: number | null }) => {
+    const added: ChapterNote = {
+      id: `n${serverNotes.length + 1}`, chapter_id: chapterId, created_at: 1, rerender_job_id: null, rerender_requested_at: null, ...body,
+    };
+    serverNotes.push(added);
+    return added;
+  });
+  notesApi.deleteChapterNote = vi.fn(async (_chapterId: string, noteId: string) => {
+    serverNotes = serverNotes.filter((item) => item.id !== noteId);
+  });
+  notesApi.rerenderChapterNote = vi.fn(async (_chapterId: string, noteId: string) => {
+    const found = serverNotes.find((item) => item.id === noteId)!;
+    found.rerender_job_id = 'job-1';
+    found.rerender_requested_at = 2;
+    return found;
+  });
+}
 vi.mock('@/api', () => ({
   api: {
     get fetchScriptView() {
@@ -21,6 +51,10 @@ vi.mock('@/api', () => ({
     get generateSegments() {
       return mockGenerateSegments;
     },
+    fetchChapterNotes: (...args: unknown[]) => notesApi.fetchChapterNotes(...args),
+    addChapterNote: (...args: unknown[]) => notesApi.addChapterNote(...args),
+    deleteChapterNote: (...args: unknown[]) => notesApi.deleteChapterNote(...args),
+    rerenderChapterNote: (...args: unknown[]) => notesApi.rerenderChapterNote(...args),
   },
 }));
 
@@ -93,6 +127,7 @@ describe('Listen', () => {
     localStorage.clear();
     resetPlayerBusForTests();
     resetLineFlagsForTests();
+    resetNotesApi();
     mockChapters = [{ id: 'chap-1', title: 'Chapter 1', audio_status: 'done', audio_file_path: 'chap1.wav' }];
     mockFetchScriptView = vi.fn().mockResolvedValue(SCRIPT);
   });
@@ -242,12 +277,125 @@ describe('Listen', () => {
   });
 
   it('shows annotation glyphs: stage directions and saved notes', async () => {
-    saveAnnotation('chap-1', 's3', 'Too fast here');
+    serverNotes = [{ id: 'n1', chapter_id: 'chap-1', segment_id: 's3', position_seconds: 7, text: 'Too fast here', created_at: 1, rerender_job_id: null, rerender_requested_at: null }];
     renderListen();
     await screen.findByText('Hello there.');
     expect(screen.getByTestId('gutter-glyph-stage-stage')).toBeInTheDocument();
-    expect(screen.getByTestId('gutter-glyph-note-s3')).toBeInTheDocument();
+    expect(await screen.findByTestId('gutter-glyph-note-s3')).toBeInTheDocument();
     expect(screen.getByText('Too fast here')).toBeInTheDocument();
+    expect(notesApi.fetchChapterNotes).toHaveBeenCalledWith('chap-1');
+  });
+
+  it('a note written while listening is kept by Studio with the playing line and the time', async () => {
+    await renderListenLoaded();
+    // 6 of 10 seconds: the second spoken line is playing.
+    act(() => reportTime(6, 10));
+    const field = screen.getByPlaceholderText('Add a note for this line');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'Rushed goodbye' } });
+    act(() => reportTime(9, 10));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save note' }));
+
+    await waitFor(() => expect(notesApi.addChapterNote).toHaveBeenCalledWith(
+      'chap-1', { segment_id: 's3', text: 'Rushed goodbye', position_seconds: 6 },
+    ));
+    expect(await screen.findByText('Line 2 · 0:06')).toBeInTheDocument();
+    expect(await screen.findByTestId('gutter-glyph-note-s3')).toBeInTheDocument();
+  });
+
+  it('choosing a note marks its sentence and jumps the audio there; Escape lets go', async () => {
+    serverNotes = [{ id: 'n1', chapter_id: 'chap-1', segment_id: 's3', position_seconds: 7, text: 'Too fast here', created_at: 1, rerender_job_id: null, rerender_requested_at: null }];
+    await renderListenLoaded();
+    const card = await screen.findByRole('button', { name: /Too fast here/ });
+    expect(line('s3')).toHaveClass('chapter-lines__line--noted');
+    expect(line('s3')).toHaveAccessibleName(/, has a note$/);
+    expect(line('s3')).not.toHaveClass('chapter-lines__line--chosen');
+
+    fireEvent.click(card);
+
+    await waitFor(() => expect(line('s3')).toHaveClass('chapter-lines__line--chosen'));
+    expect(line('s3')).toHaveAttribute('aria-current', 'true');
+    fireEvent.keyDown(card, { key: 'Escape' });
+    await waitFor(() => expect(line('s3')).not.toHaveClass('chapter-lines__line--chosen'));
+    expect(screen.queryByRole('button', { name: /^Done/ })).not.toBeInTheDocument();
+  });
+
+  it('a note sends only its own line to render, through the note route, and then says so', async () => {
+    serverNotes = [{ id: 'n1', chapter_id: 'chap-1', segment_id: 's3', position_seconds: 7, text: 'Again', created_at: 1, rerender_job_id: null, rerender_requested_at: null }];
+    await renderListenLoaded();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Again/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Render line 2 again' }));
+
+    expect(await screen.findByText('Sent to render')).toBeInTheDocument();
+    expect(notesApi.rerenderChapterNote.mock.calls).toEqual([['chap-1', 'n1']]);
+    expect(mockGenerateSegments).not.toHaveBeenCalled();
+  });
+
+  it('says why when a line could not be sent to render, and leaves the button', async () => {
+    serverNotes = [{ id: 'n1', chapter_id: 'chap-1', segment_id: 's3', position_seconds: null, text: 'Again', created_at: 1, rerender_job_id: null, rerender_requested_at: null }];
+    notesApi.rerenderChapterNote = vi.fn().mockRejectedValue(new Error('No voice available'));
+    await renderListenLoaded();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Again/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Render line 2 again' }));
+
+    expect(await screen.findByText('No voice available')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Render line 2 again' })).toBeInTheDocument();
+  });
+
+  const doneOnLineTwo = async () => {
+    serverNotes = [{ id: 'n1', chapter_id: 'chap-1', segment_id: 's3', position_seconds: 7, text: 'Too fast here', created_at: 1, rerender_job_id: null, rerender_requested_at: null }];
+    await renderListenLoaded();
+    const toasts: Array<{ message: string; action?: ToastAction }> = [];
+    const onToast = (event: Event) => { toasts.push((event as CustomEvent).detail); };
+    window.addEventListener(APP_TOAST_EVENT, onToast);
+    fireEvent.click(await screen.findByRole('button', { name: /Too fast here/ }));
+    const done = await screen.findByRole('button', { name: 'Done, remove the note on line 2' });
+    vi.useFakeTimers();
+    fireEvent.click(done);
+    window.removeEventListener(APP_TOAST_EVENT, onToast);
+    return toasts;
+  };
+
+  it('Done removes the note at once and Undo brings back the same note', async () => {
+    const toasts = await doneOnLineTwo();
+    expect(screen.queryByText('Too fast here')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('gutter-glyph-note-s3')).not.toBeInTheDocument();
+    expect(toasts.map((toast) => [toast.message, toast.action?.label])).toEqual([['Removed the note on line 2', 'Undo']]);
+
+    act(() => toasts[0].action!.onClick());
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOAST_UNDO_MS); });
+
+    expect(screen.getByText('Too fast here')).toBeInTheDocument();
+    expect(screen.getByText('Line 2 · 0:07')).toBeInTheDocument();
+    expect(screen.getByTestId('gutter-glyph-note-s3')).toBeInTheDocument();
+    expect(notesApi.deleteChapterNote).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('Done deletes the note once the Undo window closes', async () => {
+    await doneOnLineTwo();
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOAST_UNDO_MS); });
+
+    expect(notesApi.deleteChapterNote.mock.calls).toEqual([['chap-1', 'n1']]);
+    expect(screen.queryByText('Too fast here')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('hands notes from this browser over to Studio once, and keeps one Studio refused', async () => {
+    saveAnnotation('chap-1', 's1', 'Old browser note');
+    saveAnnotation('chap-1', 'gone', 'Its line is gone');
+    const add = notesApi.addChapterNote;
+    notesApi.addChapterNote = vi.fn(async (chapterId: string, body: { segment_id: string; text: string; position_seconds: number | null }) => {
+      if (body.segment_id === 'gone') throw new Error('Choose a line of this chapter for the note.');
+      return add(chapterId, body);
+    });
+    renderListen();
+
+    expect(await screen.findByText('Old browser note')).toBeInTheDocument();
+    expect(serverNotes.map((item) => [item.segment_id, item.text, item.position_seconds])).toEqual([['s1', 'Old browser note', null]]);
+    expect(getAnnotations('chap-1').map((item) => item.notes)).toEqual(['Its line is gone']);
   });
 
   it('without audio, a clicked line is still selected for notes and pins', async () => {

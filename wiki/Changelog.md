@@ -4,6 +4,187 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2027-01-02 (third pass on the release review fixes)
+
+- **An engine no longer stops working because an installed package is a little older or newer than it asks for.** Studio writes a warning to the log; updating the engine is still refused.
+- **Updating and removing engines works when the engine folder holds read-only files,** as it does on Windows.
+- **A half-deleted copy of an old engine version is never put back.**
+- **Accepting a large Casting Call no longer freezes the rest of Studio** while it saves.
+- **If resuming interrupted jobs fails part way, only the ones not yet started are asked about again.**
+- **Accepting a Casting Call in two windows at once no longer clears a speaker** the other window just saved.
+- **A removed engine no longer comes back after a restart,** and an interrupted job that can't be restarted now shows as failed.
+- **A silent or very short chapter no longer stops an export** when loudness normalization is on.
+- **Refresh plugins waits for an engine update to finish,** so an engine is not listed twice.
+
+### [Fixed] - 2027-01-02 (second pass on the release review fixes)
+
+- **Closing Studio part way through undoing a failed engine update no longer loses the engine.**
+- **Painting words next to a blank stretch keeps the same lines apart as before,** so a later choice in the same save is not lost.
+- **Saving the cast while the chapter is busy says so** and asks you to try again.
+- **The resume question no longer comes back after you answer it,** and it keeps jobs through a failed save. Jobs for deleted chapters are left out.
+- **A failed voice list or engine setup check no longer writes the engine's error text to the log.**
+
+### [Fixed] - 2027-01-02 (fixes from the release review)
+
+- **Jobs waiting for your Resume or Discard survive another restart,** and the question also appears when Studio is still starting.
+- **A failed engine update keeps the version you had.** Updates that need a newer package, are for another computer, or don't hold the promised version are refused. An engine that keeps its packages in its own environment is not refused for them.
+- **A speaker you chose is harder to overwrite.** Editing only a cue no longer marks a guess as your choice, and an engine that changes a line's speaker no longer shows it as yours.
+- **Audition plays what you asked for** when you change the line or voices while it is working.
+- **Casting Call accepts a whole long chapter** at once, in seconds, and if anything goes wrong nothing is half assigned.
+- **EPUB files with a broken link now import,** and pages outside the reading order are left out.
+- **A failed allowance check no longer writes the engine's error text to the log.**
+
+### [Fixed] - 2027-01-02 (the speaker you chose stays)
+
+- **Casting Call skips a suggestion whose dialogue tag changed** in another window, instead of assigning the new name.
+- **Another app can't replace a speaker you chose** unless it says a person made the change.
+
+### [Fixed] - 2027-01-02 (publishing a voice with no sample)
+
+- **Publishing makes one voice sample, not several.** While the sample was being made, Studio started another every few seconds, which a cloud engine could charge for.
+
+### [Fixed] - 2027-01-02 (notes and audio when lines are joined)
+
+- **A listening note follows its words** when its line is joined to the one before it. It used to read "Line removed".
+- **Recording how a line's speaker was decided never joins it to the next line,** which threw away the audio of both.
+
+### [Changed] - 2027-01-02 (undo a finished note)
+
+- **Done on a listening note can be undone.** The note leaves at once, and **Undo** brings back the same note on the same line.
+
+### [Changed] - 2027-01-02 (the end of a render)
+
+- **A time estimate that arrives partway through a render now counts down**, instead of reading "ETA: 0:00" until the job ends.
+- **The last moment of a render reads "Finishing..."** instead of "ETA: 0:00" once the bar shows 100%. The queue total says it only for the last job left, and no longer while a bar is still under 100%.
+
+### [Changed] - 2027-01-01 (notes in the margin)
+
+- **Listening notes sit beside their lines.** Click one and a red curve joins it to its sentence, which is highlighted. **Render again** and **Done** are on the note. On a narrow screen the notes are listed under the text.
+
+### [Changed] - 2027-01-01 (Casting Call in the chapter text)
+
+- **Casting Call shows its suggestions inside the chapter.** Each quotation is marked in its speaker's colour, and clicking it offers the likely speakers, **No one** and **Other…**. The tick boxes are gone. It now works on a phone too.
+- **Unsure lines are yours to decide.** They have a dashed outline and are left out of **Accept** until you choose a speaker.
+
+### [Fixed] - 2027-01-01 (voice server and proxies)
+
+- **A proxy set on your computer no longer sees Studio's calls to its voice server.** Those calls, and the private token they carry, now stay on your computer. Calls to the internet still use your proxy.
+
+### [Changed] - 2027-01-01 (publishing a voice)
+
+- **A new Hugging Face repo is private unless you choose Public.**
+- **What is uploaded is what you reviewed.** If the voice or the repo changes before you press **Publish**, nothing is sent and the new list is shown.
+- **An imported voice keeps its licence** when you publish it again.
+
+### [Added] - 2027-01-01 (Mac voices)
+
+- **Mac voices (Beta)** is on the Engines page under **Available to add**, on a Mac. It speaks with the voices already on your computer: no account, and nothing leaves the computer. It sounds plainer than XTTS or cloud voices, so it suits drafts and previews.
+
+### [Added] - 2027-01-01 (voice languages)
+
+- **Pick voices by language.** When an engine says what language each voice speaks, the voice list has a **Language** menu with plain names such as "English (United Kingdom)" and an **All languages** choice, and groups the voices under language headings. It starts on your browser's language when the list has it.
+
+### [Added] - 2027-01-01 (allowance bar)
+
+- **The allowance is drawn as a bar.** The bar fills with the share used, with the percentage beside it. When the service says how long its period is, a thin mark shows where today falls between the start and the reset. ElevenLabs needs the next update of its plugin, which needs Studio 2.1.0.
+
+### [Changed] - 2027-01-01 (voice server)
+
+- **The voice server answers only Studio.** Any program on your computer could use it without a key, paid cloud voices included. It now refuses every request except Studio's own. If you built an app that called port 7862 directly, switch it to the outside TTS API (`/api/v1/tts`) with the key from Settings, on Integrations. Studio's own pages still ask for no key on your computer, so a program running as you could still go through those.
+
+### [Changed] - 2027-01-01 (Hugging Face sharing)
+
+- **Publishing asks first.** Before anything is uploaded, Studio shows the destination repo, whether it is public or private, and every file that would be sent, including whether a voice sample is among them. Nothing leaves your computer until you press **Publish**.
+- **Voices show where they came from.** An imported or published voice lists the repo, the exact revision and the licence on its page.
+- **Your token stays out of logs and error messages,** and Settings says where it is kept.
+- **Search shows each voice's author,** lists up to 50 voices and says when more match.
+
+### [Added] - 2027-01-01 (casting call)
+
+- **Casting Call.** In a chapter, **...** then **Casting Call** reads the dialogue tags ("said Marcus", "Jane replied") and suggests who is speaking each quotation, grouped by character. Tick the ones you agree with and press **Accept**; nothing is assigned before that, and lines you already cast are never changed. A guess from "he said" or "she said" is marked **Unsure** and starts unticked. It works on your computer by rules alone, with no AI model and nothing sent anywhere.
+
+### [Added] - 2027-01-01 (listening notes)
+
+- **Notes keep their line and time, and can render a line again.** A note written in **Listen** is now saved with the book instead of in the browser, with the line it is about and the time in the audio. Each note has **Render again**, which sends just that line to the queue. A line can hold more than one note. Notes you wrote before move over by themselves the first time you open the chapter in Listen.
+
+### [Fixed] - 2027-01-01 (new voice window)
+
+- **The player no longer covers the Create Voice button.** Playing a voice preview in Create New Voice used to put the player bar over the window's buttons on a small screen. The window now stays above the bar and scrolls if it has to.
+
+### [Added] - 2027-01-01 (cloud allowance)
+
+- **The Engines page shows how much of a cloud account's allowance is left.** An engine that can tell (ElevenLabs, once its plugin is updated) shows a line such as "2,500 of 10,000 characters used · resets 14 January" on its row and in its settings, with a **Refresh** link. It warns when under a tenth is left and says "Your characters for this period are used up" when nothing is. Studio asks only when you open the page or press Refresh.
+- **Running out of allowance no longer looks like a wrong key.** A render or preview that fails because the account has nothing left says the allowance for this period is used up.
+
+### [Added] - 2027-01-01 (engines for one system)
+
+- **Available to add shows only engines that work on your computer.** An engine made for one system, such as a Mac-only one, is listed only when Studio runs on that system.
+
+### [Added] - 2027-01-01 (engine logos)
+
+- **Engine logos.** On the Engines page, ElevenLabs and Voxtral (Mistral AI) show their logo in place of a letter, whether installed or still in **Available to add**. Engines whose owners do not allow their logo to be shown this way keep the letter.
+
+### [Added] - 2027-01-01 (render changes)
+
+- **Render changes.** When you have edited a chapter that was already rendered, its menu on Contents and the chapter's **...** menu offer **Render changes**, which renders only the lines you edited and keeps the rest. **Render chapter** still renders everything again.
+
+### [Added] - 2027-01-01 (pronunciation)
+
+- **Fix a word from the text.** Select a word in a chapter and choose **Fix pronunciation** in **...** to start an entry with it. **Hear it** plays your respelling before you save.
+- **Pronunciation for a series or every book.** An entry can apply to this book, its series or all books. The closest entry wins.
+
+### [Added] - 2027-01-01 (audition)
+
+- **Audition a line.** In a chapter, **...** then **Audition** lets you hear one line in two to four voices side by side and give the line the one you like. The takes are previews and never become chapter audio. Studio asks first before a line goes to a cloud voice.
+
+### [Added] - 2027-01-01 (outside apps)
+
+- **Recent requests.** The Outside apps pane lists the last 50 requests other apps made, with the app, the route, the time taken and the answer, so you can see why a connection fails. The text sent and the key are never kept.
+
+### [Added] - 2027-01-01 (book templates)
+
+- **Templates for a series.** On a book's **Book** tab, **Save this book as a template** keeps its chapter titles, cast with their voices and settings. The New book sheet then offers **Start from**, so the next book begins set up. A template never holds your text or audio.
+
+### [Added] - 2027-01-01 (insights)
+
+- **Insights.** A new pane in Settings shows how much audio and how many words your library holds, how fast each engine renders, and which voices you use most. It is worked out on your computer from what Studio already stores; nothing is sent anywhere.
+
+### [Added] - 2027-01-01 (EPUB import)
+
+- **Import an EPUB.** Drop an `.epub` on the New chapter sheet's Upload tab. Studio splits it into chapters from the book's own contents list and shows them for review before anything is added. Every row in that list now has a Remove button.
+
+### [Added] - 2027-01-01 (resume or discard after a restart)
+
+- **Ask before resuming jobs.** A new switch in Settings. When it is on, Studio asks after a restart whether to resume or discard the jobs that were cut off, and shows how far each had got. It is off by default, so Studio still picks up by itself.
+
+### [Added] - 2027-01-01 (audio finishing and export)
+
+- **Export presets.** When you assemble a book, choose **M4B audiobook** (as before), **ACX** (one MP3 per chapter in a zip), **Podcast** (one MP3) or **Custom**. Studio remembers the choice for each book. Books you never change still make the same `.m4b`.
+- **Trim silence.** A new assembly option shortens long pauses in the finished book: Light, Medium or Strong, chosen per book. It is off by default and never changes your rendered chapters.
+- **ACX loudness check.** Each rendered chapter in the assembly list shows whether it meets ACX's loudness, peak and noise floor limits. Press the label to see the numbers. **Normalize loudness** (off by default, per book) brings each chapter to the ACX level as the book is assembled, without changing your rendered chapters.
+
+### [Fixed] - 2027-01-01 (progress and queue)
+
+- **A rendering chapter reads "Processing..." on Contents,** as it does in the queue, in place of the word "running".
+- **A chapter whose lines are all rendered reads "Ready to stitch" on Contents** when only its finished file is missing. It used to read "Not rendered" beside a full ring.
+- **The ring on a Contents row fills as lines finish.** It used to wait for the whole chapter.
+- **A line that failed because a cloud engine's allowance ran out says so in the chapter editor,** and offers engine settings. It used to read "the render did not finish".
+- **No countdown while a voice model loads for the first time.** A chapter no longer reads 100% with an ETA of 0:00 before its first line is done. That chapter shows its percent with no countdown; the countdown is back from the next one.
+
+### [Fixed] - 2027-01-01 (small fixes after 2.0.1)
+
+- **Switching books quickly always lands on the book you clicked.** Clicking another book in the sidebar and then the first one again could leave an empty page.
+- **Progress reaches the end when a line is only punctuation,** a failed line you turn into a stage direction no longer keeps its chapter on Error, and XTTS goes back to retrying made-up words once a slow voice reads a line at normal length.
+- **The production tally starts at zero.** An engine's own check no longer counts as words you rendered.
+- **Cast with a chapter open in two tabs:** a change to a repeated word can no longer land on another copy of it, and Undo says "Nothing to undo" when the other tab already removed the cue.
+- **Words you were offered back in Write stay on offer** when you type something else and leave before answering.
+
+### [Changed] - 2027-01-01 (engines and plugins)
+
+- **Engine updates.** The Engines page now shows each engine's version before you add it, lists the engines that have a newer version, and updates them all with one button. Studio checks once a day when you open the page, or when you press **Check now**.
+- **You can dismiss "XTTS (Local) couldn't get ready".** If you only use cloud voices, press **Leave it off** beside **Try again** on the Engines page. The message stays away, and you can still switch XTTS on later.
+- **An engine's test audio is kept with its data, not in its program folder.** Run Test now saves its sound in `plugin_data/<engine>/`, so reinstalling or updating an engine never loses or overwrites anything inside the engine's own folder. For plugin authors: write the test audio to `self.test_output_path()` (plugin SDK 1.7).
+
 ## [2.0.1] - 2026-12-31
 
 Bug fixes for 2.0, and four more cloud engines to try, in beta. No change to your library.

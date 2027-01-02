@@ -9,6 +9,7 @@ import { BACKEND_JOB_SHAPES } from '../../../helpers/jobKindShapes';
 vi.mock('@/api', () => ({
   api: {
     fetchProjectBackups: vi.fn(),
+    getProjectFinishing: vi.fn().mockRejectedValue(new Error('not under test')),
   },
 }));
 

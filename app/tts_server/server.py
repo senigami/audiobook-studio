@@ -10,6 +10,7 @@ Callers from Studio should go through the VoiceBridge HTTP client
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import hmac
 import logging
 import os
 import threading
@@ -36,6 +37,7 @@ from app.tts_server.health import (
     engine_status,
 )
 from app.engines.enablement import can_enable_engine
+from app.engines.tts_auth import TOKEN_HEADER
 from app.engines.engine_ids import PLUGIN_FOLDER_RE, is_built_in
 from app.tts_server.plugin_loader import LoadedPlugin, discover_plugins
 from app.tts_server.settings_store import (
@@ -47,7 +49,8 @@ from app.tts_server.settings_store import (
 )
 from app.tts_server.verification import verify_plugin
 from app.tts_server.stock_voices import StockVoicesNotOffered, list_stock_voices
-from app.tts_server import plugin_staging
+from app.tts_server.vendor_errors import log_vendor_failure
+from app.tts_server import account_usage, plugin_staging
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +63,10 @@ _SYNTHESIS_ERROR_MESSAGES = {
     "invalid_request": "The synthesis request was not valid for this engine.",
     "timeout": "Synthesis timed out.",
     "synthesis_failed": "Synthesis failed.",
+    "quota_exceeded": (
+        "This engine's allowance for this period is used up. "
+        "Wait for it to reset or upgrade your plan with the engine's service."
+    ),
 }
 
 
@@ -71,6 +78,10 @@ _VALIDATION_ERROR_MESSAGES = {
 
 def _classify_synthesis_exception(exc: BaseException) -> str:
     """Pick a failure category from the exception TYPE only, never its message."""
+    from studio_plugin_sdk.errors import AllowanceExhaustedError  # noqa: PLC0415
+
+    if isinstance(exc, AllowanceExhaustedError):
+        return "quota_exceeded"
     if isinstance(exc, TimeoutError):
         return "timeout"
     if isinstance(exc, (ImportError, FileNotFoundError, ConnectionError)):
@@ -132,12 +143,21 @@ app = FastAPI(
 )
 
 
+# Set by the entry point before the server listens; empty refuses everyone.
+_auth_token = ""
+
+
+def set_auth_token(token: str) -> None:
+    global _auth_token
+    _auth_token = token
+
+
 @app.middleware("http")
 async def request_origin_middleware(request: Request, call_next):
-    """Refuse cross-site writes and unexpected Host headers.
+    """Refuse cross-site writes, unexpected Host headers and callers without the token.
 
-    Studio's own client sends no Origin and a loopback Host, so it passes; a
-    browser page on another site cannot reach the plugin routes through here.
+    Studio's own client sends no Origin, a loopback Host and the start-up token.
+    No route is open, health included: nothing outside Studio reads it (#808).
     """
     host_header = request.headers.get("host", "")
     if not host_allowed(host_header) and not (
@@ -151,6 +171,9 @@ async def request_origin_middleware(request: Request, call_next):
         host_header,
     ):
         return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
+    sent = request.headers.get(TOKEN_HEADER, "").encode("utf-8")
+    if not _auth_token or not hmac.compare_digest(sent, _auth_token.encode("utf-8")):
+        return JSONResponse(status_code=401, content={"detail": "This voice server only answers Audiobook Studio."})
     return await call_next(request)
 
 
@@ -161,6 +184,8 @@ _state_lock = threading.Lock()
 _verify_locks: dict[str, threading.Lock] = {}
 _plugins: list[LoadedPlugin] = []
 _plugins_dir: Path = PLUGINS_DIR
+# engine_id -> its place in ``_plugins`` while its update is being swapped in.
+_update_slots: dict[str, int] = {}
 # task_id -> cancellation monotonic timestamp (COR-B-4). A bare set here grew
 # unboundedly over server uptime: the normal cancel->synthesize->discard flow
 # (the /synthesize finally block below) only ever cleans up a task_id that
@@ -221,6 +246,9 @@ def _plugin_by_id(engine_id: str) -> LoadedPlugin:
             if p.engine_id == engine_id:
                 return p
     raise HTTPException(status_code=404, detail=f"Engine not found: {engine_id}")
+
+
+app.include_router(account_usage.build_router(lambda engine_id: _plugin_by_id(engine_id)))
 
 
 # ---------------------------------------------------------------------------
@@ -354,16 +382,15 @@ def get_engine_voices(engine_id: str) -> dict[str, Any]:
     """List the engine's own voices (engines declaring the ``stock_voices`` feature).
 
     A plain ``def`` so FastAPI runs the engine's network call in its threadpool.
-    The engine's error text is logged, never returned (Status Payload Rule).
+    The engine's error text is neither returned nor logged: it may hold the key.
     """
     plugin = _plugin_by_id(engine_id)
     try:
         voices = list_stock_voices(plugin, load_settings(plugin.plugin_dir))
     except StockVoicesNotOffered:
         raise HTTPException(status_code=404, detail="This engine does not offer stock voices.") from None
-    except Exception:
-        correlation_id = uuid.uuid4().hex[:12]
-        logger.error("Listing voices failed for engine %s [correlation_id=%s]", engine_id, correlation_id, exc_info=True)
+    except Exception as exc:
+        correlation_id = log_vendor_failure(logger, "Listing voices", engine_id, exc)
         raise HTTPException(
             status_code=502,
             detail={
@@ -610,7 +637,8 @@ def install_dependencies(engine_id: str) -> dict[str, Any]:
                     else:
                         plugin.setup_message = str(msg or "Setup required.")
                 except Exception as exc:
-                    plugin.setup_message = f"check_env() crashed: {exc}"
+                    log_vendor_failure(logger, "check_env()", engine_id, exc)
+                    plugin.setup_message = "check_env() crashed (see server logs)."
             elif plugin.load_error:
                 # Attempt to reload the plugin entirely.
                 from app.tts_server.plugin_loader import _load_plugin  # noqa: PLC0415
@@ -671,10 +699,11 @@ def delete_engine(engine_id: str, delete_data: bool = False) -> dict[str, Any]:
             logger.warning("Shutdown failed during deletion for %s: %s", engine_id, exc)
 
     # 2. Delete the directory.
-    import shutil
+    from app.tts_server.plugin_staging import delete_tree, discard_update_backup  # noqa: PLC0415
+    discard_update_backup(plugin.plugin_dir.parent, plugin.plugin_dir.name)
     try:
         if plugin.plugin_dir.exists():
-            shutil.rmtree(plugin.plugin_dir)
+            delete_tree(plugin.plugin_dir)
             logger.info("Deleted plugin directory: %s", plugin.plugin_dir)
     except OSError as exc:
         logger.error("Failed to delete plugin directory %s: %s", plugin.plugin_dir, exc)
@@ -683,12 +712,13 @@ def delete_engine(engine_id: str, delete_data: bool = False) -> dict[str, Any]:
             detail="Failed to delete plugin directory.",
         ) from exc
 
-    # 3. Drop Studio's record of this install's self-test (#477). It lives in
-    # plugin data, so it would otherwise outlive the folder and its test audio;
+    # 3. Drop this install's self-test result and audio. They live in
+    # plugin data, so they would otherwise outlive the folder;
     # the engine's settings in the same directory are kept on purpose.
-    from app.engines.test_metadata import last_test_path  # noqa: PLC0415
+    from app.engines.test_metadata import last_test_path, engine_test_audio_path  # noqa: PLC0415
     try:
         last_test_path(plugin.engine_id).unlink(missing_ok=True)
+        engine_test_audio_path(plugin.engine_id).unlink(missing_ok=True)
     except (ValueError, OSError) as exc:
         logger.warning("Could not remove the test result for %s: %s", engine_id, exc)
 
@@ -1051,6 +1081,10 @@ def preview(body: PreviewRequest) -> dict[str, Any]:
 
     if not result.ok:
         logger.error("Preview failed for engine %s: %s", body.engine_id, result.error)
+        caught = getattr(result, "exception", None)
+        if isinstance(caught, BaseException) and _classify_synthesis_exception(caught) == "quota_exceeded":
+            # The one preview failure a person can act on, so it keeps its code.
+            raise _synthesis_failure("quota_exceeded", uuid.uuid4().hex[:12])
         raise HTTPException(
             status_code=500,
             detail="Preview failed.",
@@ -1102,15 +1136,23 @@ def refresh_plugins() -> dict[str, Any]:
 
     Refused with 409 while any synthesis is running: shutting an engine down
     mid-render would kill it, so the old plugins stay loaded until it finishes.
+    Refused with 409 while an engine is being updated too.
     """
     global _plugins  # noqa: PLW0603
     with _state_lock:
         current_dir = _plugins_dir
         busy = _active_syntheses > 0
+        updating = bool(_update_slots)
     if busy:
         raise HTTPException(
             status_code=409,
             detail="A render is in progress. Try again when it has finished.",
+        )
+    if updating:
+        # An engine being updated is unlisted until it is put back; loading it here lists it twice.
+        raise HTTPException(
+            status_code=409,
+            detail="An engine update is in progress. Try again when it has finished.",
         )
 
     on_disk = {
@@ -1149,6 +1191,55 @@ def refresh_plugins() -> dict[str, Any]:
         "ok": True,
         "loaded_count": new_count,
     }
+
+
+def is_rendering() -> bool:
+    with _state_lock:
+        return _active_syntheses > 0
+
+
+def take_plugin_for_update(engine_id: str) -> tuple[LoadedPlugin | None, dict[str, str]]:
+    """Unlist a loaded plugin so no new render reaches it, unless a render is running.
+
+    Returns the plugin (None when busy or not loaded) and the other engines' id to folder map.
+    The caller hands a plugin back with ``put_plugin_back``.
+    """
+    with _state_lock:
+        others = {p.engine_id: p.folder_name for p in _plugins if p.engine_id != engine_id}
+        if _active_syntheses > 0:
+            return None, others
+        index = next((i for i, p in enumerate(_plugins) if p.engine_id == engine_id), None)
+        if index is None:
+            return None, others
+        old = _plugins[index]
+        _update_slots[engine_id] = index
+        del _plugins[index]
+        return old, others
+
+
+def put_plugin_back(old: LoadedPlugin, plugin: LoadedPlugin | None) -> None:
+    """List ``plugin`` where ``old`` was; ``None`` (nothing loadable) leaves the engine unlisted."""
+    with _state_lock:
+        index = _update_slots.pop(old.engine_id, len(_plugins))
+        if plugin is not None:
+            _plugins.insert(min(index, len(_plugins)), plugin)
+
+
+class UpdatePluginRequest(BaseModel):
+    engine_id: str
+    git_url: str
+    commit: str
+    # The reviewed version the commit was promised to hold.
+    version: str | None = None
+
+
+@app.post("/plugins/update")
+def update_plugin(body: UpdatePluginRequest) -> dict[str, Any]:
+    """Replace an installed plugin with a pinned commit; the old version returns if the new one fails."""
+    return plugin_staging.update_installed_plugin(
+        engine_id=body.engine_id, git_url=body.git_url, commit=body.commit, plugins_dir=_plugins_dir,
+        version=body.version,
+    )
 
 
 async def _read_capped_plugin_upload(file: UploadFile) -> bytes:

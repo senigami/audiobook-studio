@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { EnginesPanel } from '@/pages/Engines/components/EnginesPanel';
@@ -6,6 +6,8 @@ import { EnginesPanel } from '@/pages/Engines/components/EnginesPanel';
 vi.mock('@/api', () => ({
   api: {
     fetchEngineConcurrency: vi.fn().mockResolvedValue({ global_cap: 2, global_safe_max: 8, memory_measurable: true, engines: [] }),
+    checkPluginUpdates: vi.fn().mockResolvedValue({ status_version: 1, updates: [], checked_at: null, last_check_failed: false }),
+    fetchPluginUpdates: vi.fn().mockResolvedValue({ status_version: 1, updates: [], checked_at: null, last_check_failed: false }),
     fetchEngines: vi.fn(),
     fetchOfficialPluginRegistry: vi.fn(),
     previewGithubEnginePlugin: vi.fn(),
@@ -53,5 +55,25 @@ describe('Engines page Website row (registry wiring)', () => {
     // Only one Website link: the acme entry has no http(s) address, so it gets none.
     expect(screen.getAllByRole('link', { name: /^Website, / })).toHaveLength(1);
     expect(screen.getAllByText('Website')).toHaveLength(1);
+  });
+
+  it('an installed engine shows its own logo first, then the registry logo, then its letter', async () => {
+    vi.mocked(api.fetchEngines).mockResolvedValue([
+      { ...engine('voxtral', 'Voxtral'), logo_url: '/api/engines/voxtral/assets/assets/logo.svg' },
+      engine('acme', 'Acme'),
+      engine('plain', 'Plain'),
+    ] as any);
+    vi.mocked(api.fetchOfficialPluginRegistry).mockResolvedValue([
+      { ...entry('tts_voxtral', '', ''), logo_url: '/api/engines/registry/tts_voxtral/logo' },
+      { ...entry('tts_acme', '', ''), logo_url: '/api/engines/registry/tts_acme/logo' },
+    ]);
+    render(<EnginesPanel startupReady={true} onRefresh={vi.fn()} onShowNotification={vi.fn()} />);
+    const tile = async (name: string) =>
+      (await screen.findByRole('button', { name, expanded: false })).closest('.engine-row__summary')!.querySelector('.inset-nav-row__icon')!;
+    await waitFor(async () =>
+      expect((await tile('Acme')).querySelector('img')).toHaveAttribute('src', '/api/engines/registry/tts_acme/logo'));
+    expect((await tile('Voxtral')).querySelector('img')).toHaveAttribute('src', '/api/engines/voxtral/assets/assets/logo.svg');
+    expect((await tile('Plain')).querySelector('img')).toBeNull();
+    expect((await tile('Plain')).textContent).toBe('P');
   });
 });

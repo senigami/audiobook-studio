@@ -19,36 +19,40 @@ export interface UnsentText {
 }
 
 const RETRY_MS = 2000;
-const keyFor = (chapterId: string) => `studio-unsent-text:${chapterId}`;
+// An offer nobody answered has its own slot, so words typed after it never replace it.
+const keyFor = (chapterId: string, offer = false) => `studio-unsent-${offer ? 'offer' : 'text'}:${chapterId}`;
 // Held here when the browser's storage is full or blocked.
 const kept = new Map<string, UnsentText>();
 const abandoned = new Set<string>();
 
-export function keepUnsent(chapterId: string, unsent: UnsentText): void {
-  kept.delete(chapterId);
+export function keepUnsent(chapterId: string, unsent: UnsentText, offer = false): void {
+  const key = keyFor(chapterId, offer);
+  kept.delete(key);
   try {
-    window.localStorage.setItem(keyFor(chapterId), JSON.stringify(unsent));
+    window.localStorage.setItem(key, JSON.stringify(unsent));
   } catch {
     // A copy in memory still covers everything but closing the page.
-    kept.set(chapterId, unsent);
+    kept.set(key, unsent);
   }
 }
 
-export function unsentFor(chapterId: string): UnsentText | null {
-  const held = kept.get(chapterId);
+export function unsentFor(chapterId: string, offer = false): UnsentText | null {
+  const key = keyFor(chapterId, offer);
+  const held = kept.get(key);
   if (held) return held;
   try {
-    const stored = JSON.parse(window.localStorage.getItem(keyFor(chapterId)) ?? 'null') as UnsentText | null;
+    const stored = JSON.parse(window.localStorage.getItem(key) ?? 'null') as UnsentText | null;
     return stored && typeof stored.text === 'string' && Array.isArray(stored.sent) ? stored : null;
   } catch {
     return null;
   }
 }
 
-export function dropUnsent(chapterId: string): void {
-  kept.delete(chapterId);
+export function dropUnsent(chapterId: string, offer = false): void {
+  const key = keyFor(chapterId, offer);
+  kept.delete(key);
   try {
-    window.localStorage.removeItem(keyFor(chapterId));
+    window.localStorage.removeItem(key);
   } catch {
     // Nothing could be stored either.
   }
@@ -81,7 +85,7 @@ export function sendUntilSaved(chapterId: string, title: string, send: () => Pro
         break;
       } catch (error) {
         const status = (error as { status?: number } | null)?.status ?? 0;
-        if (status === 404) { dropUnsent(chapterId); break; }
+        if (status === 404) { dropUnsent(chapterId); dropUnsent(chapterId, true); break; }
         if (status >= 400 && status < 500) { if (!entry.stopped) onRefused(error); break; }
         console.error('Failed to save chapter text on leave', error);
         if (entry.stopped) break;

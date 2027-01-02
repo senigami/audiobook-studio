@@ -154,7 +154,7 @@ describe('DirectorsConsole on a phone (M3)', () => {
     const user = userEvent.setup();
     const { rerender } = renderConsole();
     await user.click(screen.getByRole('button', { name: 'More' }));
-    await user.click(within(screen.getByRole('menu', { name: 'More' })).getByRole('menuitem', { name: 'Casting Call' }));
+    await user.click(within(screen.getByRole('menu', { name: 'More' })).getByRole('menuitem', { name: 'Script Supervisor' }));
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Coming soon');
 
     matchMedia.mockReturnValue(true);

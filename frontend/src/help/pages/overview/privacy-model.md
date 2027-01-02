@@ -24,7 +24,7 @@ The [Cloud Engines](engines/voxtral) page covers each one.
 
 ## Publishing a voice
 
-**Publishing a voice to Hugging Face uploads its sample audio and details.** It only happens when you choose it for that voice.
+**Publishing a voice to Hugging Face uploads its sample audio and details.** It only happens when you choose it for that voice, after Studio has shown you every file, where it is going, and whether the repo is public or private.
 
 ## No silent fallback
 

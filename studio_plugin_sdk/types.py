@@ -135,6 +135,38 @@ class VerificationResult:
     details: dict[str, Any] = field(default_factory=dict)
 
 
+ACCOUNT_USAGE_VERSION = 1
+
+
+@dataclass(frozen=True)
+class AccountUsage:
+    """How much of an account's allowance is spent (SDK 1.8, optional).
+
+    Returned by ``StudioTTSEngine.account_usage`` for an engine that declares the
+    ``account_usage`` feature. The host validates every field before showing it.
+
+    Attributes:
+        used: Units spent in the current period. Never negative.
+        limit: Units the period allows, or ``None`` when the plan has no cap.
+        unit: What is counted, in lowercase plain words (``"characters"``).
+        resets_at: Unix time the period resets, when the service says.
+        plan: The plan's name, when the service says.
+        fetched_at: Unix time the numbers were read. The host fills it when absent.
+        version: Shape version of this answer; ``ACCOUNT_USAGE_VERSION``.
+        period_starts_at: Unix time the current period began (SDK 1.9). Leave it
+            ``None`` unless the service says how long the period is.
+    """
+
+    used: int
+    limit: int | None = None
+    unit: str = "characters"
+    resets_at: float | None = None
+    plan: str | None = None
+    fetched_at: float | None = None
+    version: int = ACCOUNT_USAGE_VERSION
+    period_starts_at: float | None = None
+
+
 @dataclass(frozen=True)
 class SynthesisPlan:
     """A processing plan returned by a plugin hook to influence generation.

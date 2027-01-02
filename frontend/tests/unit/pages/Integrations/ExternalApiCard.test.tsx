@@ -174,7 +174,8 @@ describe('ExternalApiCard', () => {
         const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
         expect(url).toBe('/api/v1/tts/engines');
         expect(init.credentials).toBe('omit');
-        expect(init.headers).toBeUndefined();
+        // Only the marker that names this check in the recent requests list.
+        expect(init.headers).toEqual({ 'X-Studio-Status-Check': '1' });
       } finally {
         vi.unstubAllGlobals();
       }

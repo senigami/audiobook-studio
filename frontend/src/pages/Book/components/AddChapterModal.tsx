@@ -4,7 +4,7 @@ import { Trash2, Upload, X } from 'lucide-react';
 import { SegmentedControl } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/SegmentedControl';
 import { emitToast } from '@/utils/toast';
 import { api } from '@/api';
-import { CHAPTER_IMPORT_ACCEPT, CHAPTER_IMPORT_TYPES_LABEL, getChapterImportError, isPlainTextChapterImportFile, isSupportedChapterImportFile } from '@/pages/Book/lib/chapterImport';
+import { CHAPTER_IMPORT_ACCEPT, CHAPTER_IMPORT_TYPES_LABEL, CHAPTER_SHEET_IMPORT_ACCEPT, CHAPTER_SHEET_TYPES_LABEL, epubChapterFile, getChapterImportError, getChapterImportFileTitle, isEpubFile, isPlainTextChapterImportFile, isSupportedChapterImportFile } from '@/pages/Book/lib/chapterImport';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useDragDropHighlight } from '@/hooks/useDragDropHighlight';
 
@@ -16,6 +16,10 @@ interface StagedFile {
   words: number | null;
   /** The browser could not read the file; it is skipped like a wrong type. */
   unreadable?: boolean;
+  /** Shown in place of the file name: a chapter read from an EPUB shows its title. */
+  label?: string;
+  /** Why the file was skipped, when the server said. */
+  reason?: string;
 }
 
 const fileKey = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
@@ -126,11 +130,23 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
       const key = fileKey(f);
       if (seen.has(key)) continue;
       seen.add(key);
-      rows.push({ id: ++stagedId, file: f, supported: isSupportedChapterImportFile(f), words: null });
+      rows.push({ id: ++stagedId, file: f, supported: isSupportedChapterImportFile(f) || isEpubFile(f), words: null });
     }
     if (rows.length === 0) return;
     setStaged((prev) => [...prev, ...rows]);
-    rows.filter((r) => r.supported).forEach((r) => {
+    rows.filter((r) => r.supported && isEpubFile(r.file)).forEach((r) => {
+      // The book's row gives way to one row per chapter, in the book's order.
+      api.previewEpubImport(r.file).then(
+        ({ chapters }) => setStaged((prev) => prev.flatMap((x) => (x.id !== r.id ? [x] : chapters.map((chapter, order) => {
+          const chapterFile = epubChapterFile(chapter.title, chapter.text, order);
+          return { id: ++stagedId, file: chapterFile, supported: true, words: chapter.word_count, label: getChapterImportFileTitle(chapterFile) };
+        })))),
+        (error: unknown) => setStaged((prev) => prev.map((x) => (x.id === r.id
+          ? { ...x, words: 0, unreadable: true, reason: error instanceof Error && error.message ? error.message : undefined }
+          : x))),
+      );
+    });
+    rows.filter((r) => r.supported && !isEpubFile(r.file)).forEach((r) => {
       countFileWords(r.file).then(
         (words) => setStaged((prev) => prev.map((x) => (x.id === r.id ? { ...x, words } : x))),
         () => setStaged((prev) => prev.map((x) => (x.id === r.id ? { ...x, words: 0, unreadable: true } : x))),
@@ -217,7 +233,7 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
                 )}
                 {mode === 'upload' && onImportFiles && (
                   <div>
-                    <input type="file" ref={fileInputRef} multiple aria-label="Choose manuscript files" onChange={e => { stageFiles(e.target.files); e.target.value = ''; }} accept={CHAPTER_IMPORT_ACCEPT} style={{ display: 'none' }} />
+                    <input type="file" ref={fileInputRef} multiple aria-label="Choose manuscript files" onChange={e => { stageFiles(e.target.files); e.target.value = ''; }} accept={CHAPTER_SHEET_IMPORT_ACCEPT} style={{ display: 'none' }} />
                     <div
                       {...dragDropProps}
                       role="group"
@@ -227,23 +243,26 @@ export const AddChapterModal: React.FC<AddChapterModalProps> = ({ isOpen, onClos
                     >
                       <Upload size={18} aria-hidden="true" />
                       <div><strong>{isDragging ? 'Release to add' : 'Drop files here'}</strong></div>
-                      <div>{CHAPTER_IMPORT_TYPES_LABEL}, several at once</div>
+                      <div>{CHAPTER_SHEET_TYPES_LABEL}, several at once</div>
                       <button type="button" className="btn-ghost" onClick={() => fileInputRef.current?.click()}>or browse</button>
                     </div>
-                    <p style={{ margin: '0.5rem 0 0', fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>Each file becomes a chapter named after the file.</p>
+                    <p style={{ margin: '0.5rem 0 0', fontSize: 'var(--type-caption)', color: 'var(--text-muted)' }}>Each file becomes a chapter named after the file. An EPUB becomes one chapter for each entry in its contents list.</p>
                     {staged.length > 0 && (
                       <ul aria-label="Files to add" style={{ listStyle: 'none', margin: '0.75rem 0 0', padding: 0, maxHeight: '200px', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: '12px', background: 'var(--surface)' }}>
                         {staged.map((r, i) => (
                           <li key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.625rem 0.875rem', borderTop: i > 0 ? '1px solid var(--border)' : undefined }}>
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.file.name}</div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label ?? r.file.name}</div>
                               <div style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)' }}>
-                                {!r.supported ? `Use ${CHAPTER_IMPORT_TYPES_LABEL}` : r.unreadable ? "Couldn't read this file" : r.words === null ? 'Reading...' : `${r.words.toLocaleString()} ${r.words === 1 ? 'word' : 'words'}`}
+                                {!r.supported ? `Use ${CHAPTER_SHEET_TYPES_LABEL}` : r.unreadable ? (r.reason ?? "Couldn't read this file") : r.words === null ? 'Reading...' : `${r.words.toLocaleString()} ${r.words === 1 ? 'word' : 'words'}`}
                               </div>
                             </div>
                             <span style={{ ...capsuleBase, ...(!r.supported || r.unreadable ? capsuleStyles.unsupported : r.words === null ? capsuleStyles.reading : capsuleStyles.ready) }}>
                               {!r.supported ? 'Not supported' : r.unreadable ? 'Skipped' : r.words === null ? 'Reading...' : 'Ready'}
                             </span>
+                            <button type="button" className="workspace-toolbar__icon-btn" disabled={importBusy} onClick={() => setStaged((prev) => prev.filter((x) => x.id !== r.id))} aria-label={`Remove ${r.label ?? r.file.name}`}>
+                              <X size={14} aria-hidden="true" />
+                            </button>
                           </li>
                         ))}
                       </ul>

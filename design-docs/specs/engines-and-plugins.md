@@ -1,13 +1,14 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.22.2
-updated: 2026-12-31
+spec_version: 1.34.4
+updated: 2027-01-02
 status: active
 sources:
   - app/tts_server/server.py
   - app/tts_server/plugin_loader.py
   - app/engines/watchdog.py
+  - app/engines/tts_auth.py
   - app/engines/bridge.py
   - app/engines/test_metadata.py
   - app/engines/registry.py
@@ -19,6 +20,8 @@ sources:
   - app/engines/first_start.py
   - app/engines/engine_ids.py
   - app/api/routers/engines_registry.py
+  - app/api/routers/engines_usage.py
+  - app/tts_server/account_usage.py
   - app/engines/system_hardware.py
   - tts_engines/tts_xtts/plugin/core/plugin_storage.py
 ```
@@ -29,6 +32,22 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.34.4 | 2027-01-02 | **Refresh plugins answers 409 while an engine is being updated,** so the engine is never listed twice. |
+| 1.34.3 | 2027-01-02 | **Uninstalling also discards the update backup.** An old version an update could not delete is removed with the engine, so startup never puts it back. |
+| 1.34.2 | 2027-01-02 | **A version outside a requirement's range blocks updates only; plugin folders with read-only files delete.** At load it is a logged warning and the engine stays ready. Every plugin folder delete clears read-only flags. A backup that cannot be deleted no longer blocks the next update, and a backup without `manifest.json` is deleted, never put in place. |
+| 1.34.1 | 2027-01-02 | **A bad plugin folder is renamed away before it is deleted; a failed keyed call logs no vendor text.** Rollback and startup recovery move the new folder to a `.preview_<hex>` scratch name, put the backup in place, then delete. A linked backup is unlinked, never followed. Voice listing and `check_env` failures log the exception type, HTTP status and correlation id only. |
+| 1.34.0 | 2027-01-02 | **Safer plugin updates.** Any error after the engine is unlisted puts the old folder back, loaded and listed; a new install is marked unverified until it loads; updates honour the entry's `platforms`, requirement version specifiers and markers, and must hold the promised, newer version. |
+| 1.33.0 | 2027-01-01 | **Mac voices is in the official registry (#805).** `tts_macvoices` "Mac voices (Beta)", macOS only, `min_studio` 2.1.0, pinned to its 1.0.0 commit. `min_studio` on a shipped entry does not hide it; it keeps an older Studio that downloads the list from taking it. |
+| 1.32.0 | 2027-01-01 | **The allowance is also drawn as a bar (#806).** On the engine's row and in its settings: fill is the share used, the percentage is written beside it, and when the answer has both `period_starts_at` and a later `resets_at` a thin marker shows today's place in the period (no marker otherwise). The bar is a `meter` whose name carries the counts, reset date, period and low or used-up state; there is no bar when the plan has no limit. |
+| 1.31.0 | 2027-01-01 | **The TTS Server needs a token on every request (#808).** The watchdog makes one per spawn and passes it on stdin; see `security.md`, TTS Server Access Token. |
+| 1.30.0 | 2027-01-01 | **Account usage on the Engines page, and a plain "used up" failure (#806).** `GET /api/engines/{id}/usage` asks the TTS Server (`GET /engines/{id}/usage`), which asks an engine that declares the `account_usage` feature (plugin-contract 1.33.0, SDK 1.8). It answers `{engine_id, usage}`, where `usage` is the validated answer or null; 404 when the engine does not report usage; a failed lookup is 502 or 503 with the fixed message "Could not check the allowance." and nothing from the engine or the key. Studio keeps the answer for 60 seconds per engine; `?refresh=true` skips that, and saving the engine's settings or updating the plugin clears it. Nothing calls it in the background: the Engines page asks once per row that declares the feature (and is past `needs_setup`) and again on **Refresh**. The row and its open settings show one line: "2,500 of 10,000 characters used · resets 14 January"; under 10 percent left it is prefixed "Running low:" in the warning colour; with nothing left it reads "Your characters for this period are used up"; a failed lookup reads "Could not check your allowance." Engines without the feature show nothing. A render or preview that fails because the allowance is gone carries the code `quota_exceeded` (security.md 1.10.0). No route, queue code or UI names an engine. Not built: a warning before a cloud render whose text is longer than what is left (there is no confirmation step for a cloud render to put it in). |
+| 1.29.0 | 2027-01-01 | **A registry entry can say which systems it works on (#805).** Optional `platforms`: a non-empty list from `macos`, `windows`, `linux`, checked when the registry is read; without it the entry works everywhere. `GET /api/engines/registry` leaves out entries the computer running Studio cannot use. `registry_version` stays `"1.0"`; a system-specific entry must set `min_studio` to the first Studio that reads the field. See "Official registry file". Tests: `tests/engines/test_official_registry.py`. |
+| 1.28.0 | 2027-01-01 | **Logos for official registry entries (#484).** A registry entry may name a `logo`, a file Studio ships in `app/engines/registry_logos/`. A logo that fails its checks is dropped and the entry stays. New route `GET /api/engines/registry/{id}/logo`; `GET /api/engines/registry` adds `logo_url` to an entry that has one. The Engines page shows the plugin's own manifest logo first, then the registry logo, then the letter tile, always in an `img` tag. `registry_version` stays `"1.0"`: the field is optional and older Studios ignore it. See "Official registry file". Tests: `tests/engines/test_official_registry.py`, `frontend/tests/unit/pages/Engines/EngineLogoTile.test.tsx`. |
+| 1.27.0 | 2027-01-01 | **Plugin updates: no work starts on the engine during an update; a failed rollback is reported (#741).** `VoiceBridge.hold_for_update` makes the engine unavailable to new work before the job check and until the update ends. When the old version cannot be put back, the engine's slot is still released and the answer says so. Tests: `tests/tts_server/test_plugin_update_e2e.py`. |
+| 1.26.0 | 2027-01-01 | **What makes an engine's settings wait, and XTTS 1.0.3 (#802).** `engine_has_pending_work` (`app/domain/chapters/engine_usage.py`, behind the 409 on `PUT /api/engines/{id}/settings` and `GET /api/engines/{id}/busy`) no longer counts an M4B export (no engine reads anything) or a voice build, test or A/B render for a voice on another engine; a voice job whose engine cannot be named still counts for every engine. It now counts a long TTS API request for that engine, which has no queue row: the orchestrator lists it (`TaskOrchestrator.unfinished_tasks`). `tts_xtts` is 1.0.3: a line that comes out at a normal length clears that voice's slow mark, so retries for made-up words come back without a restart. The version bump means XTTS is checked again at first start. Tests: `tests/domain/test_engine_usage.py`, `tts_engines/tts_xtts/tests/test_made_up_speech.py`. |
+| 1.25.0 | 2027-01-01 | **Plugin updates (#741).** The Engines page lists installed plugins whose reviewed version is newer, with **Update** per row and **Update All**; "Available to add" rows show their version. New section "Plugin updates"; new TTS Server route `POST /plugins/update`; new Studio routes `GET /api/engines/updates`, `POST /api/engines/updates/check`, `POST /api/engines/{id}/update`. Registry entries may carry an optional `whats_new` text (additive, `registry_version` stays `"1.0"`). Tests: `tests/engines/test_plugin_updates.py`, `tests/tts_server/test_plugin_update_e2e.py`, `frontend/tests/unit/pages/Engines/PluginUpdates.test.tsx`. |
+| 1.24.0 | 2027-01-01 | **A failed first check can be dismissed (#764).** The "couldn't get ready" callout on the Engines page has **Leave it off** beside **Try again**. It sends `PUT /api/engines/{id}/settings` with `{"enabled": false}`, the same saved choice as the switch, so the callout goes away, stays away after a restart, and first start no longer checks that engine; switching it on later works as before. UI only, no route change. Tests: `frontend/tests/unit/pages/Engines/EnginesPanelFirstStart.test.tsx`, `tests/engines/test_first_start.py::test_leaving_a_failed_engine_off_hides_its_failed_check_across_restarts`. |
+| 1.23.0 | 2027-01-01 | **The engine test audio lives in plugin data (#647).** The SDK (1.7) writes `run_test` audio to `PLUGIN_DATA_DIR/<engine_id>/test_output.wav`, beside `last_test.json`, and leaves the plugin folder untouched. `POST /api/engines/{id}/test` and `GET /api/engines/{id}/test/audio` read it there (`app/engines/test_metadata.py`, `engine_test_audio_path`) and fall back to the plugin folder's `assets/test_output.wav` only when plugin data has none (an engine on an older SDK). Uninstall deletes it with `last_test.json`. Still to do outside this repo: ElevenLabs and Voxtral switch to `test_output_path()` and their registry pins move. |
 | 1.22.2 | 2026-12-31 | First start also checks an engine that is on but lost its verification (an update brings a new version), and leaves its switch alone. XTTS 1.0.2: a line of 120 characters or fewer that runs longer than `1.5 + characters / 10` seconds is said again, at most twice, keeping the first plausible or else the shortest take; a voice whose takes all run equally long is slow and is left alone (#790). |
 | 1.22.1  | 2026-12-31 | **Engine faults fixed for 2.0.1 (#676, #738, #739, #747, #779, #784).** `PUT /api/engines/{id}/settings` answers 409 while a verified engine still has lines to render (a change of `enabled` alone is let through), and passes the TTS Server's 4xx status and reason on. `GET /api/home` carries `system_info.engines_restarting`; the page keeps the last engine list while it is true, and once loaded backs its retries off from 1 to 30 seconds. A single-request render whose engine answers ok is failed when its audio file is missing or empty. A failed first check says "Voices can't speak yet" only when no other engine is on. |
 | 1.22.0 | 2026-12-31 | **Four more cloud engines in the official registry (#411 to #414).** `tts_fishaudio`, `tts_polly`, `tts_azurespeech` and `tts_googletts`, each pinned to a commit in its own `senigami/studio-tts-*` repo. All four carry "(Beta)" in their name, in the registry and in the manifest, until the owner has tested them with real accounts. No loader, contract or UI change. A synthesis setting must not be named `engine`: voice profiles store that field, and it overrides the setting. |
@@ -114,9 +133,11 @@ Ownership split — these boundaries MUST NOT bleed into each other:
 | POST | `/plugins/preview` | Inspect a staged plugin before confirming |
 | POST | `/plugins/preview_github` | Clone and inspect a GitHub plugin repository before confirming |
 | POST | `/plugins/confirm/{token}` | Promote staged plugin to active |
+| POST | `/plugins/update` | Replace an installed plugin with a pinned commit (`engine_id`, `git_url`, `commit`, `version`); see "Plugin updates" |
 | DELETE | `/plugins/staging/{token}` | Discard a staged import |
 | GET | `/engines/{id}/requirements` | List missing pip deps for an engine |
 | GET | `/engines/{id}/voices` | An engine's own voices (engines declaring `stock_voices`); 404 otherwise |
+| GET | `/engines/{id}/usage` | An engine's account usage (engines declaring `account_usage`), validated; 404 otherwise; 502 `usage_unavailable` when the lookup fails |
 | POST | `/tasks/{task_id}/cancel` | Cancel an in-flight synthesis task |
 
 ---
@@ -154,7 +175,7 @@ trusts it for production work.
    `PLUGIN_DATA_DIR/<engine_id>/state.json`. Status advances to `ready`.
    `run_test()` reads its reference voice from the plugin's own `assets/` folder, so
    verification never depends on a voice in the user's library. The SDK writes its output
-   to `assets/test_output.wav`, which each plugin's `.gitignore` keeps out of git.
+   to `PLUGIN_DATA_DIR/<engine_id>/test_output.wav`, never into the plugin folder.
    Studio records the latest test result in `PLUGIN_DATA_DIR/<engine_id>/last_test.json`,
    never in the plugin folder.
 4. **Verification invalidation:** a saved verification is also dropped at load when the
@@ -231,6 +252,8 @@ start Studio checks it in the background instead (#635, ADR-0016).
   the same engine version reads as `failed` while the engine is off and no user choice is stored.
   Each change sends one `system.events` message (live-events.md). No percent and no time are
   reported: neither is known.
+- **Leave it off:** beside Try again on the failed callout. It saves `enabled: false` through
+  the settings route, which records the user's choice (above), so the callout is not shown again.
 - **Try again:** `POST /api/engines/{id}/first-start/retry` starts the check again on its own
   thread and returns at once, with the engine already `checking`. It ignores the failed-check
   count; a user choice still wins. 404 for an engine first start does not own.
@@ -320,9 +343,21 @@ previous crash are deleted during boot before plugin discovery runs.
 **MUST NOT:** The staging directory path MUST NOT be exposed to the plugin's own code
 during the validation phase.
 
-Open GitHub topic search/browse and richer installed-plugin update/pull UX are post-v2
-unless explicitly promoted. They MUST NOT be treated as prerequisites for the release
-registry or pasted-URL install path.
+Open GitHub topic search/browse is post-v2 unless explicitly promoted. It MUST NOT be
+treated as a prerequisite for the release registry or pasted-URL install path.
+
+An `.update_backup_<folder>` directory left by an interrupted update is resolved before
+plugins load (and again in the same sweep): when the plugin folder has no `manifest.json`, or
+still carries the `.studio_unverified` marker (it never loaded), the backup is renamed back;
+otherwise the backup is deleted. A backup without a `manifest.json` is never swapped in, even when the
+plugin folder is gone; it is deleted as what a cut-short delete leaves.
+A backup that is a symlink is unlinked, and what it points at is left alone.
+
+Plugin, backup and scratch folders (update, install, startup recovery, uninstall) are all deleted by
+`plugin_staging.delete_tree`, which clears a read-only flag and retries (Windows refuses to delete git's
+read-only object files). It changes no permission outside the folder and follows no link. A backup is
+renamed to a `.preview_<hex>` scratch name before it is deleted, so one that cannot be deleted does not
+block the next update; startup sweeps it.
 
 ### Official registry file
 
@@ -333,6 +368,104 @@ whole file invalid; the route then answers 500 and a pasted official URL falls b
 the community install path (consent dialog, no pin). See the 1.7.0 changelog row for
 the entry fields and the pinned-staging behaviour.
 
+**Logos.** An entry may carry an optional `logo`: the name of an image in
+`app/engines/registry_logos/`, shipped with Studio. It is checked when the registry is
+read (`registry_logo_file`): a plain lower-case file name ending in `.svg` or `.png`,
+joined with `secure_join_flat`, an existing file inside that folder (a link that leaves
+it is refused), at most 64 KB. A value that fails any check is removed from the entry
+with a warning; the entry and the registry stay valid. This also covers a downloaded
+copy of the registry that names an image this Studio does not ship. The field is
+optional and unknown fields were always ignored, so `registry_version` stays `"1.0"`;
+raising it would make every released Studio refuse the downloaded list.
+
+**Platforms.** An entry may carry an optional `platforms`: a non-empty list naming the
+systems it works on, from the fixed set `macos`, `windows`, `linux`, with no name twice.
+Without the field the entry works on every system. Any other shape or name makes the
+registry invalid, with the entry named, like any other field error; a new system name
+therefore needs a Studio release that knows it before a list may use it.
+`entries_for_this_system` keeps the entries whose list names the system of the computer
+running Studio (`sys.platform`: `darwin` is `macos`, `win32` is `windows`, `linux` is
+`linux`; on any other system only entries without the field are kept). The server
+decides, never the browser: the server is what runs the engine. `GET
+/api/engines/registry` applies it, so "Available to add" never offers an engine that
+cannot work here. The pin lookup (`pinned_commit_for`), the logo route and the update
+list read the unfiltered registry: hiding an entry must not turn its repository into a
+community install, and an installed plugin still gets its updates. Nothing branches on
+an engine id. `registry_version` stays `"1.0"` for the same reason as for logos.
+Released Studios that do not read the field would show a system-specific entry
+everywhere, so such an entry sets `min_studio` to the first Studio that reads
+`platforms`; those Studios then leave it out of a downloaded list.
+
+`GET /api/engines/registry/{id}/logo` takes only a registry id, finds the file from the
+checked entry (never from the request) and sends it with a fixed content type,
+`X-Content-Type-Options: nosniff` and, for SVG,
+`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`. An unknown
+id, or an entry with no logo, answers 404. `GET /api/engines/registry` adds `logo_url`
+to each entry that kept its logo. The Engines page shows a logo only in an `img` tag,
+never as inline SVG, on a light tile in both themes: the installed plugin's own
+manifest logo first, then the registry logo, then the first letter of the name. This
+holds for "Available to add", the updates group and installed engines, and nothing
+branches on an engine id. The marks are trademarks of their owners and are listed in
+`THIRD_PARTY_NOTICES.md`; a vendor whose terms do not allow the use keeps the letter.
+
+### Plugin updates
+
+**Where a newer version comes from.** Only the reviewed registry. Studio downloads the
+released copy of `official_registry.json` from this project's repository (`main`
+branch, `app/engines/plugin_updates.py`, `REMOTE_REGISTRY_URL`) and stores it in app
+settings under `plugin_update_check` (record `version` 1: `attempted_at`, `checked_at`,
+`registry`, `failed`). The download passes the same checks as the shipped file (owned
+repository, exact commit) when it is stored and again each time it is read; a copy that
+fails is ignored. The list in force (`get_official_registry`) is the shipped file with
+an entry replaced when the downloaded one has a higher `version` and its `min_studio`,
+if any, is not above this Studio; reviewed engines the shipped file lacks are added. So
+a new install and an update get the same pinned commit.
+
+**When it downloads.** `POST /api/engines/updates/check` downloads when 24 hours have
+passed since the last attempt (a failed attempt counts), or at once with
+`{"force": true}` (Check now). The Engines page calls it once when it opens. Nothing
+downloads at import, at boot or on a timer, and `GET /api/engines/updates` never
+downloads. Both answer `{status_version: 1, updates: [{engine_id, name,
+installed_version, available_version, whats_new}], checked_at, last_check_failed}`;
+the check adds `downloaded`. Community plugins and bundled engines are never listed:
+a community plugin has no reviewed version, and bundled engines update with Studio.
+
+**Updating.** `POST /api/engines/{id}/update` first holds the engine
+(`VoiceBridge.hold_for_update`): until the request ends, `is_engine_enabled` is false
+for it, so a request to queue work on that engine is refused (409, "<Engine> is being
+updated. Try again when the update has finished."). Only then does it look at the
+jobs, so work that began earlier is seen and none can begin during the clone. It
+answers 404 when the engine has no
+update and 409 while any job is active, then calls the TTS Server's
+`POST /plugins/update` with the entry's `repo_url` and `commit`. The server refuses a
+bundled engine (403), an engine that is not installed (404), and any update while a
+synthesis is running (409). It stages the pinned commit exactly as an install does,
+refuses a checkout whose manifest names another engine (400), one whose version is not the
+promised `version` (sent with the request) or is not above the installed one (409), and one whose
+requirements are not already satisfied (409; environment markers and version specifiers count, and a
+requirements file that cannot be read refuses. At load a version outside its range is only a logged
+warning naming package, range and installed version): new packages are only installed through
+the reviewed install dialog, so such an update means uninstall and add again. It then
+shuts the old engine down, renames its folder to `.update_backup_<folder>`, renames the
+staged checkout into place and loads it. The staged folder carries `.studio_unverified`,
+removed once it has loaded, and the backup is deleted only after that. If the new version does not
+load, or anything else fails after the engine was unlisted, the new
+folder is renamed to a `.preview_<hex>` scratch name, the backup is renamed back, the scratch folder is
+deleted and the old version is loaded again (startup recovery uses the same order, so a process killed at
+any step leaves a folder the next start can load; that name is never loaded and is swept at startup)
+(500, "The update failed, so the version you had was put back."). If the backup
+cannot be renamed back or loaded, the engine's place in the list is still released and
+the answer is 500, "The update failed and the version you had could not be put back.
+Restart Studio; if the engine is still missing, add it again. Your settings and keys
+are kept." Startup puts an interrupted backup back. The Engines page offers an update only for an
+entry that can run on this computer (`platforms`). Settings, keys and
+voices live in `plugin_data/<id>/` and are not touched. The passed check is tied to
+the plugin version, so an updated engine is unverified; the page runs the check again
+for an engine that had passed.
+
+**MUST NOT:** An update MUST NOT install code from anywhere but the commit the
+registry in force pins, and MUST NOT run while a synthesis is running.
+
 ---
 
 ## Watchdog and server lifecycle
@@ -341,8 +474,8 @@ the entry fields and the pinned-staging behaviour.
 
 | Phase | Behaviour |
 |-------|-----------|
-| Spawn | Starts `tts_server.py` as a subprocess; waits for `READY:{port}` line on stdout |
-| Heartbeat | Polls `GET /ready` on a fixed interval; failure increments circuit-breaker counter |
+| Spawn | Starts `tts_server.py` as a subprocess with a new access token on stdin (`security.md`); waits for `READY:{port}` line on stdout |
+| Heartbeat | Polls `GET /ready` on a fixed interval, with the access token; failure increments circuit-breaker counter |
 | Restart | On failure, watchdog restarts the process after a back-off delay; circuit-breaker halts restart after a threshold |
 | First-spawn failure | The watchdog is registered before the first spawn, so a failed spawn is retried by the loop on the restart schedule and `stop_watchdog()` can still reach it |
 | Manual restart | `restart()` sets the loop's stop Event, waits for the old thread, then starts a fresh loop and server; the restart cannot be mistaken for "already running" |
@@ -404,7 +537,7 @@ permanent architectural constraint, not a temporary gap.
 ## Plugin SDK and import boundary
 
 `studio_plugin_sdk/` (repo root) is the real top-level SDK package
-(`SDK_VERSION = "1.6"`, ships `py.typed`): `types`, `engine` (StudioTTSEngine),
+(`SDK_VERSION = "1.8"`, ships `py.typed`): `types`, `engine` (StudioTTSEngine),
 `engine_adapter` (VoiceEngineAdapter Protocol + the four request helpers),
 `engine_models`, `engine_errors`, `context`, `plugin_utils`, `errors`, `text`,
 `proc`, `audio`, `_import_utils`.

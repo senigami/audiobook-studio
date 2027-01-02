@@ -39,7 +39,7 @@ class TestTtsClientHealth:
 
         captured = {}
 
-        def fake_get(url, timeout=None):
+        def fake_get(url, headers=None, timeout=None, trust_env=None):
             captured["url"] = url
             return mock_resp
 
@@ -135,7 +135,7 @@ class TestTtsClientSynthesize:
 
         captured = {}
 
-        def fake_post(url, json=None, timeout=None):
+        def fake_post(url, json=None, timeout=None, headers=None, trust_env=None):
             captured["url"] = url
             captured["json"] = json
             return mock_resp

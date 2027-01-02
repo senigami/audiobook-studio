@@ -1,5 +1,6 @@
 import { api } from '@/api';
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { RouteRedirect } from '@/app/RouteTransition';
 import { useEffect, useMemo, useState } from 'react';
 import { setBookIdentity } from '@/app/layout/bookIdentityStore';
 import { recordRecentBook } from '@/app/layout/recentBooks';
@@ -54,10 +55,10 @@ export function BookIndexRedirect() {
   const { bookId } = useParams<{ bookId: string }>();
 
   if (!bookId) {
-    return <Navigate to="/library" replace />;
+    return <RouteRedirect to="/library" replace />;
   }
 
-  return <Navigate to={`/book/${bookId}/${getLastStage(bookId)}`} replace />;
+  return <RouteRedirect to={`/book/${bookId}/${getLastStage(bookId)}`} replace />;
 }
 
 function StageContent({ stage }: { stage: BookStage }) {
@@ -218,7 +219,7 @@ function ChapterWorkspace({ bookId, chapterId }: { bookId: string; chapterId: st
             onRename={onRename}
           />
         )}
-        lexicon={<LexiconPanel projectId={bookId} />}
+        lexicon={<LexiconPanel projectId={bookId} series={project?.series} />}
         chapterTitle={chapterTitle}
         chapterId={chapterId}
         onRenameChapter={async (title) => {
@@ -294,7 +295,7 @@ export function BookLayout({
   }, [bookId, validStage]);
 
   if (!bookId) {
-    return <Navigate to="/library" replace />;
+    return <RouteRedirect to="/library" replace />;
   }
 
   // Chapter workspace route: /book/:bookId/chapter/:chapterId
@@ -304,9 +305,9 @@ export function BookLayout({
     // Renamed stages keep their old links working (`lexicon` -> `pronunciation`).
     const renamed = resolveLegacyStage(stage);
     if (renamed) {
-      return <Navigate to={{ pathname: `/book/${bookId}/${renamed}`, search: location.search }} replace />;
+      return <RouteRedirect to={{ pathname: `/book/${bookId}/${renamed}`, search: location.search }} replace />;
     }
-    return <Navigate to={`/book/${bookId}`} replace />;
+    return <RouteRedirect to={`/book/${bookId}`} replace />;
   }
 
   return (

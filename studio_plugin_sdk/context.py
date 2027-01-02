@@ -509,7 +509,11 @@ class StudioPluginContext:
     def update_segment(self, segment_id: str, **fields: Any) -> None:
         """Update one segment row."""
         from app.db.segments import update_segment  # noqa: PLC0415
-        update_segment(segment_id, **fields)
+        # A plugin is not a person: its writes never count as a speaker choice.
+        if "character_id" in fields or "speaker_profile_name" in fields:
+            update_segment(segment_id, record_choice=False, **fields)
+        else:
+            update_segment(segment_id, **fields)
 
     def update_segments_status_bulk(self, segment_ids: list[str], status: str) -> None:
         """Bulk status update for multiple segments."""
@@ -769,38 +773,6 @@ class StudioPluginContext:
         """
         from app.db.chapters import get_chapter_segments_counts  # noqa: PLC0415
         return get_chapter_segments_counts(chapter_id)
-
-    # ------------------------------------------------------------------
-    # Voice job delegation
-    # ------------------------------------------------------------------
-
-    def run_voice_job(self, job: JobSpec) -> JobResult:
-        """Delegate to the shared voice-build/test handler.
-
-        Wraps ``app.jobs.worker_voice.handle_voice_job``.  Plugin handlers
-        for voice_build / voice_test / voice_task kinds should call this
-        rather than importing the worker directly.
-        """
-        from app.jobs.worker_voice import handle_voice_job  # noqa: PLC0415
-        # handle_voice_job(jid, j, on_output, cancel_check) is the legacy sig.
-        # We expose a simplified facade; full wiring happens in S9.
-        def _noop_output(line: str) -> None:
-            self.log(line, job_id=job.id)
-
-        def _cancel_check() -> bool:
-            return self.is_cancelled(job.id)
-
-        raw = handle_voice_job(job.id, job.extra, _noop_output, _cancel_check)
-        if raw is None:
-            return JobResult(status="done")
-        if isinstance(raw, dict):
-            return JobResult(
-                status=raw.get("status", "done"),
-                error=raw.get("error"),
-                output_wav=raw.get("output_wav"),
-                output_mp3=raw.get("output_mp3"),
-            )
-        return JobResult(status="done")
 
     def resolve_voice_preview_inputs(
         self,

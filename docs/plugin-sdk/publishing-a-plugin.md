@@ -48,7 +48,7 @@ Studio checks the manifest on every install and every load, before any plugin co
 | `display_name` | The name people see in Studio. |
 | `entry_class` | `module:ClassName`, such as `interface:MyEngine`. |
 | `capabilities` | A list that includes `"synthesis"`. You can add `"preview"` and `"voice_cloning"`. |
-| `sdk_version` | Same major version as the Studio plugin SDK, and a minor version no newer than it. The template uses `"1.0"`. |
+| `sdk_version` | Same major version as the Studio plugin SDK, and a minor version no newer than it. The template uses `"1.7"`. |
 | `contract_version`, `settings_schema_version`, `event_envelope_version` | Each `"1.0"`. |
 
 **Worth adding**

@@ -35,13 +35,19 @@ end-to-end async job that also triggers the build).
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
+import shutil
+import tempfile
+import traceback
+import zipfile
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 
 from .voices_helpers import (
     _new_voice_profile_dir,
@@ -51,7 +57,8 @@ from .voices_helpers import (
 )
 from ...core.config import TRANSIENT_DIR
 from ...db.speakers import sync_speakers_from_profiles
-from ...db.state import get_settings
+from ...db.queue import TERMINAL_QUEUE_STATUSES
+from ...db.state import get_jobs, get_settings
 from ...domain.voices.huggingface import (
     HFConsentDecision,
     HFHubClient,
@@ -67,7 +74,14 @@ from ...domain.voices.huggingface import (
     utc_now_iso,
     validate_hub_id,
 )
-from ...domain.voices.metadata import find_voice_dir_by_id, update_voice_metadata
+from ...domain.voices.manifest import load_voice_manifest
+from ...domain.voices.hub_provenance import (
+    HUB_PROVENANCE_VERSION,
+    hub_record,
+    publish_license,
+    record_publication,
+)
+from ...domain.voices.metadata import find_voice_dir_by_id, get_voice_metadata, update_voice_metadata
 from ...utils.pathing import contained_path, safe_basename
 
 logger = logging.getLogger(__name__)
@@ -99,6 +113,24 @@ def _token_from_settings() -> HFToken | None:
     return HFToken(value=raw) if raw else None
 
 
+def _scrub(text: str) -> str:
+    """Take the access token out of text that is about to be logged or returned."""
+    token = _token_from_settings()
+    return text.replace(token.value, "***") if token else text
+
+
+def _log_hub_failure(message: str) -> None:
+    # Not logger.exception: an HTTP error can quote the Authorization header.
+    logger.error("%s\n%s", _scrub(message), _scrub(traceback.format_exc()))
+
+
+def _require_hub_id(hub_id: str) -> None:
+    try:
+        validate_hub_id(hub_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=_scrub(str(exc)))
+
+
 def _card_to_dict(card: HFVoiceCardMetadata) -> dict[str, Any]:
     return {
         "hub_id": card.hub_id,
@@ -122,14 +154,15 @@ def _card_to_dict(card: HFVoiceCardMetadata) -> dict[str, Any]:
 def search_hub_voices(q: str | None = Query(default=None, description="Free-text search query")):
     """Search the Hub for voices tagged ``audiobook-studio-voice``. Public, no token required."""
     try:
-        results = search_voices(_client(), query=q)
+        results, has_more = search_voices(_client(), query=q)
     except Exception:
-        logger.exception("Hugging Face search failed")
+        _log_hub_failure("Hugging Face search failed")
         raise HTTPException(status_code=502, detail="Hugging Face search failed.")
-    return [
-        {"hub_id": r.hub_id, "author": r.author, "tags": r.tags, "likes": r.likes}
-        for r in results
-    ]
+    return {
+        "version": 1,
+        "results": [{"hub_id": r.hub_id, "author": r.author, "tags": r.tags, "likes": r.likes} for r in results],
+        "has_more": has_more,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -140,15 +173,12 @@ def search_hub_voices(q: str | None = Query(default=None, description="Free-text
 @router.get("/inspect")
 def inspect_hub_voice(hub_id: str = Query(...), revision: str | None = Query(default=None)):
     """Fetch and parse a single Hub card (license, languages, description, sample URL)."""
-    try:
-        validate_hub_id(hub_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+    _require_hub_id(hub_id)
 
     try:
         card = inspect_card(_client(), hub_id, revision=revision)
     except Exception:
-        logger.exception("Hugging Face card inspection failed for %s", hub_id)
+        _log_hub_failure(f"Hugging Face card inspection failed for {hub_id}")
         raise HTTPException(status_code=502, detail="Failed to fetch the Hugging Face voice card.")
     return _card_to_dict(card)
 
@@ -179,10 +209,7 @@ def import_hub_voice(body: ImportRequestModel):
     for why that is a separate, existing endpoint
     (``POST /api/speaker-profiles/{name}/build``).
     """
-    try:
-        validate_hub_id(body.hub_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+    _require_hub_id(body.hub_id)
 
     consent_decision: HFConsentDecision = check_consent(user_confirmed=body.consent)
     if not consent_decision.granted:
@@ -192,14 +219,15 @@ def import_hub_voice(body: ImportRequestModel):
     try:
         card = inspect_card(client, body.hub_id, revision=body.revision)
     except Exception:
-        logger.exception("Hugging Face card inspection failed for %s", body.hub_id)
+        _log_hub_failure(f"Hugging Face card inspection failed for {body.hub_id}")
         raise HTTPException(status_code=502, detail="Failed to fetch the Hugging Face voice card.")
 
     token = _token_from_settings()
     try:
-        downloaded_files = download_voice_files(client, body.hub_id, revision=body.revision, token=token)
+        # card.revision, so the files come from the exact commit that gets recorded.
+        downloaded_files = download_voice_files(client, body.hub_id, revision=card.revision, token=token)
     except Exception:
-        logger.exception("Hugging Face download failed for %s", body.hub_id)
+        _log_hub_failure(f"Hugging Face download failed for {body.hub_id}")
         raise HTTPException(status_code=502, detail="Failed to download voice files from Hugging Face.")
 
     if not downloaded_files:
@@ -252,6 +280,10 @@ def import_hub_voice(body: ImportRequestModel):
         "author": card.author or body.hub_id.split("/", 1)[0],
         "consent_ack": True,
         "created_at": utc_now_iso(),
+        "hub": {
+            "version": HUB_PROVENANCE_VERSION,
+            "imported": hub_record(body.hub_id, card.revision, card.license),
+        },
     }
 
     try:
@@ -338,6 +370,15 @@ def _publish_profile_name(voice_name: str, variant_dir: Path) -> str:
     return voice_name if variant_dir.name == "Default" else f"{voice_name} - {variant_dir.name}"
 
 
+def _sample_job_in_progress(profile_name: str) -> str | None:
+    """The job already making this profile's sample. The dialog checks every few
+    seconds, and a second job could be a paid cloud call for the same sample."""
+    for job in get_jobs().values():
+        if job.kind == "voice_test" and job.speaker_profile == profile_name and job.status not in TERMINAL_QUEUE_STATUSES:
+            return job.id
+    return None
+
+
 @router.post("/export")
 def export_hub_voice(body: ExportRequestModel, background_tasks: BackgroundTasks):
     """Export an installed voice as a portable ``.asvoice.zip`` for manual upload."""
@@ -347,9 +388,12 @@ def export_hub_voice(body: ExportRequestModel, background_tasks: BackgroundTasks
         raise HTTPException(status_code=404, detail=f"Voice not found: {body.voice_id!r}")
 
     from ...domain.voices.bundles import MODEL_ASSET_NAMES
-    from ...domain.voices.manifest import load_variant_manifest, load_voice_manifest
+    from ...domain.voices.manifest import load_variant_manifest
 
     manifest = load_voice_manifest(voice_dir)
+    license_id = publish_license(manifest)
+    if license_id:
+        manifest = {**manifest, "license": license_id}
 
     # The sample and any engine asset MUST come from the same variant (the
     # owner's explicit requirement) -- resolve one variant and read both
@@ -380,12 +424,15 @@ def export_hub_voice(body: ExportRequestModel, background_tasks: BackgroundTasks
             # job completes; the frontend surfaces this as a
             # "generating..." state rather than a bare error.
             profile_name = _publish_profile_name(voice_dir.name, variant_dir)
-            gen = submit_sample_test_job(profile_name, background_tasks)
-            if not gen["ok"]:
-                raise HTTPException(status_code=gen["status_code"], detail=gen["message"])
+            job_id = _sample_job_in_progress(profile_name)
+            if job_id is None:
+                gen = submit_sample_test_job(profile_name, background_tasks)
+                if not gen["ok"]:
+                    raise HTTPException(status_code=gen["status_code"], detail=gen["message"])
+                job_id = gen["job_id"]
             return {
                 "status": "generating",
-                "job_id": gen["job_id"],
+                "job_id": job_id,
                 "message": "No sample exists yet for this voice -- generating one now. Try publishing again once it completes.",
             }
 
@@ -438,19 +485,26 @@ def export_hub_voice(body: ExportRequestModel, background_tasks: BackgroundTasks
 # ---------------------------------------------------------------------------
 
 
-class UploadRequestModel(BaseModel):
+class PreviewRequestModel(BaseModel):
     voice_id: str
     hub_id: str
+
+
+class UploadRequestModel(PreviewRequestModel):
     extra_tags: list[str] = []
+    # Strict: only a real JSON true counts as the user confirming.
+    consent: StrictBool = False
+    # The preview the user confirmed; a different bundle is refused.
+    preview_id: str = ""
+    # Used only when the repo is new.
+    private: StrictBool = True
 
 
-@router.post("/upload")
-def upload_hub_voice(body: UploadRequestModel, background_tasks: BackgroundTasks):
-    """Publish an installed voice's exported bundle files to a Hugging Face repo."""
-    try:
-        validate_hub_id(body.hub_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+_CHANGED = "The voice or the repo changed since you reviewed it. Check what will be sent again."
+
+
+def _publish_target(body: PreviewRequestModel) -> tuple[HFToken, Path]:
+    _require_hub_id(body.hub_id)
 
     token = _token_from_settings()
     if token is None:
@@ -459,44 +513,112 @@ def upload_hub_voice(body: UploadRequestModel, background_tasks: BackgroundTasks
             detail="No Hugging Face access token is configured. Add one in Settings to publish voices.",
         )
 
-    voices_dir = get_voices_dir()
-    voice_dir = find_voice_dir_by_id(voices_dir, body.voice_id)
+    voice_dir = find_voice_dir_by_id(get_voices_dir(), body.voice_id)
     if voice_dir is None:
         raise HTTPException(status_code=404, detail=f"Voice not found: {body.voice_id!r}")
+    return token, voice_dir
+
+
+def _extract_bundle(bundle_path: Path) -> tuple[Path, list[str]]:
+    """Unpack the bundle into a folder of its own; return it and its file names.
+
+    A fresh folder each time, so what is checked is exactly what is sent and a
+    file removed from the voice never rides along. The caller removes it.
+    """
+    root = contained_path(TRANSIENT_DIR, "hf_uploads")
+    root.mkdir(parents=True, exist_ok=True)
+    extract_dir = Path(tempfile.mkdtemp(dir=root))
+    with zipfile.ZipFile(bundle_path) as zf:
+        zf.extractall(extract_dir)
+        return extract_dir, sorted(zf.namelist())
+
+
+def _preview_id(hub_id: str, visibility: str, folder: Path, files: list[str]) -> str:
+    """Fingerprint of everything the confirmation step describes."""
+    shown = [hub_id, visibility, [[name, hashlib.sha256((folder / name).read_bytes()).hexdigest()] for name in files]]
+    return hashlib.sha256(json.dumps(shown).encode("utf-8")).hexdigest()
+
+
+def _repo_visibility(hub_id: str, token: HFToken) -> str:
+    try:
+        return _client().get_repo_visibility(hub_id, token=token) or "new"
+    except Exception:
+        _log_hub_failure(f"Hugging Face repo lookup failed for {hub_id}")
+        raise HTTPException(status_code=502, detail="Could not check the repo on Hugging Face.")
+
+
+# ---------------------------------------------------------------------------
+# POST /api/voices/huggingface/upload/preview
+# ---------------------------------------------------------------------------
+
+
+@router.post("/upload/preview")
+def preview_hub_upload(body: PreviewRequestModel, background_tasks: BackgroundTasks):
+    """What publishing would send and where, for the consent dialog. Uploads nothing."""
+    token, _ = _publish_target(body)
 
     export_result = export_hub_voice(ExportRequestModel(voice_id=body.voice_id), background_tasks)
     if export_result.get("status") == "generating":
-        # A sample generation job was just kicked off (no sample existed
-        # yet for the variant being published) -- propagate the same
-        # "generating" signal instead of trying to upload a bundle that
-        # doesn't exist yet.
         return export_result
-    bundle_path = Path(export_result["bundle_path"])
-
-    import zipfile
-
-    extract_dir = contained_path(TRANSIENT_DIR, "hf_uploads", safe_basename(body.voice_id))
-    # Wipe any previous publish's extraction for this voice: the dir is
-    # keyed by voice_id and reused, so without this a file that existed in
-    # publish N but was removed from the voice before publish N+1 (e.g. a
-    # deleted latent.pth) would silently ride along to the Hub again.
-    import shutil
-
-    shutil.rmtree(extract_dir, ignore_errors=True)
-    extract_dir.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(bundle_path) as zf:
-        zf.extractall(extract_dir)
-
+    extract_dir, files = _extract_bundle(Path(export_result["bundle_path"]))
     try:
-        commit_id = upload_voice_to_hub(
-            _client(),
-            body.hub_id,
-            extract_dir,
-            extra_tags=body.extra_tags,
-            token=token,
-        )
-    except Exception:
-        logger.exception("Hugging Face upload failed for %s", body.hub_id)
-        raise HTTPException(status_code=502, detail="Failed to upload voice to Hugging Face.")
+        visibility = _repo_visibility(body.hub_id, token)
+        sample = extract_dir / "samples" / "preview.mp3"
+        return {
+            "version": 1,
+            "status": "ready",
+            "repo_id": body.hub_id,
+            "visibility": visibility,
+            "files": files,
+            "sample_included": sample.is_file() and sample.stat().st_size > 0,
+            "preview_id": _preview_id(body.hub_id, visibility, extract_dir, files),
+        }
+    finally:
+        shutil.rmtree(extract_dir, ignore_errors=True)
 
-    return {"status": "ok", "hub_id": body.hub_id, "commit_id": commit_id}
+
+# ---------------------------------------------------------------------------
+# POST /api/voices/huggingface/upload
+# ---------------------------------------------------------------------------
+
+
+@router.post("/upload")
+def upload_hub_voice(body: UploadRequestModel, background_tasks: BackgroundTasks):
+    """Publish an installed voice's exported bundle files to a Hugging Face repo."""
+    if body.consent is not True:
+        raise HTTPException(status_code=422, detail="Confirm what will be uploaded before publishing.")
+    token, voice_dir = _publish_target(body)
+
+    export_result = export_hub_voice(ExportRequestModel(voice_id=body.voice_id), background_tasks)
+    if export_result.get("status") == "generating":
+        # No sample existed yet and a job was just started: there is no bundle to upload.
+        return export_result
+    extract_dir, files = _extract_bundle(Path(export_result["bundle_path"]))
+    try:
+        visibility = _repo_visibility(body.hub_id, token)
+        if _preview_id(body.hub_id, visibility, extract_dir, files) != body.preview_id:
+            raise HTTPException(status_code=409, detail=_CHANGED)
+        try:
+            commit_id = upload_voice_to_hub(
+                _client(),
+                body.hub_id,
+                extract_dir,
+                extra_tags=body.extra_tags,
+                token=token,
+                private=body.private,
+            )
+        except Exception:
+            _log_hub_failure(f"Hugging Face upload failed for {body.hub_id}")
+            raise HTTPException(status_code=502, detail="Failed to upload voice to Hugging Face.")
+    finally:
+        shutil.rmtree(extract_dir, ignore_errors=True)
+
+    license_id = publish_license(load_voice_manifest(voice_dir))
+    saved = record_publication(voice_dir, hub_record(body.hub_id, commit_id, license_id))
+    return {
+        "status": "ok",
+        "hub_id": body.hub_id,
+        "commit_id": commit_id,
+        "provenance_saved": saved,
+        "metadata": get_voice_metadata(get_voices_dir(), body.voice_id),
+    }

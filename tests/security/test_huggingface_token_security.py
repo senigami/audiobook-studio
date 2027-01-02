@@ -99,3 +99,45 @@ class TestSettingsEndpointRedaction:
 
         from app.db.state import get_settings
         assert get_settings().get("huggingface_token") == "new-hf-token"
+
+
+class _LeakyHub:
+    """A Hub client whose every failure quotes the credential, as an HTTP error can."""
+
+    def __getattr__(self, name):
+        def _fail(*args, **kwargs):
+            raise RuntimeError(f"401 for url; Authorization: Bearer {FAKE_TOKEN}")
+
+        return _fail
+
+
+FAKE_TOKEN = "hf_FAKEfakeFAKEfake0123456789"
+
+
+class TestTokenNeverLeaks:
+    @pytest.mark.parametrize(("method", "url", "kwargs"), [
+        ("get", "/api/voices/huggingface/search", {}),
+        ("get", "/api/voices/huggingface/inspect", {"params": {"hub_id": "a/b"}}),
+        ("post", "/api/voices/huggingface/import", {"json": {"hub_id": "a/b", "consent": True}}),
+        ("post", "/api/voices/huggingface/upload/preview", {"json": {"hub_id": "a/b", "voice_id": "v"}}),
+        ("post", "/api/voices/huggingface/upload", {"json": {"hub_id": "a/b", "voice_id": "v", "consent": True}}),
+        # Pasted into the repo field by mistake: the refusal must not repeat it.
+        ("get", "/api/voices/huggingface/inspect", {"params": {"hub_id": FAKE_TOKEN}}),
+        ("post", "/api/voices/huggingface/upload", {"json": {"hub_id": FAKE_TOKEN, "voice_id": "v", "consent": True}}),
+    ])
+    def test_no_response_or_log_line_contains_the_token(self, client, monkeypatch, tmp_path, caplog, method, url, kwargs):
+        from pathlib import Path
+
+        from app.api.routers import voices_huggingface
+
+        _set_hf_token(FAKE_TOKEN)
+        monkeypatch.setattr(voices_huggingface, "_client", _LeakyHub)
+        monkeypatch.setattr(voices_huggingface, "find_voice_dir_by_id", lambda *_: Path(tmp_path))
+        monkeypatch.setattr(voices_huggingface, "export_hub_voice", lambda *_: {"bundle_path": str(tmp_path / "v.zip")})
+        monkeypatch.setattr(voices_huggingface, "_extract_bundle", lambda *_: (tmp_path, []))
+
+        resp = getattr(client, method)(url, **kwargs)
+
+        assert resp.status_code >= 400
+        assert FAKE_TOKEN not in resp.text
+        assert FAKE_TOKEN not in caplog.text

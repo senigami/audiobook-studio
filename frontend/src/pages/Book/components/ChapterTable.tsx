@@ -11,6 +11,8 @@ import { deriveChapterLifecycle, type ChapterLifecycle } from '@/pages/Book/lib/
 import { buildChapterAudioUrl } from '@/pages/Book/lib/chapterAudioUrl';
 import { pickRelevantJob, isChapterScopedJob, isMainQueueSegmentItem } from '@/utils/jobSelection';
 import { isPendingJobStatus } from '@/utils/jobStatus';
+import { AcxStatusCapsule } from '@/pages/Book/components/AcxStatusCapsule';
+import { useDevMode } from '@/utils/devMode';
 import type { Chapter, Job } from '@/types';
 
 const LARGE_CHAPTER_CHAR_THRESHOLD = 50_000;
@@ -87,6 +89,13 @@ const CAPSULES: Partial<Record<ChapterLifecycle, { label: string; tone: string }
   Error: { label: 'Error', tone: 'error' },
 };
 
+/** The queue row's words for a job in progress. */
+const BAR_LABELS: Record<string, string> = {
+  running: 'Processing...',
+  preparing: 'Preparing...',
+  finalizing: 'Finalizing...',
+};
+
 function formatLength(seconds: number): string {
   const total = Math.round(seconds);
   const hours = Math.floor(total / 3600);
@@ -154,6 +163,7 @@ export function ChapterTable({
   onOpenChapter,
 }: ChapterTableProps) {
   const playerBus = usePlayerBus();
+  const devMode = useDevMode();
   const [confirmState, setConfirmState] = useState<ConfirmState>({ kind: 'none' });
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const menuRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -211,6 +221,11 @@ export function ChapterTable({
           // Only stands in for "Not rendered"; data that says more wins.
           const standIn = !CAPSULES[lifecycle] && justRendered.has(chapter.id);
           const capsule = standIn ? CAPSULES.Rendered : CAPSULES[lifecycle];
+          // The ring reads "All segments rendered. Ready to stitch final audio." in this state.
+          const linesReady = !capsule && chapter.audio_status !== 'processing' && !chapter.has_m4a
+            && (chapter.total_segments_count ?? 0) > 0
+            && (chapter.done_segments_count ?? 0) >= (chapter.total_segments_count ?? 0);
+          const plainStatus = linesReady ? 'Ready to stitch' : 'Not rendered';
           const subtitleId = `chapter-subtitle-${chapter.id}`;
           // A row that opens its chapter leaves nothing selected behind.
           const selected = !onOpenChapter && selectedChapterId === chapter.id;
@@ -293,7 +308,7 @@ export function ChapterTable({
                   {/* Phone width hides the capsule, so the subtitle says it instead. */}
                   {!activeJob && (
                     <span className={`chapter-table__subtitle-status${capsule ? ` chapter-table__subtitle-status--${capsule.tone}` : ''}`}>
-                      {` · ${capsule?.label ?? 'Not rendered'}`}
+                      {` · ${capsule?.label ?? plainStatus}`}
                     </span>
                   )}
                 </span>
@@ -309,7 +324,8 @@ export function ChapterTable({
                       startedAt={activeJob.started_at}
                       etaSeconds={activeJob.eta_seconds}
                       etaBasis={activeJob.eta_basis ?? (activeJob.eta_seconds != null ? 'remaining_from_update' : undefined)}
-                      updatedAt={activeJob.updated_at}
+                      // A queue frame dates only its estimate (#807).
+                      updatedAt={Math.max(activeJob.updated_at ?? 0, activeJob.eta_updated_at ?? 0) || undefined}
                       persistenceKey={activeJob.id}
                       status={displayStatus}
                       state={
@@ -321,7 +337,7 @@ export function ChapterTable({
                               ? (liveRenderBlockIsActive ? 'running' : 'processing')
                               : (displayStatus === 'error' ? 'failed' : displayStatus as any)
                       }
-                      label={displayStatus}
+                      label={BAR_LABELS[displayStatus ?? ''] ?? displayStatus}
                       // The bar's own right-hand text already says Queued; a second word is noise.
                       showLabel={!isPendingJobStatus(activeJob.status)}
                       predictive={true}
@@ -346,8 +362,10 @@ export function ChapterTable({
                   {capsule ? (
                     <span className={`chapter-table__capsule chapter-table__capsule--${capsule.tone}`}>{capsule.label}</span>
                   ) : (
-                    <span className="chapter-table__capsule">Not rendered</span>
+                    <span className="chapter-table__capsule">{plainStatus}</span>
                   )}
+                  {/* Shown in dev mode only until the Contents design is reviewed. */}
+                  {devMode && hasChapterAudio && <AcxStatusCapsule chapter={chapter} />}
                     {/* RST-2: play/pause affordance — only when audio exists and no job running. */}
                     {hasChapterAudio && audioUrl ? (
                       <button
@@ -389,6 +407,13 @@ export function ChapterTable({
                       items={[
                         { label: 'Rename', icon: Pencil, onClick: () => setRenamingId(chapter.id) },
                         ...(activeJob ? [] : [
+                        // Text changed since the render: only the changed lines need audio.
+                        ...(lifecycle === 'Stale' && (chapter.done_segments_count ?? 0) > 0 ? [{
+                          label: 'Render changes',
+                          icon: Play,
+                          disabled: !anyEnginesEnabled,
+                          onClick: () => onQueueChapter(chapter),
+                        }] : []),
                         {
                           label: 'Render chapter',
                           icon: RefreshCw,

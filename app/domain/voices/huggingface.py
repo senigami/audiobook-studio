@@ -86,6 +86,9 @@ DOWNLOAD_FILE_EXTENSIONS = frozenset({".wav", ".mp3", ".flac", ".ogg", ".json"})
 # ``download_files`` docstring for what remains unaddressed.
 MAX_DOWNLOAD_FILES = 20
 
+# How many search results one request returns.
+MAX_SEARCH_RESULTS = 50
+
 # A Hugging Face Hub repo id is "namespace/repo-name". Both segments are
 # restricted to alphanumerics, hyphen, underscore, and dot — strict enough to
 # rule out path-traversal segments ("..", "/"), URL-scheme smuggling, and
@@ -215,8 +218,14 @@ class HFHubClientProtocol(Protocol):
     boundary).
     """
 
-    def search_models(self, *, tag: str, query: Optional[str] = None) -> list[dict[str, Any]]:
-        """Return raw card dicts for models tagged with ``tag`` (optionally filtered by ``query``)."""
+    def search_models(
+        self, *, tag: str, query: Optional[str] = None, limit: Optional[int] = None
+    ) -> list[dict[str, Any]]:
+        """Return up to ``limit`` raw card dicts for models tagged ``tag`` (optionally filtered by ``query``)."""
+        ...
+
+    def get_repo_visibility(self, hub_id: str, *, token: HFToken) -> Optional[str]:
+        """``"public"`` or ``"private"``, or None when there is no such repo to see."""
         ...
 
     def get_model_card(self, hub_id: str, *, revision: Optional[str] = None) -> dict[str, Any]:
@@ -236,6 +245,7 @@ class HFHubClientProtocol(Protocol):
         *,
         tags: list[str],
         token: HFToken,
+        private: bool,
     ) -> str:
         """Push every file under ``folder_path`` to ``hub_id`` in one atomic commit,
         preserving the folder's relative directory structure, returning the
@@ -271,8 +281,10 @@ class HFHubClient:
 
         self._api = HfApi()
 
-    def search_models(self, *, tag: str, query: Optional[str] = None) -> list[dict[str, Any]]:
-        models = self._api.list_models(filter=tag, search=query)
+    def search_models(
+        self, *, tag: str, query: Optional[str] = None, limit: Optional[int] = None
+    ) -> list[dict[str, Any]]:
+        models = self._api.list_models(filter=tag, search=query, limit=limit)
         results: list[dict[str, Any]] = []
         for model in models:
             results.append(
@@ -284,6 +296,16 @@ class HFHubClient:
                 }
             )
         return results
+
+    def get_repo_visibility(self, hub_id: str, *, token: HFToken) -> Optional[str]:
+        validate_hub_id(hub_id)
+        from huggingface_hub.errors import RepositoryNotFoundError  # noqa: PLC0415
+
+        try:
+            info = self._api.repo_info(hub_id, repo_type="model", token=_hf_token_value(token))
+        except RepositoryNotFoundError:
+            return None
+        return "private" if info.private else "public"
 
     def get_model_card(self, hub_id: str, *, revision: Optional[str] = None) -> dict[str, Any]:
         validate_hub_id(hub_id)
@@ -410,13 +432,16 @@ class HFHubClient:
         *,
         tags: list[str],
         token: HFToken,
+        private: bool,
     ) -> str:
         validate_hub_id(hub_id)
         raw_token = _hf_token_value(token)
         if not raw_token:
             raise ValueError("upload_files requires a non-empty HF token")
 
-        self._api.create_repo(hub_id, repo_type="model", token=raw_token, exist_ok=True)
+        # Always stated, so a new repo is what the dialog says, whatever the account default.
+        # An existing repo keeps its visibility.
+        self._api.create_repo(hub_id, repo_type="model", token=raw_token, private=private, exist_ok=True)
 
         commit_info = self._api.upload_folder(
             folder_path=str(folder_path),
@@ -435,25 +460,32 @@ class HFHubClient:
 # ---------------------------------------------------------------------------
 
 
+def _author_of(hub_id: str) -> str:
+    # The Hub no longer sends an author, and the namespace is the author.
+    return hub_id.split("/", 1)[0]
+
+
 def search_voices(
     client: HFHubClientProtocol,
     *,
     query: Optional[str] = None,
-) -> list[HFSearchResult]:
+) -> tuple[list[HFSearchResult], bool]:
     """Search the Hub for voice cards tagged ``audiobook-studio-voice``.
 
-    Public, read-only; no token required.
+    Public, read-only; no token required. Returns at most ``MAX_SEARCH_RESULTS``
+    results, and whether more matched.
     """
-    raw_results = client.search_models(tag=HF_VOICE_TAG, query=query)
-    return [
+    raw_results = client.search_models(tag=HF_VOICE_TAG, query=query, limit=MAX_SEARCH_RESULTS + 1)
+    results = [
         HFSearchResult(
             hub_id=r["id"],
-            author=r.get("author"),
+            author=_author_of(r["id"]),
             tags=list(r.get("tags") or []),
             likes=int(r.get("likes") or 0),
         )
-        for r in raw_results
+        for r in raw_results[:MAX_SEARCH_RESULTS]
     ]
+    return results, len(raw_results) > MAX_SEARCH_RESULTS
 
 
 # ---------------------------------------------------------------------------
@@ -490,7 +522,7 @@ def inspect_card(
         is_restrictive_license=_is_restrictive_license(license_id),
         languages=list(card.get("languages") or []),
         tags=list(card.get("tags") or []),
-        author=card.get("author"),
+        author=_author_of(hub_id),
         description=card.get("description"),
         sample_url=card.get("sample_url"),
     )
@@ -687,6 +719,7 @@ def upload_voice_to_hub(
     *,
     extra_tags: Optional[list[str]] = None,
     token: HFToken,
+    private: bool = True,
 ) -> str:
     """Push a voice bundle folder to ``hub_id``, auto-setting the anchor tag + ``as-*`` tags.
 
@@ -697,7 +730,7 @@ def upload_voice_to_hub(
     """
     tags = [HF_VOICE_TAG, *(extra_tags or [])]
     logger.info("Uploading voice bundle to Hub repo %s (folder: %s)", hub_id, folder_path)
-    return client.upload_files(hub_id, folder_path, tags=tags, token=token)
+    return client.upload_files(hub_id, folder_path, tags=tags, token=token, private=private)
 
 
 def utc_now_iso() -> str:

@@ -388,11 +388,6 @@
   white-space: nowrap;
 }
 
-.listen-list__subtitle--wrap {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 .listen-list {
   display: flex;
   flex-direction: column;
@@ -439,6 +434,147 @@
 
 .listen-list__trailing-btn:hover {
   color: var(--text-primary);
+}
+
+/* ── Listen: notes in the margin ─────────────────────────────────────────
+   Beside the text when the canvas has room (useMarginRoom), else under it. */
+.listen-tool {
+  position: relative;
+}
+
+.listen-tool--margin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--note-width);
+  column-gap: var(--space-8);
+  align-items: start;
+  --note-width: 260px;
+}
+
+.workspace-canvas__column:has(.listen-tool--margin) {
+  max-width: calc(
+    var(--measure-reading) + 2 * var(--text-margin)
+    + max(0px, var(--text-room) - var(--measure-reading)) * var(--text-width, 0.5)
+    + 260px + var(--space-8)
+  );
+}
+
+.chapter-lines__line--noted .chapter-lines__text {
+  background: var(--warning-tint-bg);
+  border-radius: var(--radius-compact);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Underlined too, so the chosen sentence does not rest on colour alone. */
+.chapter-lines__line--chosen .chapter-lines__text {
+  background: var(--error-tint-bg);
+  text-decoration-line: underline;
+  text-decoration-color: var(--error-text-strong);
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.25em;
+}
+
+.listen-margin {
+  font-family: var(--font-ui);
+  font-size: var(--type-callout);
+  line-height: 1.45;
+}
+
+.listen-margin:not(.listen-margin--beside) {
+  margin-top: var(--space-6);
+}
+
+.listen-margin__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listen-margin--beside {
+  align-self: stretch;
+}
+
+.listen-margin--beside .margin-note {
+  position: absolute;
+  right: 0;
+  width: var(--note-width);
+}
+
+.margin-note {
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.margin-note--selected {
+  border-color: var(--error-text-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.margin-note__body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.margin-note__where {
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.margin-note__text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.margin-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.listen-tie {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.listen-tie path {
+  fill: none;
+  stroke: var(--error-text-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.listen-tie circle {
+  fill: var(--error-text-strong);
+}
+
+@media (max-width: 640px) {
+  .margin-note__body,
+  .margin-note__actions .inspector-btn {
+    min-height: 44px;
+  }
 }
 
 .listen-notes {

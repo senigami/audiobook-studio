@@ -22,7 +22,7 @@ import copy
 from pathlib import Path
 from typing import Any
 
-from .context import JobResult, JobSpec, StudioPluginContext
+from .context import StudioPluginContext
 
 
 class FakeStudioPluginContext(StudioPluginContext):
@@ -168,10 +168,6 @@ class FakeStudioPluginContext(StudioPluginContext):
     def finalize_sample_artifact(self, wav_path: Path) -> Path:
         self._record("finalize_sample_artifact", wav_path)
         return Path(wav_path).with_suffix(".mp3")
-
-    def run_voice_job(self, job: JobSpec) -> JobResult:
-        self._record("run_voice_job", job)
-        return JobResult(status="done")
 
     # -- Behavior, settings, text ---------------------------------------
 

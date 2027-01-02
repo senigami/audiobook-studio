@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { CheckSquare, Square } from 'lucide-react';
 import type { Chapter } from '@/types';
 import { deriveChapterLifecycle, hasChangedAudio } from '@/pages/Book/lib/chapterLifecycle';
 import { formatLength } from '@/utils/format';
+import { AcxStatusCapsule } from '@/pages/Book/components/AcxStatusCapsule';
 
 interface AssemblyChapterPickerProps {
   chapters: Chapter[];
@@ -12,6 +13,8 @@ interface AssemblyChapterPickerProps {
   onSelectAllRendered: () => void;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Output options, shown between the chapter list and the buttons. */
+  children?: ReactNode;
 }
 
 export function AssemblyChapterPicker({
@@ -22,6 +25,7 @@ export function AssemblyChapterPicker({
   onSelectAllRendered,
   onCancel,
   onConfirm,
+  children,
 }: AssemblyChapterPickerProps) {
   const renderedChapters = chapters.filter((chapter) => deriveChapterLifecycle(chapter) === 'Rendered');
   const allRenderedSelected = renderedChapters.length > 0
@@ -56,36 +60,42 @@ export function AssemblyChapterPicker({
           const checkboxId = `assembly-chapter-${chapter.id}`;
 
           return (
-            <label key={chapter.id} htmlFor={checkboxId} className="assembly-picker__row">
-              <input
-                id={checkboxId}
-                type="checkbox"
-                checked={selected}
-                // A ticked chapter that lost its audio can still be unticked.
-                disabled={!isRendered && !isChanged && !selected}
-                onChange={() => onToggleChapter(chapter.id)}
-              />
-              <span className="assembly-picker__number">{index + 1}</span>
-              <span className="assembly-picker__text">
-                <span className="assembly-picker__title">{chapter.title}</span>
-                {isChanged && (
-                  <span className="assembly-picker__note assembly-picker__note--changed">
-                    {selected ? 'Changed since it was rendered. Uses the old audio.' : 'Changed since it was rendered'}
-                  </span>
-                )}
-                {!isRendered && !isChanged && (
-                  <span className="assembly-picker__note">
-                    {lifecycle === 'Error' ? 'The last render failed' : 'Not rendered yet'}
-                  </span>
-                )}
-              </span>
-              <span className="assembly-picker__duration">
-                {chapter.audio_length_seconds ? formatLength(chapter.audio_length_seconds) : ''}
-              </span>
-            </label>
+            <div key={chapter.id} className="assembly-picker__item">
+              <label htmlFor={checkboxId} className="assembly-picker__row">
+                <input
+                  id={checkboxId}
+                  type="checkbox"
+                  checked={selected}
+                  // A ticked chapter that lost its audio can still be unticked.
+                  disabled={!isRendered && !isChanged && !selected}
+                  onChange={() => onToggleChapter(chapter.id)}
+                />
+                <span className="assembly-picker__number">{index + 1}</span>
+                <span className="assembly-picker__text">
+                  <span className="assembly-picker__title">{chapter.title}</span>
+                  {isChanged && (
+                    <span className="assembly-picker__note assembly-picker__note--changed">
+                      {selected ? 'Changed since it was rendered. Uses the old audio.' : 'Changed since it was rendered'}
+                    </span>
+                  )}
+                  {!isRendered && !isChanged && (
+                    <span className="assembly-picker__note">
+                      {lifecycle === 'Error' ? 'The last render failed' : 'Not rendered yet'}
+                    </span>
+                  )}
+                </span>
+                <span className="assembly-picker__duration">
+                  {chapter.audio_length_seconds ? formatLength(chapter.audio_length_seconds) : ''}
+                </span>
+              </label>
+              {/* Outside the label, so it is not read as part of the checkbox's name. */}
+              {(isRendered || isChanged) && <AcxStatusCapsule chapter={chapter} />}
+            </div>
           );
         })}
       </div>
+
+      {children}
 
       <div className="assembly-picker__footer">
         <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>

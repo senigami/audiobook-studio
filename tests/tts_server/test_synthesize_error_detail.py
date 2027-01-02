@@ -153,3 +153,46 @@ def test_non_exception_value_on_result_falls_back_to_synthesis_failed(tmp_path, 
     detail = resp.json()["detail"]
     assert detail["code"] == "synthesis_failed"
     assert set(detail) == {"code", "message", "correlation_id"}
+
+
+def test_a_used_up_allowance_says_so_and_never_blames_the_key(tmp_path):
+    from studio_plugin_sdk import AllowanceExhaustedError
+
+    caught = AllowanceExhaustedError("quota_exceeded for key sk_secret_1234")
+    resp = _post(tmp_path, result=TTSResult(ok=False, error="vendor text sk_secret_1234", exception=caught))
+
+    assert resp.status_code == 500
+    detail = resp.json()["detail"]
+    assert detail["code"] == "quota_exceeded"
+    assert "allowance for this period is used up" in detail["message"]
+    assert "key" not in detail["message"].lower()
+    assert "sk_secret_1234" not in resp.text and "vendor text" not in resp.text
+
+
+def test_a_preview_that_hits_a_used_up_allowance_keeps_its_code(tmp_path):
+    from app.tts_server.server import app
+    from httpx import ASGITransport, AsyncClient
+    from studio_plugin_sdk import AllowanceExhaustedError
+
+    class _Engine:
+        def check_env(self): return True, "OK"
+        def hooks(self): return _NoopHooks()
+        def check_request(self, req): return True, "OK"
+        def preview(self, req):
+            return TTSResult(ok=False, error="vendor text", exception=AllowanceExhaustedError("used up"))
+
+    plugin = _make_verified_plugin("mock_fail", _Engine(), tmp_path / "tts_mock_fail")
+
+    async def _run():
+        with patch("app.tts_server.server._plugins", [plugin]), \
+             patch("app.tts_server.server.load_settings", return_value={}), \
+             patch("app.tts_server.server._engine_readiness_status", return_value="ready"):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://127.0.0.1") as client:
+                return await client.post(
+                    "/preview",
+                    json={"engine_id": "mock_fail", "text": "Hello", "output_path": str(tmp_path / "o.wav")},
+                )
+
+    detail = asyncio.run(_run()).json()["detail"]
+    assert detail["code"] == "quota_exceeded"
+    assert "vendor text" not in detail["message"]

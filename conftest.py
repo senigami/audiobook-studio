@@ -1,4 +1,5 @@
 import os
+import sys
 import hashlib
 import tempfile
 import atexit
@@ -607,3 +608,32 @@ def ample_memory_for_cap_guard(monkeypatch):
 
 
 atexit.register(_cleanup_test_runtime)
+
+
+@pytest.fixture(autouse=True)
+def tts_server_test_client_token(monkeypatch):
+    """A test client for the TTS Server app carries the access token, as Studio does (#808)."""
+    import httpx
+    from starlette.testclient import TestClient
+
+    def authorize(client, app):
+        server = sys.modules.get("app.tts_server.server")
+        if server is not None and app is server.app:
+            from app.engines.tts_auth import TOKEN_HEADER
+
+            monkeypatch.setattr(server, "_auth_token", "test-token")
+            client.headers[TOKEN_HEADER] = "test-token"
+
+    test_client_init = TestClient.__init__
+    async_client_init = httpx.AsyncClient.__init__
+
+    def init_test_client(self, app, *args, **kwargs):
+        test_client_init(self, app, *args, **kwargs)
+        authorize(self, app)
+
+    def init_async_client(self, *args, **kwargs):
+        async_client_init(self, *args, **kwargs)
+        authorize(self, getattr(kwargs.get("transport"), "app", None))
+
+    monkeypatch.setattr(TestClient, "__init__", init_test_client)
+    monkeypatch.setattr(httpx.AsyncClient, "__init__", init_async_client)

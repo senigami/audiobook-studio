@@ -54,6 +54,13 @@ def test_a_slow_voice_is_not_repeated_forever():
     assert _say([9.0, 2.0], voice="other") == (2.0, 2)
 
 
+def test_a_slow_voice_gets_its_retries_back_after_a_normal_take():
+    _say([9.0, 9.0, 9.0], voice="slow")
+    _say([9.0, 9.0, 9.0], voice="slow")
+    assert _say([2.5], voice="slow") == (2.5, 1)
+    assert _say([7.4, 2.4, 1.0], voice="slow") == (2.4, 2)
+
+
 def test_a_voice_that_keeps_making_words_up_still_gets_its_retries():
     for _ in range(3):
         assert _say([7.9, 5.1, 7.6]) == (5.1, 3)

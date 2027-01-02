@@ -23,6 +23,7 @@ class SampleTestTask(StudioTask):
         custom_title: Optional[str] = None,
         voice_profile_dir: Optional[Union[Path, str]] = None,
         resource_claim: Optional[ResourceClaim] = None,
+        record_preview: bool = True,
     ) -> None:
         self.task_id = task_id
         self.speaker_profile = speaker_profile
@@ -34,6 +35,9 @@ class SampleTestTask(StudioTask):
         self.custom_title = custom_title
         self.voice_profile_dir = Path(voice_profile_dir) if voice_profile_dir else None
         self.resource_claim = resource_claim or ResourceClaim.none()
+        # False for a render that is not the voice's own sample (an audition of
+        # a book line), so the voice keeps its record of what its sample says.
+        self.record_preview = record_preview
         self.submitted_at = time.monotonic()
 
     def validate(self) -> None:
@@ -71,6 +75,7 @@ class SampleTestTask(StudioTask):
                 "script_text": self.script_text,
                 "voice_job_settings": self.voice_job_settings,
                 "custom_title": self.custom_title,
+                "record_preview": self.record_preview,
             },
         )
 
@@ -87,6 +92,7 @@ class SampleTestTask(StudioTask):
             test_text=str(p.get("script_text", p.get("test_text", ""))),
             voice_job_settings=p.get("voice_job_settings"),
             custom_title=p.get("custom_title"),
+            record_preview=bool(p.get("record_preview", True)),
         )
 
     def run(self) -> TaskResult:
@@ -132,6 +138,12 @@ class SampleTestTask(StudioTask):
         final_path = finalize_sample_artifact(self.output_path)
         self.output_path = final_path
 
+        timing_payload = res.get("timing")
+        if timing_payload is None and isinstance(res.get("tts_server_result"), dict):
+            timing_payload = res["tts_server_result"].get("timing")
+        if not self.record_preview:
+            return TaskResult(status="completed", timing=timing_payload)
+
         # 2. Update Speaker Settings (Preview only)
         try:
             self.report_progress(1.0, message="Finalizing metadata...", reason_code="metadata_update")
@@ -146,9 +158,6 @@ class SampleTestTask(StudioTask):
         except Exception as e:
              return TaskResult(status="failed", message=failure_message(e, where="sample_test: metadata update failed", generic="Metadata update failed."))
 
-        timing_payload = res.get("timing")
-        if timing_payload is None and isinstance(res.get("tts_server_result"), dict):
-            timing_payload = res["tts_server_result"].get("timing")
         return TaskResult(status="completed", timing=timing_payload)
 
 

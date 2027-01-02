@@ -12,7 +12,8 @@
       "homepage": "https://github.com/senigami/studio-tts-elevenlabs",
       "tags": ["cloud"],
       "min_studio": "2.0.0",
-      "requirements": ["ElevenLabs API key"]
+      "requirements": ["ElevenLabs API key"],
+      "logo": "elevenlabs.svg"
     },
     {
       "id": "tts_voxtral",
@@ -25,7 +26,8 @@
       "homepage": "https://github.com/senigami/studio-tts-voxtral",
       "tags": ["cloud"],
       "min_studio": "2.0.0",
-      "requirements": ["Mistral API key with billing"]
+      "requirements": ["Mistral API key with billing"],
+      "logo": "mistral.svg"
     },
     {
       "id": "tts_fishaudio",
@@ -78,6 +80,20 @@
       "tags": ["cloud"],
       "min_studio": "2.0.0",
       "requirements": ["Google Cloud API key"]
+    },
+    {
+      "id": "tts_macvoices",
+      "name": "Mac voices (Beta)",
+      "summary": "In beta. Speaks with the voices already on your Mac. No account, nothing leaves the computer. Plainer than XTTS or cloud voices, so best for drafts and previews.",
+      "trust_level": "official",
+      "repo_url": "https://github.com/senigami/studio-tts-macos-voices.git",
+      "commit": "a699828323bce1f3e967c62da4648bc10104e03a",
+      "version": "1.0.0",
+      "homepage": "https://github.com/senigami/studio-tts-macos-voices",
+      "tags": ["local"],
+      "min_studio": "2.1.0",
+      "platforms": ["macos"],
+      "requirements": ["A Mac", "ffmpeg"]
     }
   ]
 }

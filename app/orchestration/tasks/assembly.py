@@ -63,6 +63,10 @@ def cleanup_interrupted_assembly(project_id: str) -> None:
         return
     if not m4b_dir.is_dir():
         return
+    from app.engines.export_presets import remove_assembly_temp_dirs, remove_finished_chapter_caches  # noqa: PLC0415
+
+    remove_assembly_temp_dirs(m4b_dir)
+    remove_finished_chapter_caches(m4b_dir)
     names = [p.name for p in m4b_dir.glob(f"*{PARTIAL_SUFFIX}")]
     for name in names:
         try:
@@ -85,6 +89,9 @@ class AssemblyTask(StudioTask):
         narrator: str | None = None,
         chapters: List[dict] | None = None,
         cover_path: Path | None = None,
+        export_preset: dict | None = None,
+        silence_trim: str = "off",
+        normalize_loudness: bool = False,
     ) -> None:
         """Initialize the assembly task.
 
@@ -97,6 +104,9 @@ class AssemblyTask(StudioTask):
             narrator: Metadata narrator.
             chapters: List of chapter metadata {filename, title}.
             cover_path: Path to the cover image.
+            export_preset: Resolved export preset; None writes the M4B audiobook.
+            silence_trim: Silence trim strength applied to each chapter on the way in.
+            normalize_loudness: Bring each chapter to the loudness target on the way in.
         """
         self.task_id = task_id
         self.output_path = output_path
@@ -106,6 +116,9 @@ class AssemblyTask(StudioTask):
         self.narrator = narrator
         self.chapters = chapters
         self.cover_path = cover_path
+        self.export_preset = export_preset
+        self.silence_trim = silence_trim or "off"
+        self.normalize_loudness = bool(normalize_loudness)
         self._submitted_at = time.monotonic()
         self._cancelled = False
         self._running = False
@@ -135,6 +148,9 @@ class AssemblyTask(StudioTask):
             "narrator": self.narrator,
             "chapters": self.chapters,
             "cover_path": str(self.cover_path) if self.cover_path else None,
+            "export_preset": self.export_preset,
+            "silence_trim": self.silence_trim,
+            "normalize_loudness": self.normalize_loudness,
         }
 
         return TaskContext(
@@ -158,6 +174,9 @@ class AssemblyTask(StudioTask):
             narrator=payload.get("narrator"),
             chapters=payload.get("chapters"),
             cover_path=Path(payload["cover_path"]) if payload.get("cover_path") else None,
+            export_preset=payload.get("export_preset"),
+            silence_trim=payload.get("silence_trim") or "off",
+            normalize_loudness=bool(payload.get("normalize_loudness")),
         )
 
     def run(self) -> TaskResult:
@@ -225,21 +244,10 @@ class AssemblyTask(StudioTask):
 
     def _run_locked(self, on_output, cancel_check, recent_lines) -> TaskResult:
         try:
-            from app.engines.audiobook_utils import assemble_audiobook  # noqa: PLC0415
             input_folder = self.output_path.parent
             # A restored book (the demo, for one) arrives without this folder.
             input_folder.mkdir(parents=True, exist_ok=True)
-            rc = assemble_audiobook(
-                input_folder=input_folder,
-                book_title=self.book_title or "Untitled",
-                output_m4b=self.output_path,
-                on_output=on_output,
-                cancel_check=cancel_check,
-                author=self.author,
-                narrator=self.narrator,
-                chapters=self.chapters,
-                cover_path=str(self.cover_path) if self.cover_path else None,
-            )
+            rc = self._assemble(input_folder, on_output, cancel_check)
 
             # Once the finished book has been renamed into place it is whole, so
             # a cancel that arrives after that point does not undo it.
@@ -267,6 +275,68 @@ class AssemblyTask(StudioTask):
         finally:
             with self._state_lock:
                 self._running = False
+
+    def _needs_finishing(self) -> bool:
+        return self.silence_trim != "off" or self.normalize_loudness
+
+    def _assemble(self, input_folder: Path, on_output, cancel_check) -> int:
+        if not self._needs_finishing():
+            return self._encode(input_folder, self.chapters, on_output, cancel_check)
+
+        import shutil  # noqa: PLC0415
+        import tempfile  # noqa: PLC0415
+
+        from app.engines.audio_finishing import finish_chapters  # noqa: PLC0415
+        from app.engines.export_presets import ASSEMBLY_TEMP_PREFIX, remove_finished_chapter_caches  # noqa: PLC0415
+
+        # Finished copies live only for this run; the rendered chapters are read, never written.
+        workdir = Path(tempfile.mkdtemp(prefix=ASSEMBLY_TEMP_PREFIX, dir=input_folder))
+        try:
+            chapters = finish_chapters(
+                self.chapters or [], workdir,
+                silence_trim=self.silence_trim,
+                normalize_loudness=self.normalize_loudness,
+                on_output=on_output, cancel_check=cancel_check,
+            )
+            if chapters is None:
+                return 1
+            return self._encode(input_folder, chapters, on_output, cancel_check)
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
+            remove_finished_chapter_caches(input_folder)
+
+    def _encode(self, input_folder: Path, chapters, on_output, cancel_check) -> int:
+        from app.engines.audiobook_utils import assemble_audiobook  # noqa: PLC0415
+
+        preset = self.export_preset or {}
+        cover = str(self.cover_path) if self.cover_path else None
+        if preset.get("format", "m4b") != "m4b":
+            from app.engines.export_presets import assemble_mp3_export  # noqa: PLC0415
+
+            return assemble_mp3_export(
+                chapters=chapters or [],
+                output_path=self.output_path,
+                preset=preset,
+                book_title=self.book_title or "Untitled",
+                author=self.author,
+                on_output=on_output,
+                cancel_check=cancel_check,
+                cover_path=cover,
+            )
+        # Passed only when set, so the default assembly call is what it always was.
+        extra = {"bitrate_kbps": preset["bitrate_kbps"]} if preset.get("bitrate_kbps") else {}
+        return assemble_audiobook(
+            input_folder=input_folder,
+            book_title=self.book_title or "Untitled",
+            output_m4b=self.output_path,
+            on_output=on_output,
+            cancel_check=cancel_check,
+            author=self.author,
+            narrator=self.narrator,
+            chapters=chapters,
+            cover_path=cover,
+            **extra,
+        )
 
     def on_cancel(self) -> None:
         """Flag the run to stop; remove temporary output now only if no run is in flight.

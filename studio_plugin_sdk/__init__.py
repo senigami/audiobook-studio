@@ -20,6 +20,8 @@ from __future__ import annotations
 # Server-side contract — runs in the TTS Server subprocess
 from .engine import StudioTTSEngine
 from .types import (
+    ACCOUNT_USAGE_VERSION,
+    AccountUsage,
     SegmentTimingResult,
     SynthesisPlan,
     TimingEvent,
@@ -33,7 +35,7 @@ from .types import (
 
 # Studio-side contract — runs in the Studio (FastAPI) host process
 from .context import JobResult, JobSpec, StudioPluginContext
-from .errors import BridgeError, StudioException, ValidationError
+from .errors import AllowanceExhaustedError, BridgeError, StudioException, ValidationError
 from .engine_models import EngineHealthModel, EngineManifestModel, ResourceProfile
 from .engine_adapter import (
     VoiceEngineAdapter,
@@ -52,7 +54,7 @@ from .engine_errors import (
 )
 from .plugin_utils import get_plugin_ctx, load_settings_schema, make_segment_output_handler
 
-SDK_VERSION = "1.6"
+SDK_VERSION = "1.9"
 __version__ = SDK_VERSION
 
 __all__ = [
@@ -69,6 +71,8 @@ __all__ = [
     "VerificationResult",
     "VoiceProcessingHooks",
     "SynthesisPlan",
+    "AccountUsage",
+    "ACCOUNT_USAGE_VERSION",
     # Studio-side
     "StudioPluginContext",
     "JobSpec",
@@ -79,6 +83,7 @@ __all__ = [
     # Errors
     "StudioException",
     "BridgeError",
+    "AllowanceExhaustedError",
     "ValidationError",
     # App-adapter contract (the class the Studio host calls into)
     "VoiceEngineAdapter",

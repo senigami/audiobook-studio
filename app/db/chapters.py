@@ -55,7 +55,7 @@ _UNANNOTATED = "(performance_data IS NULL OR performance_data = '')"
 _SEGMENT_COUNTS_SQL_TEMPLATE = """
                 (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND """ + _UNANNOTATED + """) as total_segments_count,
                 (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND audio_status = 'done' AND """ + _UNANNOTATED + """) as done_segments_count,
-                (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND audio_status IN ('error', 'failed')) as failed_segments_count
+                (SELECT COUNT(*) FROM chapter_segments WHERE chapter_id = {alias}.id AND audio_status IN ('error', 'failed') AND """ + _UNANNOTATED + """) as failed_segments_count
 """
 
 
@@ -88,6 +88,8 @@ def _add_annotated_segment_counts(conn, chapters: List[Dict[str, Any]]) -> None:
         chap["total_segments_count"] = (chap.get("total_segments_count") or 0) + 1
         if segment["audio_status"] == "done":
             chap["done_segments_count"] = (chap.get("done_segments_count") or 0) + 1
+        elif segment["audio_status"] in ("error", "failed"):
+            chap["failed_segments_count"] = (chap.get("failed_segments_count") or 0) + 1
 
 
 def list_chapters_needing_attention() -> List[Dict[str, Any]]:
@@ -101,23 +103,31 @@ def list_chapters_needing_attention() -> List[Dict[str, Any]]:
                  ORDER BY q.completed_at DESC, q.rowid DESC LIMIT 1)"""
     failed_lines = """(SELECT COUNT(*) FROM chapter_segments s
                        WHERE s.chapter_id = c.id AND s.audio_status IN ('error', 'failed'))"""
+    failed_render = f"""(c.audio_status IN ('error', 'failed')
+                   OR (COALESCE(c.audio_status, '') != 'done' AND {latest.format(col="status")} = 'failed'))"""
     with _db_lock:
         with get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(f"""
                 SELECT c.id, c.project_id, c.title,
-                       {failed_lines} AS failed_lines,
+                       {failed_render} AS failed_render,
                        COALESCE({latest.format(col="completed_at")}, c.text_last_modified, 0) AS failed_at,
                        {_segment_counts_sql(alias="c")}
                 FROM chapters c
-                WHERE {failed_lines} > 0
-                   OR c.audio_status IN ('error', 'failed')
-                   OR (COALESCE(c.audio_status, '') != 'done' AND {latest.format(col="status")} = 'failed')
+                WHERE {failed_lines} > 0 OR {failed_render}
                 ORDER BY failed_at DESC
             """)
             chapters = [dict(row) for row in cursor.fetchall()]
             _add_annotated_segment_counts(conn, chapters)
-    return chapters
+    # A failed line since turned into a stage direction is never spoken, so it
+    # is nothing to attend to.
+    needing = []
+    for chapter in chapters:
+        failed_render = chapter.pop("failed_render")
+        chapter["failed_lines"] = chapter.get("failed_segments_count") or 0
+        if failed_render or chapter["failed_lines"] > 0:
+            needing.append(chapter)
+    return needing
 
 
 def create_chapter(project_id: str, title: str, text_content: Optional[str] = None, sort_order: int = 0, predicted_audio_length: float = 0.0, char_count: int = 0, word_count: int = 0) -> str:
@@ -375,6 +385,7 @@ def delete_chapter(chapter_id: str) -> bool:
 
             move_chapter_artifacts_to_trash(project_id, chapter_id, seg_ids, explicit_audio_files=explicit_files)
 
+            cursor.execute("DELETE FROM chapter_notes WHERE chapter_id = ?", (chapter_id,))
             cursor.execute("DELETE FROM chapter_segments WHERE chapter_id = ?", (chapter_id,))
             cursor.execute("DELETE FROM processing_queue WHERE chapter_id = ?", (chapter_id,))
             cursor.execute("DELETE FROM chapters WHERE id = ?", (chapter_id,))

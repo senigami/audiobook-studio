@@ -102,8 +102,8 @@ def test_generate_via_bridge_forwards_the_voice_inputs():
     assert kwargs["model"] == "voxtral-mini"
 
 
-def test_sdk_version_is_1_6():
+def test_sdk_version_is_1_7():
     """1.4 added ctx.get_setting; 1.5 (PL-5) dropped two unused
-    VoiceEngineAdapter members; 1.6 (#648) added ctx.subprocess_env. All minor: an engine written for an earlier
-    1.x minor keeps loading."""
-    assert SDK_VERSION == "1.6"
+    VoiceEngineAdapter members; 1.6 (#648) added ctx.subprocess_env; 1.7 added test_output_path and dropped the
+    uncallable ctx.run_voice_job. All minor: an engine written for an earlier 1.x minor keeps loading."""
+    assert SDK_VERSION == "1.9"

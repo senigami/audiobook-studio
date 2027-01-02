@@ -101,3 +101,24 @@ def test_studio_refresh_passes_the_server_refusal_through(clean_db, client):
 
     assert response.status_code == 409
     assert "render" in response.json()["message"].lower()
+
+
+def test_server_refresh_is_refused_while_an_engine_is_being_updated(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.tts_server import server
+
+    plugin = _make_verified_plugin("busy", MagicMock(), tmp_path / "tts_busy")
+    monkeypatch.setattr(server, "_plugins", [plugin])
+    monkeypatch.setattr(server, "_plugins_dir", tmp_path)
+    monkeypatch.setattr(server, "_update_slots", {})
+    client = TestClient(server.app)
+
+    old, _others = server.take_plugin_for_update("busy")
+    refused = client.post("/plugins/refresh")
+    server.put_plugin_back(old, plugin)
+
+    assert refused.status_code == 409
+    assert "update" in refused.json()["detail"]
+    assert server._plugins == [plugin]
+    assert client.post("/plugins/refresh").status_code == 200

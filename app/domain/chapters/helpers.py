@@ -43,6 +43,26 @@ def _load_segment_rows(conn, chapter_id: str) -> list[dict[str, Any]]:
     return [dict(row) for row in cursor.fetchall()]
 
 
+def _load_segment_rows_by_id(conn, segment_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+    """``_load_segment_rows``, for the named rows only."""
+    wanted = [str(sid) for sid in segment_ids]
+    rows: dict[str, dict[str, Any]] = {}
+    # In batches: SQLite limits how many values one statement binds.
+    for first in range(0, len(wanted), 900):
+        batch = wanted[first:first + 900]
+        cursor = conn.execute(
+            f"""
+            SELECT s.*, c.speaker_profile_name AS character_speaker_profile_name
+            FROM chapter_segments s
+            LEFT JOIN characters c ON s.character_id = c.id
+            WHERE s.id IN ({",".join("?" * len(batch))})
+            """,
+            batch,
+        )
+        rows.update({str(row["id"]): dict(row) for row in cursor.fetchall()})
+    return rows
+
+
 def _normalize_segment_status(status: Any) -> str:
     s = str(status or "unprocessed").lower()
     if s == "done":
@@ -126,6 +146,10 @@ def _revision_segment_entry(row: dict[str, Any]) -> dict[str, Any]:
     # identical across the upgrade (no spurious 409 for an open editor).
     if row.get("performance_data"):
         entry["performance_data"] = row["performance_data"]
+    # Joins the digest only when set, for the same reason as above.
+    if row.get("speaker_basis") or row.get("needs_review"):
+        entry["basis"] = row.get("speaker_basis")
+        entry["needs_review"] = bool(row.get("needs_review"))
     return entry
 
 

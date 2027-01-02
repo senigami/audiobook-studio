@@ -6,7 +6,6 @@ import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import type { ScriptSpan } from '@/types';
 import { getSnapshot, loadAndPlay, play, seek, subscribe, usePlayerBus } from '@/store/playerBus';
 import { withIdentityColors } from '@/utils/characterColors';
-import { useAnnotations } from '@/store/annotations';
 import { castGlyphsForSpan } from '@/pages/ChapterEditor/components/AnnotationGutter/castGlyphs';
 import type { GutterGlyph } from '@/pages/ChapterEditor/components/AnnotationGutter';
 import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
@@ -17,6 +16,9 @@ import { useChapterTiming } from '@/hooks/useChapterTiming';
 import { useBoothPlayback } from './useBoothPlayback';
 import { lineAtFraction, lineAudioFiles, lineShare } from '../lineAudio';
 import { AnnotationsPanel } from './AnnotationsPanel';
+import { useChapterNotes } from './useChapterNotes';
+import { NotesMargin } from './NotesMargin';
+import { useMarginRoom } from './useMarginRoom';
 import { clearFlagsForChapter, toggleFlag, useFlaggedSegments } from './LineFlags';
 
 function excerpt(text: string, words = 8): string {
@@ -38,8 +40,9 @@ const FOLLOW_PAUSE_MS = 4000;
  * heard lights up in place. Clicking a line (or Enter on it) jumps the
  * render there. Only spoken lines take part: stage directions and other
  * lines the audiobook never reads have no audio, so the playhead passes
- * over them. The inspector holds session pins and notes. F pins the current
- * line and N focuses its note.
+ * over them. Notes sit in the margin beside their lines; the inspector holds
+ * session pins and the field a note is written in. F pins the current line and
+ * N focuses its note.
  *
  * Zero-prop: the chapter comes from the /book/:bookId/chapter/:chapterId
  * route, like every workspace tool (#583).
@@ -98,8 +101,13 @@ const BoothToolBody: React.FC = () => {
   const currentId = activeSegmentId ?? pickedId;
 
   const flagged = useFlaggedSegments(resolvedChapterId || '');
-  const annotations = useAnnotations(resolvedChapterId || '');
-  const notedIds = useMemo(() => new Set(annotations.map((anno) => anno.segmentId)), [annotations]);
+  const chapterNotes = useChapterNotes(resolvedChapterId);
+  const notedIds = useMemo(() => new Set(chapterNotes.notes.map((note) => note.segment_id)), [chapterNotes.notes]);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const selectedNote = chapterNotes.notes.find((note) => note.id === selectedNoteId) ?? null;
+  const [failedNoteId, setFailedNoteId] = useState<string | null>(null);
+  const [layout, setLayout] = useState<HTMLDivElement | null>(null);
+  const beside = useMarginRoom(layout) && chapterNotes.notes.length > 0;
 
   const [announcement, setAnnouncement] = useState('');
   const lastAnnouncedRef = useRef<string | null>(null);
@@ -112,6 +120,8 @@ const BoothToolBody: React.FC = () => {
     if (previous && previous !== resolvedChapterId) clearFlagsForChapter(previous);
     previousChapterRef.current = resolvedChapterId;
     setPickedId(null);
+    setSelectedNoteId(null);
+    setFailedNoteId(null);
   }, [resolvedChapterId]);
 
   // Entering Listen loads the chapter render ready to play, never playing:
@@ -186,6 +196,26 @@ const BoothToolBody: React.FC = () => {
     }
   }, [seekToSegment, selectedChapter?.audio_file_path, queue, loadLine, playerBus.audioUrl, playerBus.duration, spokenLines]);
 
+  const selectNote = useCallback((note: { id: string; segment_id: string | null }) => {
+    setSelectedNoteId(note.id);
+    if (!note.segment_id || !lineNumberById.has(note.segment_id)) return;
+    // Beside the text the sentence comes into view; under it, the view stays
+    // on the note so its actions are not scrolled away.
+    if (beside) lineEls.current[note.segment_id]?.scrollIntoView?.({ block: 'nearest' });
+    else followPausedUntil.current = Date.now() + FOLLOW_PAUSE_MS;
+    jumpTo(note.segment_id);
+  }, [beside, jumpTo, lineNumberById]);
+
+  const anchorFor = useCallback((segmentId: string) => {
+    const line = lineEls.current[segmentId];
+    return line?.querySelector('.chapter-lines__text') ?? line ?? null;
+  }, []);
+
+  const noteAction = async (noteId: string, action: (id: string) => Promise<boolean>) => {
+    setFailedNoteId(null);
+    if (!(await action(noteId))) setFailedNoteId(noteId);
+  };
+
   const pinCurrent = useCallback(() => {
     if (!resolvedChapterId || !currentId || !lineNumberById.has(currentId)) return;
     toggleFlag(resolvedChapterId, currentId);
@@ -196,6 +226,7 @@ const BoothToolBody: React.FC = () => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTypingTarget(event.target)) return;
+      if (event.key === 'Escape') setSelectedNoteId(null);
       if (event.key.toLowerCase() === 'f') { event.preventDefault(); pinCurrent(); }
       if (event.key.toLowerCase() === 'n' && currentId) { event.preventDefault(); document.getElementById('listen-note-field')?.focus(); }
     };
@@ -212,13 +243,14 @@ const BoothToolBody: React.FC = () => {
     const glyphs = castGlyphsForSpan(span);
     const number = lineNumberById.get(span.id);
     if (notedIds.has(span.id)) {
-      glyphs.push({ segmentId: span.id, kind: 'note', label: `Note on line ${number ?? ''}`.trim(), onClick: () => jumpTo(span.id) });
+      const first = chapterNotes.notes.find((note) => note.segment_id === span.id)!;
+      glyphs.push({ segmentId: span.id, kind: 'note', label: `Note on line ${number ?? ''}`.trim(), onClick: () => selectNote(first) });
     }
     if (flagged.has(span.id)) {
       glyphs.push({ segmentId: span.id, kind: 'pin', label: `Pinned line ${number ?? ''}`.trim(), onClick: () => jumpTo(span.id) });
     }
     return glyphs;
-  }, [flagged, jumpTo, lineNumberById, notedIds]);
+  }, [chapterNotes.notes, flagged, jumpTo, lineNumberById, notedIds, selectNote]);
 
   const hasAudio = Boolean(selectedChapter?.audio_file_path || queue.length);
   const currentNumber = currentId ? lineNumberById.get(currentId) : undefined;
@@ -226,7 +258,7 @@ const BoothToolBody: React.FC = () => {
   const currentPinned = currentId ? flagged.has(currentId) : false;
 
   return (
-    <div className="listen-tool" data-testid="booth-tool">
+    <div className={beside ? 'listen-tool listen-tool--margin' : 'listen-tool'} data-testid="booth-tool" ref={setLayout}>
       {waiting && !script ? (
         <p className="listen-tool__empty" role="status">Waiting for Studio. The chapter shows once it answers.</p>
       ) : loading && !script ? (
@@ -234,19 +266,43 @@ const BoothToolBody: React.FC = () => {
       ) : !script || script.spans.length === 0 ? (
         <p className="listen-tool__empty">This chapter has no text yet.</p>
       ) : (
-        <ChapterLines
-          script={script}
-          characters={characters}
-          label="Chapter text. Arrow keys move between lines; Enter jumps the audio there."
-          isNavigable={isSpokenLine}
-          onActivate={(span) => jumpTo(span.id)}
-          activeSpanId={currentId}
-          glyphsFor={glyphsFor}
-          lineLabel={(span) => `Line ${lineNumberById.get(span.id) ?? ''}, ${speakerOf(span)}: ${excerpt(span.text)}`}
-          registerLine={registerLine}
-          testId="review-text-view"
-        />
+        <div className="listen-tool__text">
+          <ChapterLines
+            script={script}
+            characters={characters}
+            label="Chapter text. Arrow keys move between lines; Enter jumps the audio there."
+            isNavigable={isSpokenLine}
+            onActivate={(span) => jumpTo(span.id)}
+            activeSpanId={currentId}
+            glyphsFor={glyphsFor}
+            lineLabel={(span) => `Line ${lineNumberById.get(span.id) ?? ''}, ${speakerOf(span)}: ${excerpt(span.text)}${notedIds.has(span.id) ? ', has a note' : ''}`}
+            lineClassName={(span) => {
+              if (selectedNote?.segment_id === span.id) return 'chapter-lines__line--noted chapter-lines__line--chosen';
+              return notedIds.has(span.id) ? 'chapter-lines__line--noted' : '';
+            }}
+            registerLine={registerLine}
+            testId="review-text-view"
+          />
+        </div>
       )}
+
+      {script && script.spans.length > 0 ? (
+        <NotesMargin
+          notes={chapterNotes.notes}
+          lineNumberById={lineNumberById}
+          beside={beside}
+          container={layout}
+          anchorFor={anchorFor}
+          selectedId={selectedNoteId}
+          error={failedNoteId && chapterNotes.error ? { noteId: failedNoteId, message: chapterNotes.error } : null}
+          onSelect={selectNote}
+          onRerender={(id) => noteAction(id, chapterNotes.rerenderNote)}
+          onDone={(id) => {
+            const number = lineNumberById.get(chapterNotes.notes.find((note) => note.id === id)?.segment_id ?? '');
+            chapterNotes.doneNote(id, number ? `Removed the note on line ${number}` : 'Removed the note');
+          }}
+        />
+      ) : null}
 
       <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
 
@@ -269,9 +325,13 @@ const BoothToolBody: React.FC = () => {
           </button>
 
           <AnnotationsPanel
-            chapterId={resolvedChapterId}
+            error={failedNoteId ? null : chapterNotes.error}
+            onAddNote={(segmentId, text, position) => {
+              setFailedNoteId(null);
+              return chapterNotes.addNote(segmentId, text, position);
+            }}
+            currentPosition={selectedChapter?.audio_file_path && playerBus.duration ? playerBus.position : null}
             activeSegmentId={currentNumber ? currentId : null}
-            onSeekToSegment={jumpTo}
             lineNumberById={lineNumberById}
             pinnedRows={<>{pinnedLines.map((span) => (
                 <li key={span.id} className="listen-list__row">

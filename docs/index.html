@@ -35,8 +35,13 @@ iframe.video{width:100%;border:0}
 h2{font-size:1.3rem;line-height:1.25;letter-spacing:-.01em;font-weight:650;margin:0 0 8px}.points p{margin:0;color:var(--soft)}
 .more{background:var(--alt);text-align:center;padding:64px 0}
 .more h2{font-size:clamp(1.7rem,3.6vw,2.4rem);line-height:1.15;letter-spacing:-.02em;margin:0 auto 12px;text-wrap:balance}.more p{color:var(--soft);margin:0 auto 24px;max-width:36em;text-wrap:balance}
+.sponsors{text-align:center;padding:64px 0 40px}
+.sponsors h2{font-size:clamp(1.7rem,3.6vw,2.4rem);line-height:1.15;letter-spacing:-.02em;margin:0 auto 12px}.sponsors p{color:var(--soft);margin:0 auto;max-width:36em;text-wrap:balance}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;list-style:none;margin:28px 0;padding:0}
+.levels li{background:var(--alt);border-radius:18px;padding:22px 18px}.levels h3{font-size:1.1rem;font-weight:650;margin:0}.levels .price{color:var(--text);font-weight:600;margin:2px auto 8px}
+.sponsors .none{margin:22px auto 16px;color:var(--text);font-weight:600}
 footer{padding:26px 0 40px;font-size:.9rem;color:var(--soft)}footer p{margin:0 0 8px}
-@media (max-width:720px){.hero{padding:36px 0 32px}.points{grid-template-columns:1fr;gap:28px;padding:48px 0}.btn{width:100%;max-width:340px}.more{padding:48px 0}}
+@media (max-width:720px){.levels{grid-template-columns:1fr}.sponsors{padding:48px 0 32px}.hero{padding:36px 0 32px}.points{grid-template-columns:1fr;gap:28px;padding:48px 0}.btn{width:100%;max-width:340px}.more{padding:48px 0}}
 </style>
 </head>
 <body>
@@ -59,6 +64,18 @@ footer{padding:26px 0 40px;font-size:.9rem;color:var(--soft)}footer p{margin:0 0
 <h2>There's a lot more to see.</h2>
 <p>The full tour, the user guide, and everything for writers and developers are at Bright Oddity Press.</p>
 <a class="btn main" href="https://brightodditypress.com/audiobook-studio/">See everything</a>
+</div></section>
+<section class="sponsors" aria-labelledby="sponsors-title"><div class="wrap">
+<h2 id="sponsors-title">Sponsors</h2>
+<p>Audiobook Studio is free and open source. Companies that want to help pay for its upkeep can sponsor it through GitHub Sponsors.</p>
+<ul class="levels">
+<li><h3>Supporter</h3><p class="price">$25 a month</p><p>Your company's name in the README. Send suggestions any time.</p></li>
+<li><h3>Backer</h3><p class="price">$100 a month</p><p>A small logo in the README. Your suggestions are looked at first when a release is planned.</p></li>
+<li><h3>Sponsor</h3><p class="price">$500 a month</p><p>A large logo in the README and on this page. Help set direction: one request at a time gets priority for the next release.</p></li>
+</ul>
+<p>Sponsors get a thank-you and a place to be seen. Every request is reviewed first, and anything built goes into the free app for everyone.</p>
+<p class="none">No company sponsors Audiobook Studio yet.</p>
+<a class="btn" href="https://github.com/sponsors/senigami">Be the first sponsor</a>
 </div></section>
 </main>
 <footer><div class="wrap"><p>Audio made with XTTS, the built-in voice engine, can't be sold.</p><p>Published by <a href="https://brightodditypress.com/audiobook-studio/">Bright Oddity Press</a>.</p></div></footer>

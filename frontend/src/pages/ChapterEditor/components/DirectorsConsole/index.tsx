@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { abandonUnsent } from '@/pages/Book/lib/unsentText';
 import { setOpenChapter } from '@/utils/paintsLeftSaving';
-import { BookOpenText, ClipboardList, Download, Play, Puzzle, Radar, SkipBack, SkipForward, Square, X, Zap, CheckCheck } from 'lucide-react';
+import { AudioLines, BookOpenText, ClipboardList, Download, Play, Puzzle, Radar, SkipBack, SkipForward, Square, X, Zap, CheckCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Job } from '@/types';
 import { directorsConsoleTools } from './registry';
+import { LexiconPrefillContext, type LexiconPrefill } from '@/pages/Book/components/lexiconPrefill';
 import { DirtyGuardProvider } from './DirtyGuardContext';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -80,7 +81,10 @@ interface DirtyState {
 }
 
 const HOME_TOOL_ID = 'cast';
+// A word or a short name; longer selections are not pronunciation fixes.
+const MAX_FIX_WORD_CHARS = 40;
 const TOOL_ICONS: Record<string, LucideIcon> = {
+  audition: AudioLines,
   'casting-call': Radar,
   'script-supervisor': ClipboardList,
   plugin: Puzzle,
@@ -134,7 +138,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
     setOpenChapter(chapterId ?? null);
     return () => setOpenChapter(null);
   }, [chapterId]);
-  // Placeholder tools (Casting Call, Script Supervisor, Plugin) do nothing
+  // Placeholder tools (Script Supervisor, Plugin) do nothing
   // yet, so they exist only in developer mode (the devMode convention).
   const tools = useMemo(
     () => directorsConsoleTools.filter((tool) => devMode || !tool.demoPlaceholder),
@@ -159,6 +163,8 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   const [actions, setActions] = useState<WorkspaceActions | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [lexiconOpen, setLexiconOpen] = useState(false);
+  const [selectedWord, setSelectedWord] = useState('');
+  const [lexiconPrefill, setLexiconPrefill] = useState<LexiconPrefill | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [inspectorTarget, setInspectorTarget] = useState<HTMLElement | null>(null);
   const [canvas, setCanvas] = useState<HTMLElement | null>(null);
@@ -231,11 +237,11 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   }, [isMobile, modeTools, pendingToolId, requestSwitch]);
 
   // Every mode works at phone width (M3: a bottom mode bar). A utility tool
-  // has no place there, so phone width (or developer mode turning off) lands
-  // on Cast. The guard is bypassed: that tool's controls are leaving.
+  // not built for it has no place there, so phone width (or developer mode
+  // turning off) lands on Cast. The guard is bypassed: that tool's controls are leaving.
   useEffect(() => {
     const isUtility = !modeTools.some((tool) => tool.id === activeToolId);
-    if (!isUtility || (!isMobile && tools.some((tool) => tool.id === activeToolId))) return;
+    if (!isUtility || tools.some((tool) => tool.id === activeToolId && (!isMobile || tool.phone))) return;
     const fallback = modeTools.find((tool) => tool.id === HOME_TOOL_ID)?.id ?? modeTools[0]?.id;
     if (fallback) setActiveToolId(fallback);
     setDirtyState({ isDirty: false });
@@ -312,6 +318,9 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   if (actions?.onComplete && !(isMobile && renderLabel === 'Complete render')) {
     overflowEntries.push({ kind: 'item', id: 'complete', label: 'Complete render', icon: CheckCheck, onSelect: () => actions.onComplete?.() });
   }
+  if (actions?.onRenderChanges) {
+    overflowEntries.push({ kind: 'item', id: 'render-changes', label: 'Render changes', icon: Play, disabled: renderDisabled, onSelect: () => actions.onRenderChanges?.() });
+  }
   if (actions?.onStopRender) {
     overflowEntries.push({ kind: 'item', id: 'stop-render', label: 'Stop rendering', icon: Square, onSelect: () => actions.onStopRender?.() });
   }
@@ -330,18 +339,51 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
   if (onOpenFullReader) {
     overflowEntries.push({ kind: 'item', id: 'full-reader', label: 'Open full reader', icon: BookOpenText, onSelect: onOpenFullReader });
   }
+  if (lexicon && selectedWord) {
+    overflowEntries.push({
+      kind: 'item',
+      id: 'fix-pronunciation',
+      label: `Fix pronunciation of "${selectedWord}"`,
+      onSelect: () => {
+        setLexiconPrefill((current) => ({ word: selectedWord, nonce: (current?.nonce ?? 0) + 1 }));
+        setLexiconOpen(true);
+      },
+    });
+  }
   if (lexicon) {
     overflowEntries.push({ kind: 'check', id: 'lexicon', label: 'Pronunciation', checked: lexiconOpen, onSelect: () => setLexiconOpen((open) => !open) });
   }
-  if (!isMobile && utilityTools.length > 0) {
+  const offeredTools = utilityTools.filter((tool) => !isMobile || tool.phone);
+  if (offeredTools.length > 0) {
     overflowEntries.push({ kind: 'separator', id: 'sep-tools' }, { kind: 'heading', id: 'tools-heading', label: 'Tools' });
-    utilityTools.forEach((tool) => {
+    offeredTools.forEach((tool) => {
       overflowEntries.push({ kind: 'item', id: `tool-${tool.id}`, label: tool.label, icon: TOOL_ICONS[tool.id], onSelect: () => requestSwitch(tool.id) });
     });
   }
   while (overflowEntries[overflowEntries.length - 1]?.kind === 'separator') overflowEntries.pop();
 
   const visibleModes = modeTools.map((tool) => ({ id: tool.id, label: tool.label, shortcut: tool.shortcut }));
+  // The words last selected in the chapter text, for "Fix pronunciation". A
+  // selection that moves out of the text (into a menu, say) keeps the last one.
+  useEffect(() => {
+    if (!canvas || !lexicon) return undefined;
+    const read = () => {
+      const active = document.activeElement;
+      let text: string | null = null;
+      if ((active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) && canvas.contains(active)) {
+        text = active.value.slice(active.selectionStart ?? 0, active.selectionEnd ?? 0);
+      } else {
+        const selection = document.getSelection();
+        if (selection?.anchorNode && canvas.contains(selection.anchorNode)) text = selection.toString();
+      }
+      if (text === null) return;
+      const words = text.trim();
+      setSelectedWord(words && words.length <= MAX_FIX_WORD_CHARS && !/[\r\n]/.test(words) ? words : '');
+    };
+    document.addEventListener('selectionchange', read);
+    return () => document.removeEventListener('selectionchange', read);
+  }, [canvas, lexicon]);
+
   const inspectorHidden = isMobile
     ? focusMode && !lexiconOpen
     : !lexiconOpen && (!inspectorOpen || focusMode);
@@ -354,7 +396,7 @@ export const DirectorsConsole: React.FC<DirectorsConsoleProps> = ({
           <X size={14} aria-hidden="true" />
         </button>
       </header>
-      {lexicon}
+      <LexiconPrefillContext.Provider value={lexiconPrefill}>{lexicon}</LexiconPrefillContext.Provider>
     </section>
   ) : undefined;
 

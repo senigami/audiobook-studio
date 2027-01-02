@@ -111,6 +111,101 @@ def load_recoverable_task_contexts() -> list[TaskContext]:
     return contexts
 
 
+# The held-jobs record: a top-level entry in state.json, so interrupted jobs
+# that wait for a resume-or-discard answer survive another restart.
+_HELD_KEY = "held_recovery"
+_HELD_VERSION = 1
+
+
+def load_held_record() -> list[TaskContext]:
+    """The interrupted jobs an earlier run left unanswered.
+
+    An unreadable record, or an unreadable entry in it, is logged and left out.
+    """
+    from app.db.state import load_state  # noqa: PLC0415
+
+    try:
+        record = load_state().get(_HELD_KEY)
+        if record is None:
+            return []
+        if not isinstance(record, dict) or record.get("version") != _HELD_VERSION or not isinstance(record.get("jobs"), list):
+            logger.warning("The held-jobs record is not version %d data; ignoring it.", _HELD_VERSION)
+            return []
+        contexts: list[TaskContext] = []
+        for entry in record["jobs"]:
+            if not (
+                isinstance(entry, dict)
+                and isinstance(entry.get("task_id"), str) and entry["task_id"]
+                and isinstance(entry.get("task_type"), str)
+                and isinstance(entry.get("payload"), dict)
+                and all(isinstance(entry.get(key), (str, type(None))) for key in ("project_id", "chapter_id"))
+            ):
+                logger.warning("Skipping an unreadable entry in the held-jobs record.")
+                continue
+            contexts.append(TaskContext(**{key: entry.get(key) for key in (
+                "task_id", "task_type", "project_id", "chapter_id", "payload")}))
+        return contexts
+    except Exception:
+        logger.warning("Could not read the held-jobs record; ignoring it.", exc_info=True)
+        return []
+
+
+def save_held_record(contexts: list) -> None:
+    """Replace the held-jobs record. An empty list removes it."""
+    from app.db.state import _STATE_LOCK, load_state, save_state  # noqa: PLC0415
+
+    with _STATE_LOCK:
+        state = load_state()
+        if contexts:
+            state[_HELD_KEY] = {"version": _HELD_VERSION, "jobs": [
+                {"task_id": c.task_id, "task_type": c.task_type, "project_id": c.project_id,
+                 "chapter_id": c.chapter_id, "payload": c.payload}
+                for c in contexts
+            ]}
+        elif state.pop(_HELD_KEY, None) is None:
+            return
+        save_state(state)
+
+
+def forget_held_jobs(job_ids: list[str]) -> None:
+    """Drop answered jobs from the held-jobs record. A failure is logged, never raised."""
+    from app.db.state import _STATE_LOCK  # noqa: PLC0415
+
+    try:
+        with _STATE_LOCK:
+            save_held_record([c for c in load_held_record() if c.task_id not in job_ids])
+    except Exception:
+        logger.warning("Could not update the held-jobs record.", exc_info=True)
+
+
+def drop_held_without_chapter(contexts: list) -> list:
+    """Leave out, and forget, held jobs whose chapter has been deleted.
+
+    A chapter that cannot be read right now is kept.
+    """
+    from app.db.chapters import get_chapter  # noqa: PLC0415
+
+    kept, gone = [], []
+    for context in contexts:
+        try:
+            missing = bool(context.chapter_id) and get_chapter(context.chapter_id) is None
+        except Exception:
+            logger.warning("Could not look up the chapter of held job %s", context.task_id, exc_info=True)
+            missing = False
+        (gone if missing else kept).append(context)
+    if gone:
+        for context in gone:
+            logger.info("Recovery: dropping held job %s: chapter %s no longer exists.", context.task_id, context.chapter_id)
+        forget_held_jobs([c.task_id for c in gone])
+    return kept
+
+
+def merge_held_contexts(held: list, interrupted: list) -> list[TaskContext]:
+    """Earlier held jobs plus newly interrupted ones: one per chapter, the newest wins."""
+    merged = {c.chapter_id or c.task_id: c for c in [*held, *interrupted]}
+    return list(merged.values())
+
+
 def derive_output_path(context: TaskContext) -> str:
     """Chapter WAV path for a recovered row, which stores none.
 
@@ -137,3 +232,36 @@ def write_queue_terminal(job_id: str, status: str, message: str | None = None) -
     from app.db.queue import update_queue_item  # noqa: PLC0415
 
     update_queue_item(job_id, status, error=message, chapter_scoped=False)
+
+
+def describe_held_context(context: TaskContext) -> dict:
+    """What the resume-or-discard prompt shows for one interrupted job.
+
+    Progress is the chapter's finished share from its line records, the same
+    figure a resume would start from; a file on disk is never counted.
+    """
+    payload = context.payload or {}
+    title = payload.get("custom_title") or ""
+    percent = None
+    if context.chapter_id:
+        try:
+            from app.db import get_connection  # noqa: PLC0415
+            from app.db.chapters import get_chapter  # noqa: PLC0415
+            from app.domain.chapters.summary import get_chapter_summary  # noqa: PLC0415
+
+            chapter = get_chapter(context.chapter_id)
+            if chapter and not title:
+                title = chapter.get("title") or ""
+            with get_connection() as conn:
+                percent = round(get_chapter_summary(conn, context.chapter_id).percent_complete)
+        except Exception:
+            logger.warning("Could not read progress for interrupted job %s", context.task_id, exc_info=True)
+    return {
+        "id": context.task_id,
+        "kind": context.task_type,
+        "title": title or "Untitled job",
+        "project_id": context.project_id,
+        "chapter_id": context.chapter_id,
+        "interrupted_status": payload.get("_recovered_from_status"),
+        "percent_complete": percent,
+    }

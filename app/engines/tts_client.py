@@ -4,7 +4,9 @@ This module provides synchronous and async-compatible methods for calling the
 TTS Server's HTTP endpoints.  All Studio code that needs to talk to the TTS
 Server should go through this client, not construct raw HTTP requests.
 
-The client uses ``httpx`` (already in requirements.txt) for transport.
+The client uses ``httpx`` (already in requirements.txt) for transport. Every
+call passes ``trust_env=False``: the server is local and each request carries
+a private token, which an ``HTTP_PROXY`` from the environment must never see.
 """
 
 from __future__ import annotations
@@ -14,6 +16,8 @@ import uuid
 from typing import Any, Optional
 
 import httpx
+
+from app.engines.tts_auth import auth_headers
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +29,7 @@ _INSTALL_TIMEOUT = 900.0  # seconds — pip installs can be slow
 # Tighter timeout for heartbeat checks.
 _HEARTBEAT_TIMEOUT = 3.0
 _LIST_TIMEOUT = 10.0  # seconds for registry/plugin list
+_USAGE_TIMEOUT = 30.0  # seconds; one remote account lookup
 _VOICES_TIMEOUT = 45.0  # seconds; an engine may page through a remote voice list
 
 
@@ -103,6 +108,8 @@ class TtsClient:
         try:
             resp = httpx.get(
                 f"{self.base_url}/ready",
+                trust_env=False,
+                headers=auth_headers(),
                 timeout=_HEARTBEAT_TIMEOUT,
             )
             return resp.status_code == 200
@@ -131,6 +138,10 @@ class TtsClient:
     def get_engine_voices(self, engine_id: str) -> dict[str, Any]:
         """GET /engines/{engine_id}/voices — the engine's own (stock) voices."""
         return self._get(f"/engines/{_safe_id(engine_id)}/voices", timeout=_VOICES_TIMEOUT)
+
+    def get_engine_usage(self, engine_id: str) -> dict[str, Any]:
+        """GET /engines/{engine_id}/usage: how much of the account's allowance is spent."""
+        return self._get(f"/engines/{_safe_id(engine_id)}/usage", timeout=_USAGE_TIMEOUT)
 
     # ------------------------------------------------------------------
     # Settings
@@ -374,6 +385,11 @@ class TtsClient:
             payload["commit"] = commit
         return self._post("/plugins/preview_github", payload=payload)
 
+    def update_plugin(self, engine_id: str, git_url: str, commit: str, version: str) -> dict[str, Any]:
+        """POST /plugins/update: replace an installed plugin with a pinned commit."""
+        payload = {"engine_id": engine_id, "git_url": git_url, "commit": commit, "version": version}
+        return self._post("/plugins/update", payload=payload)
+
     def confirm_plugin_import(self, token: str) -> dict[str, Any]:
         """POST /plugins/confirm/{token} — complete a staged plugin import."""
         import re
@@ -401,7 +417,7 @@ class TtsClient:
     def _get(self, path: str, *, timeout: float = _CONNECT_TIMEOUT) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.get(url, timeout=timeout)
+            resp = httpx.get(url, trust_env=False, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"
@@ -418,7 +434,7 @@ class TtsClient:
     ) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.post(url, json=payload, timeout=timeout)
+            resp = httpx.post(url, trust_env=False, json=payload, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"
@@ -439,7 +455,7 @@ class TtsClient:
     ) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.post(url, files=files, timeout=timeout)
+            resp = httpx.post(url, trust_env=False, files=files, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"
@@ -456,7 +472,7 @@ class TtsClient:
     ) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.put(url, json=payload, timeout=timeout)
+            resp = httpx.put(url, trust_env=False, json=payload, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"
@@ -471,7 +487,7 @@ class TtsClient:
     def _delete(self, path: str, *, timeout: float = _CONNECT_TIMEOUT) -> Any:
         url = f"{self.base_url}{path}"
         try:
-            resp = httpx.delete(url, timeout=timeout)
+            resp = httpx.delete(url, trust_env=False, headers=auth_headers(), timeout=timeout)
         except httpx.ConnectError as exc:
             raise TtsServerConnectionError(
                 f"Could not connect to TTS Server at {url}: {exc}"

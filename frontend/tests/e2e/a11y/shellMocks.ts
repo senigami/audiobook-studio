@@ -50,12 +50,16 @@ export const profile = (name: string, speakerId: string, engineId: string) => ({
 
 // One home payload for every page: a book, a chapter, two engines (one off, so the
 // voices banner shows), two voices and a TTS server row for the Engines pane.
-export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?: string | null } = {}) => {
+export const mockShell = async (
+  page: Page,
+  { previewUrl = null, extraEngines = [] }: { previewUrl?: string | null; extraEngines?: Array<ReturnType<typeof engine>> } = {},
+) => {
   await mockEmptyJobsWebSocket(page);
   const engines = [
     engine('xtts', 'XTTS (Local)'),
     engine('voxtral', 'Voxtral', { enabled: false, status: 'unverified', verified: false, can_enable: false, cloud: true, local: false }),
     engine('mixed', 'Mixed Synthesis', { enabled: false, behavior: { features: ['delegation_only'] } }),
+    ...extraEngines,
   ];
   await page.route('**/api/home', route => fulfillJson(route, {
     jobs: {}, settings: { safe_mode: true, default_engine: 'xtts' }, engines, paused: false,
@@ -74,11 +78,19 @@ export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?
   await page.route('**/api/engines/concurrency', route => fulfillJson(route, {
     global_cap: 2, global_safe_max: 4, memory_measurable: true, engines: [],
   }));
+  const noUpdates = { status_version: 1, updates: [], checked_at: null, last_check_failed: false };
+  await page.route('**/api/engines/updates', route => fulfillJson(route, noUpdates));
+  await page.route('**/api/engines/*/usage*', route => fulfillJson(route, { engine_id: 'xtts', usage: null }));
+  await page.route('**/api/engines/updates/check', route => fulfillJson(route, { ...noUpdates, downloaded: false }));
   await page.route('**/api/engines/registry', route => fulfillJson(route, [
     { id: 'tts_elevenlabs', name: 'ElevenLabs', summary: 'Cloud voices.', trust_level: 'official',
       repo_url: 'https://github.com/example/elevenlabs.git', tags: ['cloud'] },
   ]));
   await page.route('**/api/settings/tts-api', route => fulfillJson(route, { enabled: false, has_key: false }));
+  await page.route('**/api/settings/tts-api/requests', route => fulfillJson(route, {
+    version: 1,
+    requests: [{ at: 1766500000, app: 'curl/8.4', client: '127.0.0.1', method: 'GET', path: '/api/v1/tts/engines', status: 401, result: 'wrong_key', duration_ms: 3 }],
+  }));
   await page.route('**/api/speakers', route => fulfillJson(route, [
     { id: 'overflow-aria', name: 'Aria', default_profile_name: 'Aria' },
     { id: 'overflow-bram', name: 'Bram', default_profile_name: 'Bram' },
@@ -92,6 +104,13 @@ export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?
     project(PROJECT_ID, BOOK_TITLE),
     project('overflow-project-2', 'A Second Book With an Equally Generous Title for the Library Grid'),
   ]));
+  await page.route('**/api/templates', route => fulfillJson(route, { version: 1, templates: [] }));
+  await page.route('**/api/system/insights', route => fulfillJson(route, {
+    insights_version: 1, sample_window_days: 180,
+    library: { books: 1, chapters: 1, chapters_rendered: 1, words_rendered: 1234, audio_seconds: 3600 },
+    render_speed: [{ engine: 'xtts', renders: 3, audio_seconds: 3600, render_seconds: 1800, speed_ratio: 2, chars_per_second: 30 }],
+    voices: [{ voice: 'Aria', renders: 3, words: 1234, audio_seconds: 3600 }],
+  }));
   await page.route('**/api/system/resources', route => fulfillJson(route, {
     cpu_pct: 42, ram_used_gb: 12.5, ram_total_gb: 32, ram_available_gb: 19.5, vram_used_gb: 6.2, vram_total_gb: 24,
   }));
@@ -108,6 +127,7 @@ export const mockShell = async (page: Page, { previewUrl = null }: { previewUrl?
     ],
     active_version_id: 'v2',
   }));
+  await page.route('**/api/processing_queue/interrupted', route => fulfillJson(route, { jobs: [] }));
   await page.route('**/api/processing_queue', route => fulfillJson(route, [
     { id: 'overflow-queue-1', project_id: PROJECT_ID, chapter_id: CHAPTER_ID, chapter_title: CHAPTER_TITLE,
       split_part: 0, status: 'queued', engine: 'xtts', created_at: Date.now() / 1000 },
@@ -126,6 +146,8 @@ export const mockBook = async (page: Page) => {
       speaker_profile_name: null, audio_file_path: null, audio_status: 'unprocessed', audio_generated_at: null,
     })),
   }));
+  await page.route(`**/api/chapters/${CHAPTER_ID}/notes`, route => fulfillJson(route, { version: 1, notes: [] }));
+  await page.route(`**/api/chapters/${CHAPTER_ID}/casting-suggestions`, route => fulfillJson(route, { version: 2, characters: [], lines: [] }));
   await page.route(`**/api/chapters/${CHAPTER_ID}/script-view`, route => fulfillJson(route, {
     chapter_id: CHAPTER_ID, base_revision_id: 'rev1',
     paragraphs: [{ id: 'p1', span_ids: ['s1', 's2'] }, { id: 'p2', span_ids: ['s3'] }],

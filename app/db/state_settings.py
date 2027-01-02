@@ -24,6 +24,7 @@ def _default_state() -> Dict[str, Any]:
             "api_priority_mode": "studio_first",
             "huggingface_token": "",
             "tts_engine_caps": {},
+            "ask_before_resuming_jobs": False,
         },
     }
 
@@ -109,6 +110,9 @@ def _normalize_settings(
     normalized["tts_api_enabled"] = bool(normalized.get("tts_api_enabled", defaults["tts_api_enabled"]))
     normalized["tts_api_rate_limit"] = int(normalized.get("tts_api_rate_limit", defaults["tts_api_rate_limit"]))
     normalized["lan_binding_enabled"] = bool(normalized.get("lan_binding_enabled", defaults["lan_binding_enabled"]))
+    normalized["ask_before_resuming_jobs"] = bool(
+        normalized.get("ask_before_resuming_jobs", defaults["ask_before_resuming_jobs"])
+    )
     allowed_hosts = normalized.get("allowed_hosts")
     normalized["allowed_hosts"] = (
         [str(h) for h in allowed_hosts] if isinstance(allowed_hosts, list) else []

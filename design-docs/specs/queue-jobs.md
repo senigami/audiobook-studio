@@ -1,9 +1,9 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.46.2
+spec_version: 1.49.3
 status: active
-updated: 2026-12-30
+updated: 2027-01-02
 created: 2026-06-10
 sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/state_jobs.py, app/db/state_job_guards.py, app/db/state_job_audio.py, app/db/queue.py, app/db/reconcile.py,
          app/domain/chapters/render_output.py,
@@ -44,6 +44,9 @@ sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/stat
 
 ## Changelog
 
+| 1.49.0 | 2027-01-02 | **Held jobs survive another restart, and the list says when it is final (§5.3a).** The held contexts are stored in `state.json` before startup deletes or reconciles anything, and cleared only once resume or discard has handled them. `GET /api/processing_queue/interrupted` adds `ready`; the prompt asks again until it is true. Tests: `tests/orchestration/test_held_recovery_restart.py`, `InterruptedJobsPrompt.test.tsx`. |
+| 1.48.0 | 2027-01-01 | **Audition renders are `voice_ab_test` jobs (#430).** `POST /api/audition` submits one `SampleTestTask` per candidate voice through the orchestrator, with the existing `voice_ab_test` kind, an `abtest-` id and the title "Audition: <voice>". Output goes to `TRANSIENT_DIR/voice-ab-test/<job_id>/render.mp3`, served and swept as version A/B renders are. No new kind, status, event or queue display. `SampleTestTask` gains `record_preview` (default true, carried in its task context); an audition sets it false so the voice's `preview_*` settings are not rewritten with a book line. |
+| 1.47.0 | 2027-01-01 | **Optional resume-or-discard prompt after a restart (§5.3a).** With the `ask_before_resuming_jobs` setting on, boot hands the recoverable contexts to `TaskOrchestrator.hold_recovery` instead of `recover`; the orchestrator holds them until `POST /api/processing_queue/interrupted/{resume|discard}`. Off by default: boot recovers exactly as before. Tests: `tests/orchestration/test_held_recovery.py`, `frontend/tests/unit/app/InterruptedJobsPrompt.test.tsx`. |
 | 1.46.2 | 2026-12-30 | Removed a pointer to the deleted planning folder; no contract change. |
 | 1.45.0  | 2026-12-29 | **One lock order: the state lock before the database lock (§1.1).** Saving chapter text while a job reported progress could deadlock the server. `app/db/lock_order.py` now refuses the reverse order: it raises in tests and warns once per call site in production. |
 | 1.44.1  | 2026-12-29 | **Queueing keeps finished audio when a line was left processing (#190).** A line stuck in `processing` no longer makes `add_to_queue` delete the chapter audio, and a rebuild is not refused for its engine once its audio is gone. Corrections: which requests run one at a time, and which queue frames carry `kind`. |
@@ -88,6 +91,9 @@ sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/stat
 | 1.13.2  | 2026-08-26 | **Two live bugs (owner-reported, live screenshot): a chapter's progress card showing the raw per-sentence segment count instead of the real render-batch count, and chapters admitted out of submission order (a later-queued "Part 19" chapter started rendering before an earlier-queued "Part 9" chapter, right after "Part 8" finished).** Root cause 1: `ChapterSynthesisTask._publish_progress` (the W-PAR parallel chapter-fanout path — `is_chapter_fanout=True`, which bypasses `orchestrator_helpers.py`'s generic `_dispatch_segment` entirely) never passed `render_group_count`/`completed_render_groups` to `ProgressService.publish`, even though it already computed both (`total`/`completed`, the same numbers `progress` derives from) — so the frontend's real-batch-count display (`progress-presentation.md`, shipped in this same file's 1.13.1-era `SegmentRenderMonitor` fix, #231) fell back to the raw `segments.length` for every chapter dispatched through this path. Fixed: `_publish_progress` now passes `render_group_count=total, completed_render_groups=completed`. Root cause 2: `EngineClassSemaphore.try_acquire` (§7.2) had no concept of arrival order — every waiting task polled it independently roughly once per second, and whichever poll happened to land right after a slot freed won, regardless of which task had been queued (and polling) longest. With several chapters sharing one `CHAPTER_ADMISSION_ENGINE_CLASS` pool (§ResourceClaim.chapter_admission), this let a later-queued chapter jump ahead of earlier-queued ones still waiting. Fixed: §7.2 now enforces FIFO waiter fairness at the semaphore level (see §7.2 for the mechanism and its explicit non-goal: it does not implement §6's priority-bucket ordering — see the new drift note under §6). Also discovered and recorded, not fixed here: `choose_next_task`/`_task_sort_key` (§6) are dead code — never called from the live admission path — so §6's priority-bucket behavior is currently aspirational for real dispatch. Regression tests: `tests/orchestration/test_chapter_render_group_counts_published.py`, `tests/orchestration/test_engine_semaphore_fifo_fairness.py` (both R1 revert-checked — red on pre-fix code, green after). |
 | Version | Date       | Summary                         |
 |---------|------------|---------------------------------|
+| 1.49.3 | 2027-01-02 | **A resumed job that cannot be started ends as `failed`** (`recovery_submission_failed`), with a message, instead of staying `cancelled` with nothing shown. |
+| 1.49.2 | 2027-01-02 | **A resume that fails part way keeps only the unsubmitted jobs held (§5.3a)**, so a later discard never marks a submitted job cancelled. |
+| 1.49.1 | 2027-01-02 | **Held jobs (§5.3a).** A failed write of the record keeps the earlier held jobs; a held job whose chapter was deleted is dropped with a log line. The prompt ignores a list that arrives after an answer and backs off from 2 to 30 seconds while the request fails. |
 | 1.46.1 | 2026-12-29 | **Queueing a line keeps a chapter's error.** `POST /api/segments/generate` no longer moves an errored chapter to unprocessed; a finished line job does, once no line is failed. |
 | 1.46.0 | 2026-12-29 | **A line retry lifts a chapter error.** A finished line job sets an `error`/`failed` chapter back to `unprocessed` only when no line in it is failed; it never marks it rendered. Queueing before the engine server has reported its engines answers 503 "Engines are still starting. Try again in a moment." |
 | 1.27.0  | 2026-12-22 | **A forced update never lifts a terminal job back out of its terminal state except through a reset (#249 hardening).** In-dispatch telemetry is published with `force`, and `force_broadcast` bypassed every terminal guard, so one late forced `running` frame moved a finished job, its `processing_queue` row and its `chapters.audio_status` back to running until a restart re-ran the job. A known source: a registry-handler render writes `done` while its log listener, which accepts every line without a task id, is still registered. Now `should_drop_terminal_update` drops a forced update whose status is neither terminal nor a reset (`queued`/`preparing`), and the ProgressService emit gate applies the same rule to forced frames (treating the task's own `completed` frame as terminal). Forced status-less and terminal-to-terminal updates still apply. I14/I15 amended. The cause of the owner's #249 observation is not confirmed: chapter fan-out renders register no parent listener. |
@@ -782,6 +788,46 @@ interrupted task state while cleaning up stale in-memory records:
 **Escape hatch:** set `STUDIO_RECOVER_ON_STARTUP=0` to skip step 5 entirely.
 The default is `"1"` (enabled).  Log line on success:
 `"Startup: recovered N interrupted task(s)."`.
+
+### 5.3a Asking before resuming (optional)
+
+The setting `ask_before_resuming_jobs` (`state.json` settings, boolean, default `false`) changes only the
+last step of §5.3. Off, `run_startup_recovery` calls `recover()` as above. On, it calls
+`TaskOrchestrator.hold_recovery(contexts)`:
+
+- An interrupted assembly is never held. It goes through `recover()` at once and ends `failed`, as in §5.3.
+- Every other context is kept in the orchestrator and in the held-jobs record. Nothing is published and nothing is
+  submitted; the queue rows stay `cancelled`, as startup reconciliation left them, so the queue and the
+  progress bars show no active work.
+- `GET /api/processing_queue/interrupted` returns `{jobs: [{id, kind, title, project_id, chapter_id,
+  interrupted_status, percent_complete}], ready}`. `ready` is false until startup recovery has held,
+  resumed or given up on the jobs; it is also true after a start with nothing to recover, with recovery
+  off, or where recovery raised. `percent_complete` is `get_chapter_summary`'s figure for the
+  chapter (finished characters from the line records), or `null` for a job with no chapter. It never
+  comes from a file on disk.
+- `POST /api/processing_queue/interrupted/resume` passes the held contexts to `recover()` one at a time, so reuse is
+  decided by the same validated-artifact reconcile as an automatic recovery. A held job whose chapter
+  has an unfinished job by then is dropped; the newer job covers it. When resuming fails part way, the jobs
+  not yet submitted stay held and stored; the submitted ones are removed from both.
+- `POST /api/processing_queue/interrupted/discard` writes each row `cancelled` and drops the contexts.
+  No task is built, no audio or line record is touched.
+- Both answers empty the held list, so a second answer does nothing. Any other action is a 404.
+- The held list survives a restart. The record is the top-level `state.json` key `held_recovery`,
+  `{version: 1, jobs: [{task_id, task_type, project_id, chapter_id, payload}]}`. With the setting on, boot
+  writes it before stuck jobs are deleted or rows reconciled, merging the earlier held jobs with the newly
+  interrupted ones: one per chapter, the newest wins. Resume and discard remove what they handled. With the
+  setting turned off in between, the held jobs are recovered with the rest and the record is cleared.
+  `STUDIO_RECOVER_ON_STARTUP=0` neither reads nor writes it. A record that cannot be read is logged and
+  ignored; it never stops startup.
+- A failed write of the record never shortens it: the merged list is still held, and `hold_recovery` merges the
+  stored jobs back in before it writes. A held job whose chapter no longer exists is logged, dropped and
+  removed from the record; it is never offered.
+
+The frontend asks on load and on reconnect, and every 2 seconds while `ready` is false. A request that fails
+is retried after 2 seconds, doubling to at most 30. A list that arrives after Resume or Discard is ignored. It shows
+`InterruptedJobsPrompt` (a modal dialog mounted in `App.tsx`) when the list is not
+empty: each job's title, kind and recorded progress, with **Discard** and **Resume**. Escape does not
+close it. The setting is the **Ask before resuming jobs** row in Settings, General.
 
 ### 5.4 Reconciliation on restart (`reconcile_queue_status`)
 

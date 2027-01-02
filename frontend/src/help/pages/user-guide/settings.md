@@ -16,7 +16,7 @@ screen: /settings
 - **Stability mode:** a more careful text cleanup before rendering.
 - **Parallel rendering:** how many segments render at once, with a comfortable number and a most Studio allows, based on free memory. *Use automatic* hands the choice back to Studio.
 - **LAN access:** lets other devices on your network make changes. Only the computer running Studio can turn it on.
-- **Hugging Face token:** for publishing voices.
+- **Hugging Face token:** for publishing voices. It is kept on your computer, as plain text in `state.json` in Studio's data folder.
 - **Developer mode:** adds the Developer pane and debug copy buttons.
 
 **About** shows the version and loaded engines, the production tally with *Reset tally*, diagnostics (addresses and the TTS server, with Restart), and the credits and licences.

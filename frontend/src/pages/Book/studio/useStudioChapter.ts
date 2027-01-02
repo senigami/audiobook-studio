@@ -17,6 +17,7 @@ import { selectPreparingSegmentIds } from '@/pages/Book/studio/preparingSegmentI
 import { isRunningJobStatus } from '@/utils/jobStatus';
 import { stopRenderConfirmCopy } from '@/utils/stopRenderConfirm';
 import { emitToast } from '@/utils/toast';
+import { deriveChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
 import type { Job, SegmentProgress, SpeakerProfile, TtsEngine } from '@/types';
 import type { ResyncPreviewData } from '@/pages/ChapterEditor/components/ResyncPreviewModal';
 import { REBUILD_CONFIRM, isLargeChapter, largeChapterConfirm } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
@@ -797,6 +798,21 @@ export function useStudioChapter({
     }
   }, [chapter?.char_count, chapterId, executeQueue, effectiveSelectedVoice, shouldWarnBeforeRequeue]);
 
+  // Text changed since the render and some lines still have their audio: a
+  // plain queue renders only the lines that lost theirs, with no rebuild.
+  const canRenderChanges = hasRenderedOutput && hasRenderedSegments && !!chapter
+    && deriveChapterLifecycle(chapter) === 'Stale';
+  const handleRenderChanges = useCallback((onSubmit?: (accepted: Promise<boolean>) => void) => {
+    const onBlocked = (msg: string) => setConfirmConfig({
+      title: 'Queue Blocked',
+      message: msg,
+      onConfirm: () => {},
+      confirmText: 'OK',
+    });
+    const accepted = executeQueue(effectiveSelectedVoice, onBlocked, (msg: string) => setQueueNotice(msg), false);
+    onSubmit?.(accepted);
+  }, [executeQueue, effectiveSelectedVoice, setConfirmConfig, setQueueNotice]);
+
   const handleCopyDebugState = useCallback(async () => {
     if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
     const allUpdates = [
@@ -1097,6 +1113,8 @@ export function useStudioChapter({
     hasRenderedSegments,
     hasPartialSegmentProgress,
     shouldWarnBeforeRequeue,
+    canRenderChanges,
+    handleRenderChanges,
     anyEnginesEnabled,
     queueVoiceStatus,
     queueButtonLabel,

@@ -1698,3 +1698,16 @@
   font-size: var(--type-micro);
   font-style: italic;
 }
+
+/* Name field in the Book stage's Templates group. */
+.book-templates-card__name {
+  width: 100%;
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact);
+  background: var(--surface-light);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-callout);
+}

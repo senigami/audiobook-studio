@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import time
 import uuid
 import logging
 from typing import Any, Optional, Dict, List
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from app.core.security import verify_api_key, rate_limit
+from app.api import tts_request_log
 from app.orchestration.tasks.api_synthesis import ApiSynthesisTask
 from app.orchestration.scheduler.orchestrator import create_orchestrator
 from app.orchestration.scheduler.resources import is_paused
@@ -45,6 +47,32 @@ tts_app = FastAPI(
     redoc_url=None,
     dependencies=[Depends(verify_api_key), Depends(rate_limit)],
 )
+
+
+
+@tts_app.middleware("http")
+async def _note_request(request: Request, call_next):
+    """Note every outside request, refused ones too: route and answer, never the body or the key."""
+    started = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        tts_request_log.record_request(
+            app=tts_request_log.app_label(
+                request.headers.get("user-agent"),
+                status_check=tts_request_log.STATUS_CHECK_HEADER in request.headers,
+            ),
+            client=request.client.host if request.client else "unknown",
+            method=request.method,
+            # The path alone, with no query string.
+            path=request.scope.get("path", ""),
+            status=status,
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+        )
+
 
 router = APIRouter()
 

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { StockVoicePicker } from '@/pages/Voices/components/StockVoicePicker';
 import { api } from '@/api';
@@ -144,5 +144,91 @@ describe('StockVoicePicker', () => {
         setup();
 
         expect(await screen.findByText('This engine returned no voices.')).toBeInTheDocument();
+    });
+});
+
+const SPOKEN = [
+    { id: 'a', name: 'Alex', labels: { language: 'en-US' }, preview_url: null, category: '' },
+    { id: 'd', name: 'Daniel', labels: { language: 'en-GB' }, preview_url: null, category: '' },
+    { id: 'k', name: 'Kate', labels: { language: 'en_GB' }, preview_url: null, category: '' },
+    { id: 't', name: 'Thomas', labels: { language: 'fr-FR' }, preview_url: null, category: '' },
+    { id: 'n', name: 'Nameless', labels: {}, preview_url: null, category: '' },
+];
+
+describe('StockVoicePicker languages', () => {
+    const load = async (browser: string, value = '') => {
+        vi.spyOn(window.navigator, 'language', 'get').mockReturnValue(browser);
+        fetchEngineVoices.mockResolvedValue({ engine_id: 'e', voices: SPOKEN });
+        const onChange = setup(value);
+        await screen.findByRole('listbox');
+        return onChange;
+    };
+    const rows = () => (screen.queryByRole('listbox') ? within(screen.getByRole('listbox')).getAllByRole('option') : []);
+    const names = () => rows().map((o) => o.querySelector('.stock-voice-picker__name')?.textContent);
+    const menu = () => screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement;
+
+    it("starts on the browser's language and names it in words", async () => {
+        await load('en-GB');
+
+        expect(menu().value).toBe('en-GB');
+        expect([...menu().options].map((o) => o.textContent)).toEqual([
+            'All languages', 'English (United Kingdom)', 'English (United States)', 'French (France)',
+        ]);
+        expect(names()).toEqual(['Daniel', 'Kate']);
+        expect(screen.getByRole('option', { name: /Daniel/ })).toHaveTextContent('English (United Kingdom)');
+        expect(screen.queryByText('en-GB')).toBeNull();
+    });
+
+    it('shows every voice under its language heading for All languages', async () => {
+        await load('ja-JP');
+
+        expect(menu().value).toBe('');
+        expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-labelledby') && document.getElementById(g.getAttribute('aria-labelledby')!)?.textContent))
+            .toEqual(['English (United Kingdom)', 'English (United States)', 'French (France)', 'Language not stated']);
+        expect(screen.getByRole('group', { name: 'French (France)' })).toContainElement(screen.getByRole('option', { name: /Thomas/ }));
+        expect(names()).toEqual(['Daniel', 'Kate', 'Alex', 'Thomas', 'Nameless']);
+    });
+
+    it("starts on the saved voice's language so the choice stays in view", async () => {
+        await load('en-GB', 't');
+
+        expect(menu().value).toBe('fr-FR');
+        expect(screen.getByRole('option', { name: /Thomas/ })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('searches within the chosen language only', async () => {
+        await load('en-GB');
+
+        fireEvent.change(screen.getByLabelText('Search voices'), { target: { value: 'thomas' } });
+        expect(names()).toEqual([]);
+
+        fireEvent.change(menu(), { target: { value: '' } });
+        expect(names()).toEqual(['Thomas']);
+
+        fireEvent.change(screen.getByLabelText('Search voices'), { target: { value: 'kingdom' } });
+        expect(names()).toEqual(['Daniel', 'Kate']);
+    });
+
+    it('has one tab stop in the list and moves with the arrow keys', async () => {
+        await load('ja-JP');
+        const options = rows();
+        expect(options.map((o) => o.tabIndex)).toEqual([0, -1, -1, -1, -1]);
+
+        options[0].focus();
+        fireEvent.keyDown(options[0], { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(options[1]);
+        fireEvent.keyDown(options[1], { key: 'End' });
+        expect(document.activeElement).toBe(options[4]);
+        fireEvent.keyDown(options[4], { key: 'Home' });
+        expect(document.activeElement).toBe(options[0]);
+    });
+
+    it('offers no language menu when no voice states a language', async () => {
+        fetchEngineVoices.mockResolvedValue({ engine_id: 'e', voices: VOICES });
+        setup();
+        await screen.findByRole('option', { name: /Rachel/ });
+
+        expect(screen.queryByRole('combobox')).toBeNull();
+        expect(screen.queryByRole('group')).toBeNull();
     });
 });

@@ -181,6 +181,10 @@ class RemoteBridgeHandler:
             return self._get_tts_client().preview_github_plugin(git_url)
         return self._get_tts_client().preview_github_plugin(git_url, commit=commit)
 
+    def update_plugin(self, engine_id: str, git_url: str, commit: str, version: str) -> dict[str, Any]:
+        """Replace an installed plugin with a pinned commit via TTS Server."""
+        return self._get_tts_client().update_plugin(engine_id, git_url, commit, version)
+
     def confirm_plugin_import(self, token: str) -> dict[str, Any]:
         """Complete a staged plugin import."""
         return self._get_tts_client().confirm_plugin_import(token)
@@ -196,6 +200,10 @@ class RemoteBridgeHandler:
     def list_engine_voices(self, engine_id: str) -> dict[str, Any]:
         """Return the engine's own voices via the TTS Server."""
         return self._get_tts_client().get_engine_voices(engine_id)
+
+    def engine_account_usage(self, engine_id: str) -> dict[str, Any]:
+        """Return the engine's account usage via the TTS Server."""
+        return self._get_tts_client().get_engine_usage(engine_id)
 
     def _get_tts_client(self) -> Any:
         """Connect to global watchdog client."""

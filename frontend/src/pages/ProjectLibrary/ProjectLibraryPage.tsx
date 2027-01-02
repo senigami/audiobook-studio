@@ -3,6 +3,7 @@ import { Plus, Book, ImageIcon, Loader2, ChevronRight, Check, Search } from 'luc
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useProjectLibrary } from '@/hooks/useProjectLibrary';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
+import { NewBookTemplateField } from '@/pages/ProjectLibrary/components/NewBookTemplateField';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { LibraryToolbar } from './components/LibraryToolbar';
 import { LibraryBookCard } from './components/LibraryBookCard';
@@ -59,7 +60,10 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
         searchQuery,
         setSearchQuery,
         filteredProjects,
-        existingSeries
+        existingSeries,
+        templates,
+        templateId,
+        chooseTemplate
     } = useProjectLibrary(onSelectProject);
 
     const prefersReducedMotion = useReducedMotion();
@@ -197,6 +201,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                     </div>
                                     <input type="file" ref={fileInputRef} onChange={handleCoverChange} accept="image/*" className="project-library-hidden-input" />
                                     <div className="project-library-form-fields">
+                                        <NewBookTemplateField templates={templates} value={templateId} onChange={chooseTemplate} />
                                         <div>
                                             <label htmlFor="new-book-name" className="label-uppercase-sm">Title *</label>
                                             <input id="new-book-name"
@@ -401,6 +406,7 @@ export const ProjectLibrary: React.FC<ProjectLibraryProps> = ({ onSelectProject,
                                 <input type="file" ref={fileInputRef} onChange={handleCoverChange} accept="image/*" className="project-library-hidden-input" />
 
                                 <div className="project-library-form-fields">
+                                    <NewBookTemplateField templates={templates} value={templateId} onChange={chooseTemplate} />
                                     <div>
                                         <label htmlFor="new-book-name" className="label-uppercase-sm">Title *</label>
                                         <input id="new-book-name"

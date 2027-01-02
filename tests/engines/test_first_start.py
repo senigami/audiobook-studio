@@ -512,7 +512,7 @@ def test_first_start_waits_longer_than_five_minutes_for_the_download():
     def get(url, **_kwargs):
         return reply("GET", url, [_xtts()])
 
-    def post(url, *, json, timeout):
+    def post(url, *, json, timeout, **_kwargs):
         timeouts["verify"] = timeout
         if timeout < 20 * 60:
             raise httpx.ReadTimeout("still downloading")
@@ -536,7 +536,7 @@ def test_an_ordinary_verify_keeps_the_five_minute_limit():
 
     seen = []
 
-    def post(url, *, json, timeout):
+    def post(url, *, json, timeout, **_kwargs):
         seen.append(timeout)
         return httpx.Response(200, json={"ok": True}, request=httpx.Request("POST", url))
 
@@ -800,3 +800,24 @@ def test_an_engine_that_is_on_shows_the_check_it_gets_after_an_update():
         worker.join(timeout=5)
 
     assert _shown(_xtts(enabled=True, verified=True)) is None
+
+
+def test_leaving_a_failed_engine_off_hides_its_failed_check_across_restarts(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.api.web import app as fastapi_app
+
+    failed = {"engine_version": "1.0.1", "outcome": "verify_failed", "failed_checks": 1}
+    update_settings({RECORD_KEY: {"version": 1, "engines": {"xtts": failed}}})
+    assert _shown()["state"] == "failed"
+    bridge = FakeBridge([_xtts()])
+
+    with patch("app.api.routers.engines_registry.create_voice_bridge", return_value=bridge):
+        response = TestClient(fastapi_app).put("/api/engines/xtts/settings", json={"enabled": False})
+
+    assert response.status_code == 200
+    assert _shown() is None
+    # A restart forgets the in-memory state and reads only the saved record.
+    monkeypatch.setattr(first_start, "_states", {})
+    assert _shown() is None
+    assert run_first_start(bridge) == {"xtts": "skip:user_decided"}
+    assert bridge.verify_calls == []

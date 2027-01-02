@@ -21,6 +21,10 @@ const EXPLANATIONS: Record<string, FailureExplanation> = {
   engine_unavailable: { reason: 'the voice engine is not available', step: 'engine-settings' },
   invalid_request: { reason: "this voice can't read that text", step: 'switch-voice' },
   synthesis_failed: { reason: 'the voice engine could not render it', step: 'retry' },
+  quota_exceeded: {
+    reason: "This engine's allowance for this period is used up. Wait for it to reset or upgrade your plan with the engine's service.",
+    step: 'engine-settings',
+  },
 };
 
 const UNKNOWN: FailureExplanation = { reason: 'the render did not finish', step: 'retry' };

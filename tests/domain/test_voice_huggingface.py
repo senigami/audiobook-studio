@@ -43,9 +43,9 @@ class FakeHFHubClient:
         self._upload_commit_id = upload_commit_id
         self.upload_calls: list[dict[str, Any]] = []
 
-    def search_models(self, *, tag: str, query: Optional[str] = None) -> list[dict[str, Any]]:
+    def search_models(self, *, tag: str, query: Optional[str] = None, limit: Optional[int] = None) -> list[dict[str, Any]]:
         assert tag == "audiobook-studio-voice"
-        return self._search_results
+        return self._search_results[:limit]
 
     def get_model_card(self, hub_id: str, *, revision: Optional[str] = None) -> dict[str, Any]:
         return self._card
@@ -53,7 +53,7 @@ class FakeHFHubClient:
     def download_files(self, hub_id, *, revision=None, token=None) -> list[Path]:  # pragma: no cover - unused here
         return []
 
-    def upload_files(self, hub_id, folder_path, *, tags, token) -> str:
+    def upload_files(self, hub_id, folder_path, *, tags, token, private) -> str:
         # Record everything the module handed us so tests can assert the
         # token is used only as an opaque credential, never serialized.
         self.upload_calls.append({"hub_id": hub_id, "folder_path": folder_path, "tags": tags, "token": token})

@@ -1,6 +1,7 @@
-import type React from 'react';
+import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { LexiconPrefillContext } from '@/pages/Book/components/lexiconPrefill';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { DirectorsConsole } from '@/pages/ChapterEditor/components/DirectorsConsole';
@@ -42,6 +43,7 @@ const castExport = vi.fn();
 const castSaveNext = vi.fn();
 const castComplete = vi.fn();
 const castRender = vi.fn();
+const castChanges: { run?: () => void } = {};
 const castBlock: { reason?: string } = {};
 
 function CastToolMockBody() {
@@ -54,6 +56,7 @@ function CastToolMockBody() {
     onExport: castExport,
     onSaveAndNext: castSaveNext,
     onComplete: castComplete,
+    onRenderChanges: castChanges.run,
     onRender: castRender,
     renderLabel: 'Render chapter',
     renderDisabled: Boolean(castBlock.reason),
@@ -264,7 +267,8 @@ describe('DirectorsConsole workspace', () => {
         expect(within(menu).getByRole('menuitem', { name: label })).toBeInTheDocument();
       }
       expect(within(menu).getByRole('menuitemcheckbox', { name: 'Pronunciation' })).toBeInTheDocument();
-      for (const label of ['Casting Call', 'Script Supervisor', 'Plugin']) {
+      expect(within(menu).getByRole('menuitem', { name: 'Casting Call' })).toBeInTheDocument();
+      for (const label of ['Script Supervisor', 'Plugin']) {
         expect(within(menu).queryByRole('menuitem', { name: label })).not.toBeInTheDocument();
       }
 
@@ -287,6 +291,58 @@ describe('DirectorsConsole workspace', () => {
       expect(screen.queryByTestId('lexicon-stub')).not.toBeInTheDocument();
     });
 
+    it('offers Fix pronunciation for a word selected in the chapter text and hands it to the panel', async () => {
+      const user = userEvent.setup();
+      const Probe = () => {
+        const prefill = React.useContext(LexiconPrefillContext);
+        return <div data-testid="prefill">{prefill ? `${prefill.word}#${prefill.nonce}` : 'none'}</div>;
+      };
+      renderConsole({ lexicon: <Probe /> });
+      let menu = await openMenu(user, 'More');
+      expect(within(menu).queryByRole('menuitem', { name: /Fix pronunciation/ })).toBeNull();
+      await user.keyboard('{Escape}');
+
+      const select = (parent: HTMLElement, text: string) => {
+        const holder = document.createElement('span');
+        holder.textContent = text;
+        parent.appendChild(holder);
+        act(() => {
+          document.getSelection()?.selectAllChildren(holder);
+          document.dispatchEvent(new Event('selectionchange'));
+        });
+      };
+      const canvas = screen.getByRole('tabpanel');
+      select(canvas, '  Cthulhu ');
+      // A selection outside the text, such as in the menu, keeps the last word.
+      select(document.body, 'More words');
+
+      menu = await openMenu(user, 'More');
+      await user.click(within(menu).getByRole('menuitem', { name: 'Fix pronunciation of "Cthulhu"' }));
+      expect(within(screen.getByTestId('inspector')).getByTestId('prefill')).toHaveTextContent('Cthulhu#1');
+
+      select(canvas, 'A whole sentence is far too long to be a pronunciation fix.');
+      menu = await openMenu(user, 'More');
+      expect(within(menu).queryByRole('menuitem', { name: /Fix pronunciation/ })).toBeNull();
+    });
+
+    it('offers Render changes only when the mode reports changed lines to render', async () => {
+      const user = userEvent.setup();
+      const first = renderConsole();
+      const menu = await openMenu(user, 'More');
+      expect(within(menu).queryByRole('menuitem', { name: 'Render changes' })).toBeNull();
+      first.unmount();
+
+      castChanges.run = vi.fn();
+      try {
+        renderConsole();
+        await user.click(within(await openMenu(user, 'More')).getByRole('menuitem', { name: 'Render changes' }));
+        expect(castChanges.run).toHaveBeenCalledTimes(1);
+        expect(castRender).not.toHaveBeenCalled();
+      } finally {
+        castChanges.run = undefined;
+      }
+    });
+
     it('offers the View section only in Cast, the mode that reads it', async () => {
       const user = userEvent.setup();
       renderConsole();
@@ -304,10 +360,10 @@ describe('DirectorsConsole workspace', () => {
       const user = userEvent.setup();
       renderConsole();
       const menu = await openMenu(user, 'More');
-      for (const label of ['Casting Call', 'Script Supervisor', 'Plugin']) {
+      for (const label of ['Script Supervisor', 'Plugin']) {
         expect(within(menu).getByRole('menuitem', { name: label })).toBeInTheDocument();
       }
-      await user.click(within(menu).getByRole('menuitem', { name: 'Casting Call' }));
+      await user.click(within(menu).getByRole('menuitem', { name: 'Script Supervisor' }));
       expect(screen.getByRole('tabpanel')).toHaveTextContent('Coming soon');
       setDevModeEnabled(false);
     });

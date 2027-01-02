@@ -27,3 +27,21 @@ export function getChapterImportFileTitle(file: File): string {
 export function getChapterImportError(file: File): string {
   return `Studio can't import ${file.name}. Use ${CHAPTER_IMPORT_TYPES_LABEL}.`;
 }
+
+/** The Add Chapter sheet also takes an EPUB, which it splits into chapter rows before import. */
+export const CHAPTER_SHEET_IMPORT_ACCEPT = `${CHAPTER_IMPORT_ACCEPT},.epub`;
+export const CHAPTER_SHEET_TYPES_LABEL = '.docx, .txt, .md or .epub';
+
+export function isEpubFile(file: File): boolean {
+  return getChapterImportFileExtension(file) === 'epub';
+}
+
+/**
+ * One chapter read from an EPUB, as a text file the ordinary chapter import takes.
+ * The file is named for the chapter title, which import uses as the chapter's title.
+ * `order` keeps two chapters with the same title and length apart.
+ */
+export function epubChapterFile(title: string, text: string, order: number): File {
+  const name = title.replace(/[\\/]/g, '-').trim() || `Chapter ${order + 1}`;
+  return new File([text], `${name}.txt`, { type: 'text/plain', lastModified: order });
+}

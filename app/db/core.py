@@ -290,6 +290,25 @@ def init_db():
                 )
             """)
 
+            # Listening notes (#450). Additive and idempotent, so it runs on
+            # every boot and an existing database gains the table here.
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS chapter_notes (
+                    id TEXT PRIMARY KEY,
+                    chapter_id TEXT NOT NULL,
+                    segment_id TEXT,
+                    position_seconds REAL,
+                    text TEXT NOT NULL,
+                    created_at REAL,
+                    rerender_job_id TEXT,
+                    rerender_requested_at REAL
+                )
+            """)
+            cursor.execute("""
+                CREATE INDEX IF NOT EXISTS idx_chapter_notes_chapter_id
+                ON chapter_notes (chapter_id)
+            """)
+
             # Non-unique indexes on hot lookup/join columns (PERF-3: the
             # queue/history correlated-subquery cliff). CREATE INDEX IF NOT
             # EXISTS is idempotent and runs on every boot, so this also
@@ -334,6 +353,9 @@ def init_db():
             add_column_if_missing("ALTER TABLE processing_queue ADD COLUMN engine TEXT", "processing_queue.engine")
             add_column_if_missing("ALTER TABLE processing_queue ADD COLUMN segment_ids TEXT", "processing_queue.segment_ids")
             add_column_if_missing("ALTER TABLE characters ADD COLUMN chapter_id TEXT", "characters.chapter_id")
+            # Null scope reads as a book entry; series holds the series name for a series entry.
+            add_column_if_missing("ALTER TABLE lexicon ADD COLUMN scope TEXT", "lexicon.scope")
+            add_column_if_missing("ALTER TABLE lexicon ADD COLUMN series TEXT", "lexicon.series")
 
             # W-PERF safe-foundation (task 001): additive, nullable performance-metadata
             # columns. Nothing reads these yet -- schema-only, no behavior change.

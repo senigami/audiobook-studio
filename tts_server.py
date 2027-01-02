@@ -1,7 +1,12 @@
 """TTS Server entry point.
 
-Usage:
-    python -u tts_server.py [--port PORT] [--plugins-dir PATH] [--host HOST]
+Usage (by hand, for development; Studio starts it for you):
+    STUDIO_TTS_SERVER_TOKEN=<any secret> python -u tts_server.py [--port PORT]
+    [--plugins-dir PATH] [--host HOST]
+
+Every request must send that secret in the ``X-Studio-TTS-Token`` header. With
+no token the server does not start. Studio passes its own token on stdin
+(``--token-stdin``).
 
 This script is the subprocess spawned by Studio.  When the server is ready to
 accept connections it prints ``READY:{port}`` to stdout so the Studio watchdog
@@ -12,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import signal
 import socket
 import sys
@@ -21,6 +27,7 @@ import uvicorn
 
 from app.core.config import PLUGINS_DIR
 from app.core.constants import TTS_SERVER_GRACEFUL_SHUTDOWN_SECONDS
+from app.engines.tts_auth import TOKEN_ENV, read_startup_token
 
 logging.basicConfig(
     level=logging.INFO,
@@ -89,7 +96,18 @@ def main() -> None:
         default=10,
         help="Number of ports to try if requested port is taken (default: 10)",
     )
+    parser.add_argument(
+        "--token-stdin",
+        action="store_true",
+        help="Read the access token from the first line of stdin (used by Studio)",
+    )
     args = parser.parse_args()
+
+    # Read before any plugin code runs.
+    token = read_startup_token(args.token_stdin, sys.stdin, os.environ)
+    if not token:
+        logger.error("No access token. Studio passes one itself; by hand, set %s.", TOKEN_ENV)
+        sys.exit(1)
 
     # Resolve the plugins directory to an absolute repo-root path.
     plugins_dir = args.plugins_dir.resolve()
@@ -110,7 +128,12 @@ def main() -> None:
 
     # Import the app here (after arg parsing) to avoid unnecessary import-time
     # side effects during --help or argument errors.
-    from app.tts_server.server import app, load_plugins, set_ready_port  # noqa: PLC0415
+    from app.tts_server.server import app, load_plugins, set_auth_token, set_ready_port  # noqa: PLC0415
+    from app.tts_server.plugin_staging import settle_interrupted_updates  # noqa: PLC0415
+
+    set_auth_token(token)
+    # Before loading: an update the last run left unfinished is undone first.
+    settle_interrupted_updates(plugins_dir)
 
     if not args.no_verify:
         load_plugins(plugins_dir)

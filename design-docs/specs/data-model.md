@@ -1,9 +1,9 @@
 # Data Model
 
 ```
-spec_version: 1.38.0
+spec_version: 1.42.5
 status: active
-updated: 2026-12-27
+updated: 2027-01-02
 sources:
   - app/domain/chapters/operations.py
   - app/db/segment_alignment.py
@@ -17,6 +17,9 @@ sources:
   - app/db/__init__.py
   - app/db/characters.py
   - app/db/lexicon.py
+  - app/db/chapter_notes.py
+  - app/domain/projects/templates.py
+  - app/db/insights.py
   - app/utils/text/lexicon.py
   - app/db/segment_gc.py
   - app/db/chapters_cleanup.py
@@ -41,6 +44,15 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.42.5 | 2027-01-02 | **Cast saves (#810).** Joining painted words judges each pair of rows once. Casting Call removes the characters it made only when the save did not commit. Any route that finds the chapter lock held answers 409. |
+| 1.42.4 | 2027-01-02 | **A cast save is one transaction, and a plugin write never leaves a stale basis (#810).** `save_script_assignments` commits all of its splits, paints and joins once, under one `chapter_lock`, with one contiguity check and one `render_epoch` bump; any error rolls back every row. A plugin SDK write that changes a line's speaker clears `speaker_basis`. |
+| 1.42.3 | 2027-01-02 | **Only a real speaker choice is stored as `you` (#810); `state.json` holds unanswered interrupted jobs.** A cue edit that repeats the speaker and a plugin SDK write record nothing; an empty `character_id` is stored as NULL; later entries in one batch are judged against earlier ones; a protected automatic entry leaves `performance_data` alone. |
+| 1.42.2 | 2027-01-02 | **An unlabelled record write cannot replace a person's choice (#810).** A write that sends `needs_review` without `basis: "you"` counts as automatic, so it leaves a `you` line alone. |
+| 1.42.1 | 2027-01-02 | **Joining lines keeps notes and, for a record-only write, audio (#450, #810).** A note on a line that is joined into the one before it moves to the joined line. A range that only records how a line was decided no longer joins rendered lines. |
+| 1.42.0 | 2027-01-01 | **Who says each line, shared with Storyteller Stage (#810).** `speaker_basis` and `needs_review` on `chapter_segments`, additive columns that existed unread since 1.11.0, are now written and read (`app/domain/chapters/speaker_record.py`). No migration: existing rows read as an empty basis that needs no review. See Speaker record. |
+| 1.41.0 | 2027-01-01 | **`chapter_notes` table (#450).** Listening notes, one row per note: the chapter, the line (`segment_id`), the time in the chapter audio (`position_seconds`, null when none was loaded), the text, and the job that renders the line again once one was asked for. Additive: `init_db` creates it with `CREATE TABLE IF NOT EXISTS` on every boot, so a fresh database and an existing one both have it and no runner version is added (the shipped demo library stays at the versions it records). The notes payload carries `version: 1`. Deleting a chapter or a book deletes its notes. |
+| 1.40.0 | 2027-01-01 | **`lexicon` entries for a series or every book (#428).** Two additive nullable columns, `scope` (`book` \| `series` \| `global`; null reads as `book`) and `series` (the series name a series entry belongs to). `get_lexicon(project_id)` now returns what a render substitutes: the book's entries, its series' and the global ones, one per word with the most specific scope winning. `list_lexicon(project_id)` returns all of them with `active`. Every render path already reads `get_lexicon`, so precedence is decided in one place. The unused `app/domain/text/pronunciation.py` stub is removed. |
+| 1.39.0 | 2027-01-01 | **Book templates (#446).** New section: one versioned JSON file per template in the templates folder, holding chapter titles, book-wide cast and settings, never text or audio. No database change. |
 | 1.38.0 | 2026-12-29 | **Stored text is LF only, and drifted rows are realigned before an edit.** A save with Windows line endings left them on the segment rows, so a later line edit cut the chapter text in the wrong place. Saves now normalize line endings for the chapter and its rows, and an edit, split, range paint or compaction on a chapter whose rows differ only in whitespace repairs it first, converting the chosen positions; any difference in words is refused with 409. No schema change. |
 | 1.37.2 | 2026-12-29 | Corrections: orphan cleanup deletes only tombstoned files, single-chapter export has no timing file, a forced update may change one finished status to another, and what a restore does without a timing file. |
 | 1.37.1  | 2026-12-29 | **A range assignment takes blank edges (#699).** When what is left before or after the painted words is only spaces, the range covers it too, so a split never leaves a line of only spaces. A blank remainder with a line break stays on its own, because it ends a paragraph. After a range paint, the painted rows merge with same-voice neighbours in the same sentence, because one row is one recording. Rows stay apart at a sentence end or line break, when `performance_data` differs, and when the joined text would pass the engine's chunk limit. The merge keeps offsets, `text_hash` and contiguity, tombstones the old audio and bumps `render_epoch`. |
@@ -121,9 +133,12 @@ All access is RLock-guarded. Writes are atomic: a uniquely named temp file in th
 ```json
 {
   "jobs": { ... },
-  "settings": { ... }
+  "settings": { ... },
+  "held_recovery": { "version": 1, "jobs": [ ... ] }
 }
 ```
+
+`held_recovery` is present only while interrupted jobs wait for an answer (queue-jobs.md §5.3a).
 
 ### jobs
 
@@ -227,15 +242,26 @@ Managed by `app/db/`. The DB MUST NOT auto-migrate on import — callers invoke 
 | `audio_generated_at` | REAL | Unix epoch seconds |
 | `performance_data` | TEXT (JSON) | W-PERF: sparse performance-script annotation blob, nullable; validated shape defined in `app/domain/chapters/performance_schema.py`. NULL on most rows and unread by any code path yet. |
 | `speaker_confidence` | REAL | W-PERF: 0.0–1.0 AI speaker-assignment confidence; NULL = human-assigned. Unread by any code path yet. |
-| `speaker_basis` | TEXT | W-PERF: `explicit_source` \| `inferred_from_context` \| `studio_override`, etc. Unread by any code path yet. |
+| `speaker_basis` | TEXT | How the speaker was decided: `you`, `text`, `ai`, `pronoun`, or NULL (nobody knows). The API calls it `basis`. See Speaker record. |
 | `speaker_evidence` | TEXT (JSON) | W-PERF: array of evidence quotes from AI extraction, nullable. Unread by any code path yet. |
-| `needs_review` | INTEGER | W-PERF: boolean flag, default 0. Unread by any code path yet. |
+| `needs_review` | INTEGER | 1 while a spoken line has no speaker and was sent or found as unresolved, else 0. See Speaker record. |
 | `review_reasons` | TEXT (JSON) | W-PERF: array of reason strings, nullable. Unread by any code path yet. |
 | `locked` | INTEGER | W-PERF: boolean, default 0 — human has confirmed, AI must not overwrite. Unread by any code path yet. |
 | `ai_suggested` | INTEGER | W-PERF: boolean, default 0 — row was AI-seeded, not yet confirmed. Unread by any code path yet. |
 | `start_offset` | INTEGER | #232 Task 005: Unicode code-point offset into `chapters.text_content` where this row's text begins. Populated for every row by migration version 2 (`ux_seg_start` unique per `chapter_id`); NULL only on a schema between migration 1 and 2. |
 | `end_offset` | INTEGER | #232 Task 005: Unicode code-point offset where this row's text ends (exclusive). Same population/uniqueness story as `start_offset` (`ux_seg_end`). No DB-level `end_offset > start_offset` CHECK yet — see the 1.15.0 changelog row for why. |
 | `text_hash` | TEXT | #232 Task 001/005: `segment_text_hash(text_content)` (`sha256(text_content.strip())`), the write-back fingerprint guard's (Task 003) comparison key. Never NULL from migration 1 onward. |
+
+#### Speaker record (#810)
+
+`PUT /api/chapters/{id}/script-view/assignments` takes optional `basis` (`you`, `text`, `ai`, `pronoun`, and `empty`, `""` or null for nobody knows) and `needs_review` on each assignment and range assignment; `script-view` returns both on every span (`basis` is `""` when empty). An unknown value, or `needs_review: true` with a character, a voice or `basis: "you"`, is refused (422) before anything is written.
+
+- An entry that sends neither field is a person's choice: naming or changing a speaker stores `you`, taking the speaker away stores nothing, and either clears `needs_review`. A cue edit that repeats the line's speaker keeps the record. `PUT /api/segments/{id}` and `POST /api/segments/bulk-update` follow the same rule. A plugin SDK write (`StudioPluginContext.update_segment`) is not a person: one that changes a line's speaker clears the basis (NULL), and one that does not leaves it. An empty `character_id` is stored as NULL.
+- A line with no speaker needs review when `needs_review` is sent true, or when `basis` `empty`, `pronoun` or `ai` is sent without `needs_review`. A line with a speaker, or one the audiobook does not read, never does.
+- A write that sends either field without `basis: "you"`, or sends `needs_review: true`, is automatic and MUST NOT change a line whose basis is `you`: that line keeps its speaker, record and `performance_data`. A range that touches such a line is skipped whole. Entries in one request are judged in order, each against the result of the ones before it.
+- A change to the record alone MUST NOT drop audio. A range that only records and covers rendered text is applied to the whole rows instead of splitting them, and never joins a rendered row to its neighbour.
+- A chapter whose lock row is held answers 409 ("This chapter is busy with another change. Try again in a moment.") on the script-view save, compact, Casting Call accept, segment edit and split routes; nothing is written.
+- Splitting a line, by hand or by a text edit, copies the record to both halves; quotation-free words left beside a quotation that was given a speaker stop needing review. A row whose text is edited keeps its record; new text starts empty. Rows with different `needs_review` are never merged, and a merged row is `you` if either half was. Deleting a character clears the record of its lines.
 
 #### Rows and chapter text stay in step
 
@@ -318,7 +344,7 @@ Records every job that has ever been submitted. This is the durable history; liv
 
 ### lexicon
 
-Per-project pronunciation substitutions. Each entry maps a source word to a replacement string that is substituted **before** text is sent to the TTS engine.
+Pronunciation substitutions for one book, a series or every book. Each entry maps a source word to a replacement string that is substituted **before** text is sent to the TTS engine.
 
 | Column | Type | Notes |
 |--------|------|-------|
@@ -327,6 +353,10 @@ Per-project pronunciation substitutions. Each entry maps a source word to a repl
 | `word` | TEXT | Source word (matched whole-word, case-insensitive) |
 | `replacement` | TEXT | Plain-text replacement |
 | `created_at` | REAL | Unix epoch seconds |
+| `scope` | TEXT NULL | `book` \| `series` \| `global`. Null (rows from before 1.40.0) reads as `book` |
+| `series` | TEXT NULL | For a `series` entry, the series name copied from the book it was added from. Matched to `projects.series` ignoring case and extra spaces |
+
+`project_id` is the book the entry was added from, for every scope.
 
 **Application:** `app/utils/text/lexicon.apply_lexicon(text, entries)` is called with all entries for a project loaded once per render job. Application points by path:
 - **xtts** (standard, bake, segments): loaded once then applied per group in `tts_engines/tts_xtts/plugin/studio/standard_handler.handle_xtts_standard()`, `bake.handle_xtts_bake()`, and `segments.handle_xtts_segments()`.
@@ -336,11 +366,28 @@ Per-project pronunciation substitutions. Each entry maps a source word to a repl
 
 **Zero-impact invariant:** when a project has no lexicon entries, the original text string is returned unchanged (no allocation, no regex compile). Existing renders for projects without a lexicon are byte-identical.
 
-**Scope:** book/project only (no series/global). Plain-text substitution only (no IPA/SSML).
+**Scope and precedence:** `db.lexicon.get_lexicon(project_id)` returns the book's own entries, the `series` entries whose series matches the book's, and every `global` entry, then keeps one per word (case-insensitive): book beats series beats global (`resolve_lexicon`). `list_lexicon(project_id)` returns all of them with `active: false` on an overridden one. A series entry follows the series name: renaming a book's series detaches it from entries stored under the old name. Plain-text substitution only (no IPA/SSML): no engine contract declares a phonetic input, so there are no phonetic entries.
 
-**Duplicate-word rejection:** `add_lexicon_entry(project_id, word, replacement)` raises `ValueError` when *project_id* already has an entry whose `word` case-insensitively matches *word*. `apply_lexicon` applies entries as sequential substitutions over the same running string in insertion order, so two entries for the same word would otherwise chain unpredictably (e.g. `read`→`red` followed by `red`→`reed` silently turns `read` into `reed`). This guards entry *creation* only — `update_lexicon_entry` does not re-check for collisions when a word is edited in place; general substitution-chaining semantics across *different* words are out of scope.
+**Duplicate-word rejection:** `add_lexicon_entry(project_id, word, replacement)` raises `ValueError` when the same scope (that book, that series, or global) already has an entry whose `word` case-insensitively matches *word*. `apply_lexicon` applies entries as sequential substitutions over the same running string in insertion order, so two entries for the same word would otherwise chain unpredictably (e.g. `read`→`red` followed by `red`→`reed` silently turns `read` into `reed`). This guards entry *creation* only — `update_lexicon_entry` does not re-check for collisions when a word is edited in place; general substitution-chaining semantics across *different* words are out of scope.
 
-API: `GET/POST /api/projects/{project_id}/lexicon`, `PUT/DELETE /api/projects/{project_id}/lexicon/{entry_id}`. `POST` returns `400 {"status": "error", "message": "A lexicon entry for \"<word>\" already exists."}` on a duplicate word.
+API: `GET` answers `{ entries, series }` (every entry that reaches the book, each with `scope` and `active`; `series` is the book's series name or null). `POST` takes an optional form field `scope` (default `book`; `series` on a book with no series and any unknown value are `400`). `POST /api/projects/{project_id}/lexicon/preview` (JSON `{ text, allow_cloud }`) queues one scratch render of the text in the book's voice, or the default voice, as a `voice_ab_test` job exactly as an audition does, with the same `409 confirm_cloud` answer for a cloud voice. `GET/POST /api/projects/{project_id}/lexicon`, `PUT/DELETE /api/projects/{project_id}/lexicon/{entry_id}`. `POST` returns `400 {"status": "error", "message": "A lexicon entry for \"<word>\" already exists."}` on a duplicate word.
+
+### chapter_notes
+
+Listening notes written in Listen (#450). One row per note; a line can hold several.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | TEXT PK | uuid hex |
+| `chapter_id` | TEXT NOT NULL | the chapter the note belongs to |
+| `segment_id` | TEXT | the line the note was started on; the row is kept when that line later leaves the chapter |
+| `position_seconds` | REAL | seconds into the chapter audio when the note was started; null when no chapter audio was loaded |
+| `text` | TEXT NOT NULL | plain text, trimmed, 2,000 characters at most. Never a cue: cues live only in `chapter_segments.performance_data` |
+| `created_at` | REAL | unix time |
+| `rerender_job_id` | TEXT | the line render job asked for from this note; null until then |
+| `rerender_requested_at` | REAL | when that job was asked for |
+
+Index `idx_chapter_notes_chapter_id`. Created by `init_db` (`CREATE TABLE IF NOT EXISTS`), not by a runner migration. Access is `app/db/chapter_notes.py`; the routes are in `app/api/routers/chapter_notes.py` and answer `{ version: 1, notes }`. A note is accepted only for a line of its own chapter. When two lines are joined, the notes of both are on the joined line. `delete_chapter` and `delete_project` delete the notes with the chapter. Notes are not part of a book backup or a template.
 
 ### speakers
 
@@ -382,6 +429,25 @@ Stores per-render timing samples used for ETA prediction. (Lives in the separate
 | `sample_type` | TEXT | `chapter` \| `segment` \| `test` |
 
 Index: `idx_render_performance_completed_at` on `completed_at`.
+
+---
+
+## Book templates
+
+A template keeps what the next book in a series can reuse. Each is one file, `templates/<id>.json` under the data root (`TEMPLATES_DIR`), written whole under a temporary name and renamed.
+
+| Field | Meaning |
+|-------|---------|
+| `template_version` | `1`. A file with any other value is skipped by the list and cannot be used. |
+| `id` | 32 lowercase hex characters, made by the server. It must match the file name; any other id in a request is refused before a path is built. |
+| `name`, `created_at` | The name the person gave it (120 characters at most) and when it was saved. |
+| `settings` | `series`, `author`, `speaker_profile_name`, and `finishing` (the book's `finishing.json` settings). |
+| `chapters` | `[{ "title" }]` in book order. Titles only. |
+| `cast` | Book-wide characters (no chapter-scoped ones): `name`, `display_name`, `speaker_profile_name`, `default_emotion`, `color`, `role`, `character_type`, `aliases`, `voice_guidance`. |
+
+A template never holds chapter text, lines, audio, the cover, the description or the pronunciation list.
+
+Routes: `GET /api/templates` (`{ version, templates: [summary] }`), `POST /api/projects/{id}/template` (`{ name }`), `DELETE /api/templates/{id}`, `POST /api/templates/{id}/projects` (`{ name, series?, author?, series_position? }`). Starting a book from a template makes a new project with empty chapters of those titles, the cast and the settings; a series or author sent with the request wins over the template's. Export settings this version cannot read are left at the defaults.
 
 ---
 

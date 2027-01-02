@@ -99,13 +99,65 @@ def update_segments_status_bulk(segment_ids: List[str], chapter_id: str, status:
             logger.warning("Failed to clean up chapter audio after bulk segment reset", exc_info=True)
 
 def _encode_segment_updates(updates: Dict[str, Any]) -> Dict[str, Any]:
-    """Route performance_data through its validator before it becomes a bind value."""
+    """Route performance_data through its validator before it becomes a bind value.
+
+    A blank ``character_id`` means no character and is stored as NULL.
+    """
+    if "character_id" in updates and not str(updates["character_id"] or "").strip():
+        updates = {**updates, "character_id": None}
     if "performance_data" not in updates:
         return updates
     from ..domain.chapters.performance_schema import encode_performance_data  # noqa: PLC0415 -- db must not import domain at module load
     encoded = dict(updates)
     encoded["performance_data"] = encode_performance_data(encoded["performance_data"])
     return encoded
+
+
+def _line_speakers(cursor, segment_ids: List[str]) -> Dict[str, tuple]:
+    placeholders = ",".join(["?"] * len(segment_ids))
+    cursor.execute(
+        f"SELECT id, character_id, speaker_profile_name FROM chapter_segments WHERE id IN ({placeholders})",
+        segment_ids,
+    )
+    return {row["id"]: (row["character_id"] or None, row["speaker_profile_name"] or None) for row in cursor.fetchall()}
+
+
+def _record_hand_choice(
+    cursor, segment_ids: List[str], updates: Dict[str, Any], before: Dict[str, tuple]
+) -> None:
+    """A speaker set through the line routes was set by a person (#810).
+
+    A cue edit that repeats the line's speaker is not a choice of speaker.
+    """
+    if "character_id" not in updates and "speaker_profile_name" not in updates:
+        return
+    if "performance_data" in updates:
+        after = _line_speakers(cursor, segment_ids)
+        segment_ids = [sid for sid in segment_ids if after.get(sid) != before.get(sid)]
+        if not segment_ids:
+            return
+    if "speaker_basis" not in {row[1] for row in cursor.execute("PRAGMA table_info(chapter_segments)")}:
+        return
+    placeholders = ",".join(["?"] * len(segment_ids))
+    cursor.execute(
+        f"""
+        UPDATE chapter_segments
+           SET needs_review = 0,
+               speaker_basis = CASE
+                   WHEN character_id IS NOT NULL OR IFNULL(speaker_profile_name, '') != '' THEN 'you'
+               END
+         WHERE id IN ({placeholders})
+        """,
+        segment_ids,
+    )
+
+
+def _forget_changed_basis(cursor, segment_id: str, before: Dict[str, tuple]) -> None:
+    """A writer that is not a person changed the speaker: nobody chose this one (#810)."""
+    if _line_speakers(cursor, [segment_id]) == before:
+        return
+    if "speaker_basis" in {row[1] for row in cursor.execute("PRAGMA table_info(chapter_segments)")}:
+        cursor.execute("UPDATE chapter_segments SET speaker_basis = NULL WHERE id = ?", (segment_id,))
 
 
 def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
@@ -375,7 +427,8 @@ def _splice_segment_text_edit(conn, segment_id: str, new_text: str) -> str:
     return new_text
 
 
-def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
+def update_segment(segment_id: str, broadcast: bool = True, record_choice: bool = True, **updates) -> bool:
+    """Write one line. ``record_choice=False`` is for writers that are not a person."""
     if not updates: return False
     updates = _encode_segment_updates(updates)
     if updates.get("text_content") is not None:
@@ -408,9 +461,15 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
                 fields.append(f"{k} = ?")
                 values.append(v)
             values.append(segment_id)
+            compare = "performance_data" in updates or not record_choice
+            before = _line_speakers(cursor, [segment_id]) if compare else {}
             cursor.execute(f"UPDATE chapter_segments SET {', '.join(fields)} WHERE id = ?", values)
-            conn.commit()
             changed = cursor.rowcount > 0
+            if record_choice:
+                _record_hand_choice(cursor, [segment_id], updates, before)
+            else:
+                _forget_changed_basis(cursor, segment_id, before)
+            conn.commit()
             trace(
                 "segments.update_segment.db",
                 segment_id=segment_id,
@@ -525,13 +584,16 @@ def update_segments_bulk(segment_ids: List[str], **updates) -> bool:
 
             placeholders = ",".join(["?"] * len(segment_ids))
             query = f"UPDATE chapter_segments SET {', '.join(fields)} WHERE id IN ({placeholders})"
+            before = _line_speakers(cursor, segment_ids) if "performance_data" in updates else {}
             cursor.execute(query, values + segment_ids)
+            updated = cursor.rowcount > 0
+            _record_hand_choice(cursor, segment_ids, updates, before)
             conn.commit()
 
             # A line write never touches chapters.audio_generated_at: that is
             # the chapter audio's own render time, set by the stitch. Moving it
             # here hid a stale chapter once a single line rendered (#528).
-            return cursor.rowcount > 0
+            return updated
 
 def write_back_segment_audio_guarded(
     fingerprints: Dict[str, Dict[str, Any]],
@@ -818,6 +880,8 @@ def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
                             "audio_file_path": None,
                             "audio_generated_at": None,
                             "preserved": False,
+                            # A new half of an edited line keeps how its speaker was decided.
+                            "speaker_record": (row.get("speaker_basis"), row.get("needs_review") or 0),
                         })
                 if not any_kept:
                     deleted_ids.add(outcome.row_id)
@@ -1002,6 +1066,11 @@ def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
                             r["character_id"], r["speaker_profile_name"], r["audio_status"],
                             r["audio_file_path"], r["audio_generated_at"],
                         ),
+                    )
+                if any(r.get("speaker_record", ())):
+                    cursor.execute(
+                        "UPDATE chapter_segments SET speaker_basis = ?, needs_review = ? WHERE id = ?",
+                        (*r["speaker_record"], r["id"]),
                     )
                 continue
 

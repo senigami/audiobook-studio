@@ -20,6 +20,11 @@ class GithubPreviewRequest(BaseModel):
     git_url: str
 
 
+class UpdateCheckRequest(BaseModel):
+    """Body for ``POST /updates/check``. ``force`` is the Check now button."""
+    force: bool = False
+
+
 class ConcurrencyUpdateRequest(BaseModel):
     """Body for ``PUT /{engine_id}/concurrency``. ``cap=None`` clears the override."""
     cap: Optional[int] = None

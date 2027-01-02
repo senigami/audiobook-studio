@@ -1,7 +1,7 @@
 # Voice Bundle & Voice Directory Contract
 
 ```
-spec_version: 1.18.0
+spec_version: 1.21.1
 status: active
 sources:
   - app/domain/voices/manifest.py
@@ -20,6 +20,10 @@ sources:
 
 ## Changelog
 
+| 1.21.1  | 2027-01-02 | §6.6 (#115): checking a publish again while its sample is being made reuses that job instead of starting another. |
+| 1.21.0  | 2027-01-01 | §6.6 (#115): an upload must match the preview the user confirmed, a new repo is private unless Public is chosen, and an imported voice's licence carries over when republished. |
+| 1.20.0  | 2027-01-01 | §11.3: the stock voice picker gets a language menu and language headings, driven only by the voices' `language` label (#805). |
+| 1.19.0 | 2027-01-01 | **Hub consent, provenance and search limits (#115).** New §6.6: publishing is preview then confirm, `POST /upload` requires `consent: true`, search returns `{version, results, has_more}` capped at 50 with the author taken from the repo id, and import downloads the revision it records. §8.1: optional `provenance.hub` (version 1). |
 | 1.18.0 | 2026-12-30 | New §6.5 "Hugging Face repo layout". §11.2: the icon prompt's home is `iconPrompt.ts`. Removed pointers to the deleted planning folder. |
 | 1.17.0 | 2026-12-29 | **Voices made in Studio export (#713).** §6.1/§6.3/§6.4: export works out `spec`, `spec_version`, `image` and `samples` when the stored `voice.json` lacks them, names the missing tags in its error, and carries `icon.png`. Import accepts `icon.png` and gives the copy a new `id` when the id is taken. |
 | 1.16.1 | 2026-12-27 | Correction: import checks versions; strict schema validation runs on export. |
@@ -238,6 +242,13 @@ assets/<engine_id>/   # precomputed engine files, when the published variant has
 - **Import from the Hub** takes the repo's audio files as reference samples and fills the description, languages and tags from the model card. It does not read `voice.json` or `assets/`.
 - **Versioning `spec_version` (`MAJOR.MINOR`):** adding an optional field is a minor change; renaming, removing or retyping a required field is a major change. Zip import refuses a major other than 1 (§6.3).
 
+### 6.6 Studio's Hub endpoints (`/api/voices/huggingface`)
+
+- **Search** (`GET /search`) returns `{"version": 1, "results": [{hub_id, author, tags, likes}], "has_more"}` with at most 50 results. `author` is the part of `hub_id` before the slash.
+- **Import** (`POST /import`) needs `consent: true`, and downloads the exact revision whose card it read.
+- **Publish** is two calls. `POST /upload/preview` `{voice_id, hub_id}` builds the bundle and returns `{"version": 1, "status": "ready", "repo_id", "visibility": "new"|"public"|"private", "files", "sample_included", "preview_id"}`, or `status: "generating"` while a missing sample is made; asking again during that time answers with the same job and never starts a second one. It uploads nothing. `POST /upload` `{voice_id, hub_id, consent, preview_id, private}` MUST refuse (422) any request whose `consent` is not the JSON value `true`, and MUST refuse (409, fixed message) when `preview_id` does not match the bundle it just built: `preview_id` covers the repo id, the repo's visibility and every file's name and content. The dialog then shows the new preview with that message. The upload sends exactly the folder that was checked. `private` defaults to `true` and applies only to a new repo; an existing repo keeps its visibility. Source recordings are never in the bundle.
+- **Licence carry-over.** The published `voice.json`, README and `provenance.hub.published` use the voice's own `license`, else `provenance.hub.imported.license` when it is a plain licence id (letters, digits, `. _ + -`, at most 64).
+
 ---
 
 ## 7. Speaker vs. Voice Profile
@@ -283,12 +294,13 @@ of the primary spoken language used for casting). A `tags` free-text array (patt
 
 ### 8.1 `provenance`
 
-`provenance` (`voice.schema.json` §provenance: `source`, `author`, `consent_ack`, `created_at`) records where a voice came from. It is read/write through the same live metadata endpoints as `attributes`/`tags`/`description`:
+`provenance` (`voice.schema.json` §provenance: `source`, `author`, `consent_ack`, `created_at`, and the optional `hub` block below) records where a voice came from. It is read/write through the same live metadata endpoints as `attributes`/`tags`/`description`:
 
 - `GET /api/voices`, `GET /api/voices/{id}`, `GET /api/voices/search` return `provenance` verbatim when present; a voice with no `provenance` block omits the key rather than fabricating a default.
 - `PATCH /api/voices/{id}/metadata` accepts a `provenance` object and strictly validates it (`validate_provenance_strict` in `app/domain/voices/taxonomy.py`): `source` MUST be one of `recorded`/`cloned`/`imported`/`designed`; unknown fields or wrong types → 422, mirroring the `attributes` strict-validation pattern (§C2). Free-form string fields (`author`, `created_at`) are capped at 512 characters.
 - **The write is whole-block REPLACE, not merge.** `PATCH {"provenance": {"source": "recorded"}}` fully replaces any existing `provenance` block — a partial object silently drops fields not included in the request. Callers that want to update one field must resend the full block.
 - **This endpoint only persists what it is given — it does not populate `provenance` itself.** Population is owned by whichever caller sets it. As of 1.5.0, `POST /api/voices/huggingface/import` (`app/api/routers/voices_huggingface.py`) is a live, wired populator: it writes through this same `PATCH` path after a Hugging Face download, decoupled from the field definition/validation here. There is no tamper-evidence on `source`/`consent_ack` today — any client with PATCH access can assert an arbitrary provenance claim (e.g. mark a cloned voice `source: "recorded"`). Acceptable for the current single-user local-first threat model; revisit if `provenance` becomes load-bearing for a trust decision.
+- **`provenance.hub`** records the Hugging Face side: `{"version": 1, "imported": record, "published": record}`, both records optional, each exactly `{"repo_id", "revision", "license"}` (`revision` and `license` are `null` when unknown). Import writes `imported`; a successful publish writes `published` with the commit it made and keeps `imported`. It is validated on load (`app/domain/voices/hub_provenance.py`): an unreadable block or another `version` is left out of the loaded voice, stays on disk, and is not overwritten by a publish. A voice without it loads as before. The voice's details show it.
 
 ---
 
@@ -402,6 +414,15 @@ never on its id:
   is a valid id that no list shows. A failed list shows the server's plain message, and
   the paste field keeps working.
 - **Otherwise** (cloud engine or `voice_asset_id` capability): the plain id box, unchanged.
+
+When any voice states `labels.language` (a BCP-47 tag; `_` is read as `-`), the picker adds
+a native **Language** menu of plain names (`Intl.DisplayNames`, "English (United Kingdom)")
+with **All languages**, groups the rows under language headings (voices that state none under
+"Language not stated") and shows the name in place of the tag in each row. It starts on the
+saved voice's language, else the browser's when the list has it, else all languages. Search
+works within the choice. With no `language` label on any voice there is no menu or heading.
+Accent and other labels never count as a language. The listbox has one tab stop; Up, Down,
+Home and End move between voices, Enter or Space chooses.
 
 Either way the value saves as the variant's `voice_asset_id` and reaches synthesis through
 the usual synthesis-settings path.

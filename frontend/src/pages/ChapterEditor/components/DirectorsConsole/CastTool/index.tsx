@@ -185,6 +185,8 @@ const CastToolBody: React.FC = () => {
     handleExportAudio,
     handleCopyDebugState,
     handleQueue,
+    canRenderChanges,
+    handleRenderChanges,
     handleStopAll,
     status,
     setLiveBarSegmentProgress,
@@ -270,6 +272,13 @@ const CastToolBody: React.FC = () => {
       if (tracker && atClick) markSent(tracker, accepted.then((ok) => (ok ? atClick : [])));
     });
   };
+  const renderChanges = () => {
+    const tracker = trackerRef.current;
+    const atClick = scriptViewData?.spans;
+    handleRenderChanges((accepted) => {
+      if (tracker && atClick) markSent(tracker, accepted.then((ok) => (ok ? atClick : [])));
+    });
+  };
   // Committing text can give lines new ids. The render promise settles after
   // the reload that brings them in, so read the lines then.
   const commitTextAndRender = () => {
@@ -326,6 +335,7 @@ const CastToolBody: React.FC = () => {
     onCommitText: hasUnsavedChanges ? handleRequestResyncPreview : undefined,
     onRender: renderChapter,
     onComplete: queueButtonLabel === 'Complete' ? renderChapter : undefined,
+    onRenderChanges: canRenderChanges && !jobActive ? renderChanges : undefined,
     renderLabel: renderAction.label,
     renderUpToDate: isRenderUpToDate(chapter),
     renderDisabled: submitting || saving || Boolean(renderAction.blockedReason),
@@ -425,6 +435,11 @@ const CastToolBody: React.FC = () => {
         await removal;
         // Paints made since are sent first, so this cannot cross them.
         await flushAssignments?.();
+        // The cue was already gone when the removal saved (taken off somewhere else).
+        if (saved && removed.length === 0) {
+          emitToast('Nothing to undo');
+          return;
+        }
         const { restored, refusal } = await restoreCues(chapter as string, removed, (saved) => markSavedOutside(chapter as string, saved));
         if (restored > 0) await loadChapter('undo-cue-removal');
         if (refusal) emitToast(restored > 0 ? 'Some words were left as they are.' : refusal, undefined, { tone: 'error' });

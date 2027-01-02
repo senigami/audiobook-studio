@@ -3,6 +3,7 @@ import { Clock } from 'lucide-react';
 import type { ProcessingQueueItem, Job } from '@/types';
 import { useNow } from '@/hooks/useNow';
 import { toProgressTime } from '@/components/progress/progressClock';
+import { useFinishingJobs } from '@/components/queue/finishingStore';
 import { HAS_LIVE_ETA_STATUSES, isPendingJobStatus } from '@/utils/jobStatus';
 
 interface QueueStatsProps {
@@ -13,10 +14,14 @@ interface QueueStatsProps {
 export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }) => {
     // P6: use shared clock hook so N mounted instances share one interval.
     const now = useNow();
+    const finishingJobs = useFinishingJobs();
 
     const activeProcessing = queue.filter(q => isPendingJobStatus(q.status) || HAS_LIVE_ETA_STATUSES.has(q.status));
     
     if (activeProcessing.length === 0) return null;
+
+    // "Finishing..." only when the one job left has a row saying it (#807).
+    const finishing = activeProcessing.length === 1 && finishingJobs.has(activeProcessing[0].id);
 
     const totalSeconds = (() => {
         let total = 0;
@@ -49,11 +54,10 @@ export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }
         return hasUncalibrated ? null : total;
     })();
 
-    if (totalSeconds === null) return null;
+    // A total that has run out says nothing until the row reaches its own end.
+    if (!finishing && (totalSeconds === null || totalSeconds <= 0)) return null;
 
     const formatETA = (total: number) => {
-        if (total <= 0) return "Finishing...";
-        
         const d = Math.floor(total / 86400);
         const h = Math.floor((total % 86400) / 3600);
         // Ceil the minutes so we don't show 0m until it's actually finished
@@ -82,7 +86,7 @@ export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }
                 borderRadius: '12px'
             }}>
                 <Clock size={14} />
-                <span>{formatETA(totalSeconds)}</span>
+                <span>{finishing ? 'Finishing...' : formatETA(totalSeconds as number)}</span>
             </div>
         </>
     );

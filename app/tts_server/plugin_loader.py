@@ -554,6 +554,7 @@ _OPTIONAL_METHOD_PARAMS: dict[str, list[str]] = {
     "shutdown": [],
     # Optional additive feature (``stock_voices``), not part of the ABC.
     "list_voices": ["settings"],
+    "account_usage": ["settings"],
 }
 
 

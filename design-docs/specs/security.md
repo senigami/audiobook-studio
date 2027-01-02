@@ -1,9 +1,9 @@
 # Security
 
 ```
-spec_version: 1.8.2
+spec_version: 1.13.1
 status: active
-updated: 2026-12-30
+updated: 2027-01-02
 sources:
   - app/utils/pathing.py
   - app/core/security.py
@@ -14,6 +14,7 @@ sources:
   - app/core/request_origin.py
   - app/api/tts_api.py
   - app/tts_server/server.py
+  - app/engines/tts_auth.py
   - app/tts_server/plugin_staging.py
   - tts_engines/tts_xtts/plugin/core/xtts_inference.py
   - app/domain/voices/bundles.py
@@ -31,6 +32,12 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.13.1  | 2027-01-02 | **A new TTS Server token is sent only after the server names its port (#808).** Before, calls made while the server was starting carried it to the old or default port, which another program may hold. |
+| 1.13.0  | 2027-01-01 | **Calls to the TTS Server ignore environment proxies (#808).** See TTS Server Access Token. |
+| 1.12.0  | 2027-01-01 | **The TTS Server needs a token (#808).** Every request to it must carry the token Studio made when it started the server. See TTS Server Access Token. |
+| 1.11.0  | 2027-01-01 | **Hugging Face token (#115):** Hub failures are logged and returned with the token replaced by `***`, and Settings says where the token is kept. See Settings Redaction. |
+| 1.10.0 | 2027-01-01 | **A fifth synthesis failure code, `quota_exceeded`, and the account usage route (#806).** `POST /synthesize` and `POST /preview` answer `detail: {code: "quota_exceeded", message, correlation_id}` when the engine's `TTSResult.exception` (or a raised exception) is a `studio_plugin_sdk.errors.AllowanceExhaustedError`. The choice is still made from the exception TYPE only and `message` is a fixed sentence ("This engine's allowance for this period is used up. Wait for it to reset or upgrade your plan with the engine's service."); the engine's own text is logged under the correlation id and never sent. `GET /engines/{id}/usage` returns only validated numbers and short plain strings (plugin-contract.md 1.33.0); a failed lookup is `502 {code: "usage_unavailable", message, correlation_id}` with the engine's error logged only. The Status Payload Rule is unchanged. The job-side `FAILURE_CODES` set in `app/orchestration/failure_message.py` does not list the new code yet, so a failed line's `reason_code` stays absent for it while the job message carries the fixed sentence. |
+| 1.9.0 | 2027-01-01 | **Recent outside requests (#743).** The in-memory list of the last 50 `/api/v1/tts` requests holds time, the caller's User-Agent product, address, method, path, status and duration; never the text, the query string or the key (`api-conventions.md`, Recent requests). The pane's keyless status check now sends `X-Studio-Status-Check: 1` so the list can name it; it still sends no `Authorization` header and no cookies. |
 | 1.8.2 | 2026-12-30 | Removed a pointer to the deleted planning folder; no contract change. |
 | 1.8.1 | 2026-12-27 | Corrections: `is_relative_to` call sites, plugin import routes, how CodeQL runs. |
 | 1.8.0   | 2026-12-23 | **Try it probe and .docx import (#503).** (1) The Integrations "Try it" row asks `GET /api/v1/tts/engines` from the browser with no `Authorization` header and `credentials: 'omit'`, so the key is never sent anywhere new; `verify_api_key` answers it 403 (off) or 401 (on) before `rate_limit` runs, so the probe does not use up the rate limit. (2) Chapter import reads `.docx` with `zipfile` and `xml.etree`: a body over 64 MB unzipped is refused before it is read, a body that declares a DTD or entity, or is not UTF-8 (a UTF-16 body would hide a DTD from that byte check), is refused before parsing (no entity expansion), and any zip or parse error is a 400 with nothing stored. |
@@ -182,6 +189,11 @@ Redaction is driven by an explicit allowlist of field names, `_SECRET_FIELDS` (c
 
 - MUST NOT write the redacted placeholder `"***"` back to the settings store (round-trip guard).
 - Any settings write endpoint MUST discard incoming values that equal `"***"`.
+
+### Hugging Face token
+
+- It is stored as plain text in `state.json`, and the Settings page says so.
+- It MUST NOT appear in any response, log line or error. The Hub routes log through `_log_hub_failure`, which replaces the token in the message and traceback (never `logger.exception`: an HTTP error can quote the `Authorization` header), and scrub the echo of a rejected repo id.
 
 ---
 
@@ -356,6 +368,22 @@ Studio is a local-first app designed to listen on loopback. When `lan_binding_en
 - MUST NOT hardcode an explicit allowlist beyond loopback — same-origin is determined dynamically from the `Host` header.
 
 ---
+
+## TTS Server Access Token
+
+The TTS Server listens on this computer only, and it also holds the keys for paid cloud engines, so being on the same computer is not enough to use it (#808).
+
+- The watchdog makes a new token with `secrets.token_urlsafe(32)` every time it starts the server, including a restart and a respawn after a crash.
+- The token is written to the server's stdin (`--token-stdin`). It MUST NOT appear in a command line, a process environment, a log line or a response.
+- Studio MUST NOT send a new token until the server it was made for has printed `READY:{port}`; until then the address may belong to another program.
+- `TtsClient` is the only caller and sends it in `X-Studio-TTS-Token` on every request, the watchdog heartbeat and health check included.
+- Every `TtsClient` request, the watchdog heartbeat and health check included, passes `trust_env=False`, so `HTTP_PROXY` and `ALL_PROXY` never carry the token off this computer. Calls to the internet keep proxy support.
+- The server compares with `hmac.compare_digest` and answers 401 `{"detail": "This voice server only answers Audiobook Studio."}` otherwise. With no token configured it refuses every request, and the entry point exits before listening.
+- No route is open, `/health` and `/ready` included: nothing outside Studio reads them, and an open one would only tell other programs the server is there.
+- Started by hand for development, the server takes the token from `STUDIO_TTS_SERVER_TOKEN` and removes it from its environment, so engine subprocesses never inherit it.
+- Studio never adopts a server that is already running: it stops orphans of the same checkout at boot and starts its own, on the next free port if 7862 is taken.
+- Outside apps MUST use `/api/v1/tts` with the key from Settings, which the owner can see and switch off.
+- Limit: Studio's own pages and internal API need no key on this computer, so a program running as the same user could still go through them.
 
 ## Request Origin and Host Checks
 

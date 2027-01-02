@@ -283,10 +283,7 @@ def test_sample_tasks_expose_script_text_alias():
 
 def test_voice_build_fails_when_no_engine(clean_db, voices_root):
     from app.orchestration.tasks.sample_build import SampleBuildTask
-    from app.jobs.worker_voice import handle_voice_job
-    from unittest.mock import patch
-
-    # 1. Test validate() raises ValueError
+    # validate() raises ValueError
     task = SampleBuildTask(
         task_id="build-1",
         speaker_profile="OrchSpeaker",
@@ -296,59 +293,3 @@ def test_voice_build_fails_when_no_engine(clean_db, voices_root):
     )
     with pytest.raises(ValueError):
         task.validate()
-
-    # 2. Test handle_voice_job fails via _mark_queue_failed
-    # Set up voice profile without engine in settings
-    profile_root = voices_root / "NoEngineSpeaker"
-    profile_root.mkdir(parents=True, exist_ok=True)
-    (profile_root / "voice.json").write_text(json.dumps({"version": 2, "name": "NoEngineSpeaker"}))
-    profile_dir = profile_root / "Default"
-    profile_dir.mkdir()
-    (profile_dir / "profile.json").write_text(json.dumps({
-        "variant_name": "Default"
-    }))
-
-    # We mock _mark_queue_failed to see if it is called
-    with patch("app.jobs.worker_voice._mark_queue_failed") as mock_fail, \
-         patch("app.engines.voice_engines.get_default_profile_engine", return_value=""):
-
-        class DummyJob:
-            def __init__(self):
-                self.speaker_profile = "NoEngineSpeaker"
-                self.engine = "voice_build"
-
-        dummy_job = DummyJob()
-        handle_voice_job("job-123", dummy_job, lambda msg: None, lambda: False)
-
-        assert mock_fail.called
-        assert "no tts engine" in mock_fail.call_args[0][1].lower()
-
-
-def test_worker_voice_skips_generation_when_sample_mp3_exists(clean_db, voices_root):
-    """handle_voice_job must not regenerate when sample.mp3 already exists (existing-mp3 skip)."""
-    import json as _json
-    from app.jobs.worker_voice import handle_voice_job
-
-    profile_root = voices_root / "Mp3SkipSpeaker"
-    profile_root.mkdir(parents=True, exist_ok=True)
-    (profile_root / "voice.json").write_text(_json.dumps({"version": 2, "name": "Mp3SkipSpeaker"}))
-    profile_dir = profile_root / "Default"
-    profile_dir.mkdir()
-    (profile_dir / "profile.json").write_text(_json.dumps({"variant_name": "Default", "engine": "xtts", "test_text": "hi"}))
-    # Only mp3 exists (no wav)
-    (profile_dir / "sample.mp3").write_bytes(b"mp3data")
-
-    class FakeJob:
-        speaker_profile = "Mp3SkipSpeaker"
-        engine = "some_other"  # not voice_build or voice_test
-
-    captured_bridge_calls = []
-
-    with patch("app.jobs.worker_voice._generate_voice_sample_via_bridge", side_effect=captured_bridge_calls.append) as mock_gen, \
-         patch("app.jobs.worker_voice.update_job") as mock_uj:
-        handle_voice_job("job-mp3skip", FakeJob(), lambda _: None, lambda: False)
-
-    # Bridge must NOT have been called since sample.mp3 already exists
-    assert not mock_gen.called, "Bridge should not be called when sample.mp3 already exists"
-    mock_uj.assert_called_once()
-    assert mock_uj.call_args.kwargs.get("status") == "done"

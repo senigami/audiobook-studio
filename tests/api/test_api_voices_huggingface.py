@@ -38,11 +38,16 @@ class FakeHFHubClient:
         self._card = card or {}
         self._download_paths = download_paths or []
         self._upload_commit_id = upload_commit_id
+        self.visibility: Optional[str] = None
         self.upload_calls: list[dict[str, Any]] = []
+        self.sent: dict[str, bytes] = {}
         self.download_calls: list[dict[str, Any]] = []
 
-    def search_models(self, *, tag: str, query: Optional[str] = None):
-        return self._search_results
+    def search_models(self, *, tag: str, query: Optional[str] = None, limit: Optional[int] = None):
+        return self._search_results[:limit]
+
+    def get_repo_visibility(self, hub_id: str, *, token):
+        return self.visibility
 
     def get_model_card(self, hub_id: str, *, revision: Optional[str] = None):
         return self._card
@@ -51,8 +56,10 @@ class FakeHFHubClient:
         self.download_calls.append({"hub_id": hub_id, "revision": revision, "token": token})
         return self._download_paths
 
-    def upload_files(self, hub_id, folder_path, *, tags, token):
-        self.upload_calls.append({"hub_id": hub_id, "folder_path": folder_path, "tags": tags, "token": token})
+    def upload_files(self, hub_id, folder_path, *, tags, token, private):
+        # Read now: the folder is removed once the upload returns.
+        self.sent = {f.relative_to(folder_path).as_posix(): f.read_bytes() for f in folder_path.rglob("*") if f.is_file()}
+        self.upload_calls.append({"hub_id": hub_id, "tags": tags, "token": token, "private": private})
         return self._upload_commit_id
 
 
@@ -124,7 +131,26 @@ class TestSearchEndpoint:
 
         assert resp.status_code == 200
         data = resp.json()
-        assert data == [{"hub_id": "someone/voice-a", "author": "someone", "tags": ["audiobook-studio-voice"], "likes": 3}]
+        assert data == {
+            "version": 1,
+            "results": [{"hub_id": "someone/voice-a", "author": "someone", "tags": ["audiobook-studio-voice"], "likes": 3}],
+            "has_more": False,
+        }
+
+    def test_search_takes_the_author_from_the_repo_id(self, client, voices_root, monkeypatch):
+        _patch_client(monkeypatch, FakeHFHubClient(search_results=[{"id": "jane/voice-a", "author": None}]))
+
+        resp = client.get("/api/voices/huggingface/search")
+
+        assert resp.json()["results"][0]["author"] == "jane"
+
+    @pytest.mark.parametrize(("count", "shown", "has_more"), [(50, 50, False), (51, 50, True), (200, 50, True)])
+    def test_search_is_capped_and_says_when_more_exist(self, client, voices_root, monkeypatch, count, shown, has_more):
+        _patch_client(monkeypatch, FakeHFHubClient(search_results=[{"id": f"a/v{i}"} for i in range(count)]))
+
+        data = client.get("/api/voices/huggingface/search").json()
+
+        assert (len(data["results"]), data["has_more"]) == (shown, has_more)
 
     def test_search_failure_maps_to_502(self, client, voices_root, monkeypatch):
         from app.api.routers import voices_huggingface
@@ -227,7 +253,13 @@ class TestImportEndpoint:
         assert provenance["author"] == "someone"
         assert provenance["consent_ack"] is True
         assert "created_at" in provenance
-        assert set(provenance.keys()) == {"source", "author", "consent_ack", "created_at"}
+        assert set(provenance.keys()) == {"source", "author", "consent_ack", "created_at", "hub"}
+        assert provenance["hub"] == {
+            "version": 1,
+            "imported": {"repo_id": "someone/voice", "revision": "deadbeef", "license": "cc-by-4.0"},
+        }
+        # The files must come from the exact revision that gets recorded.
+        assert fake.download_calls[0]["revision"] == "deadbeef"
 
         # The registered voice is now readable through the normal metadata endpoint.
         voice_id = data["voice_id"]
@@ -374,8 +406,7 @@ class TestExportEndpoint:
             assert "evil" not in zf.read("README.md").decode()
 
     def test_upload_does_not_include_stale_files_from_a_previous_publish(self, client, voices_root, monkeypatch):
-        """The upload extract dir is keyed by voice_id and reused across
-        publishes; without a wipe, a file present in publish #1 but removed
+        """Each publish unpacks into its own folder; a file present in publish #1 but removed
         from the voice before publish #2 would still be pushed to the Hub."""
         from app.db.state import update_settings
 
@@ -384,22 +415,14 @@ class TestExportEndpoint:
         fake = FakeHFHubClient()
         _patch_client(monkeypatch, fake)
 
-        resp = client.post(
-            "/api/voices/huggingface/upload",
-            json={"voice_id": "gravel-road", "hub_id": "someone/gravel-road"},
-        )
+        resp = _publish(client)
         assert resp.status_code == 200, resp.text
 
         (voice_dir / "Default" / "latent.pth").unlink()
-        resp = client.post(
-            "/api/voices/huggingface/upload",
-            json={"voice_id": "gravel-road", "hub_id": "someone/gravel-road"},
-        )
+        resp = _publish(client)
         assert resp.status_code == 200, resp.text
 
-        folder = fake.upload_calls[1]["folder_path"]
-        uploaded = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
-        assert "assets/xtts/latent.pth" not in uploaded, "stale engine asset from the previous publish was re-uploaded"
+        assert "assets/xtts/latent.pth" not in fake.sent, "stale engine asset from the previous publish was re-uploaded"
 
     def test_export_honors_default_variant_from_state_over_alphabetical_fallback(self, client, voices_root, monkeypatch):
         """Two variants exist; state.json's default_variant picks the
@@ -456,12 +479,45 @@ class TestUploadEndpoint:
              patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit"):
             resp = client.post(
                 "/api/voices/huggingface/upload",
-                json={"voice_id": "gravel-road", "hub_id": "someone/gravel-road"},
+                json={"voice_id": "gravel-road", "hub_id": "someone/gravel-road", "consent": True},
             )
 
         assert resp.status_code == 200, resp.text
         assert resp.json()["status"] == "generating"
         assert fake.upload_calls == []
+
+    def test_checking_again_while_the_sample_is_being_made_does_not_make_another(self, client, voices_root, monkeypatch):
+        """The dialog checks every few seconds; each extra job could be a paid
+        cloud call, and would replace the sample after it was reviewed."""
+        from unittest.mock import patch
+        from app.db.state import clear_all_jobs, get_jobs, update_job, update_settings
+
+        clear_all_jobs()
+        update_settings({"huggingface_token": "a-real-token"})
+        voice_dir = _make_voice_root(voices_root, sample_bytes=b"")
+        (voice_dir / "Default" / "profile.json").write_text(json.dumps({
+            "variant_name": "Default", "engine": "xtts", "voice_asset_id": "voice_123",
+        }))
+        _patch_client(monkeypatch, FakeHFHubClient())
+
+        def check():
+            resp = client.post(
+                "/api/voices/huggingface/upload/preview",
+                json={"voice_id": "gravel-road", "hub_id": "someone/gravel-road"},
+            )
+            assert resp.status_code == 200, resp.text
+            return resp.json()
+
+        with patch("app.api.routers.voices_helpers._is_engine_active", return_value=True), \
+             patch("app.orchestration.scheduler.orchestrator.TaskOrchestrator.submit") as submit:
+            first, second = check(), check()
+            assert (first["status"], second["status"]) == ("generating", "generating")
+            assert second["job_id"] == first["job_id"]
+            assert submit.call_count == 1 and list(get_jobs()) == [first["job_id"]]
+
+            update_job(first["job_id"], status="failed")
+            assert check()["job_id"] != first["job_id"]
+        clear_all_jobs()
 
     def test_upload_requires_a_configured_token(self, client, voices_root, monkeypatch):
         from app.db.state import update_settings
@@ -473,7 +529,7 @@ class TestUploadEndpoint:
 
         resp = client.post(
             "/api/voices/huggingface/upload",
-            json={"voice_id": "gravel-road", "hub_id": "someone/gravel-road"},
+            json={"voice_id": "gravel-road", "hub_id": "someone/gravel-road", "consent": True},
         )
         assert resp.status_code == 422
 
@@ -499,10 +555,7 @@ class TestUploadEndpoint:
         fake = FakeHFHubClient(upload_commit_id="commit-xyz")
         _patch_client(monkeypatch, fake)
 
-        resp = client.post(
-            "/api/voices/huggingface/upload",
-            json={"voice_id": "gravel-road", "hub_id": "someone/gravel-road", "extra_tags": ["as-narrator"]},
-        )
+        resp = _publish(client, extra_tags=["as-narrator"])
 
         assert resp.status_code == 200, resp.text
         data = resp.json()
@@ -512,8 +565,191 @@ class TestUploadEndpoint:
         assert len(fake.upload_calls) == 1
         call = fake.upload_calls[0]
         assert call["hub_id"] == "someone/gravel-road"
-        folder = call["folder_path"]
-        uploaded_rel_paths = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+        uploaded_rel_paths = set(fake.sent)
         assert "voice.json" in uploaded_rel_paths
         assert "samples/preview.mp3" in uploaded_rel_paths  # pins structure preservation, not flattening
         assert "as-narrator" in call["tags"]
+
+
+# ---------------------------------------------------------------------------
+# Consent, preview and the publication record (#115)
+# ---------------------------------------------------------------------------
+
+
+def _publish_setup(voices_root, monkeypatch, *, token="a-real-token", **voice):
+    from app.db.state import update_settings
+
+    update_settings({"huggingface_token": token})
+    voice_dir = _make_voice_root(voices_root, **voice)
+    fake = FakeHFHubClient(upload_commit_id="f00dfeed")
+    _patch_client(monkeypatch, fake)
+    return voice_dir, fake
+
+
+_TARGET = {"voice_id": "gravel-road", "hub_id": "someone/gravel-road"}
+
+
+def _publish(client, **extra):
+    """Preview, then confirm that preview, as the dialog does."""
+    preview_id = client.post("/api/voices/huggingface/upload/preview", json=_TARGET).json()["preview_id"]
+    return client.post("/api/voices/huggingface/upload", json={**_TARGET, "consent": True, "preview_id": preview_id, **extra})
+
+
+class TestPublishConsent:
+    @pytest.mark.parametrize("consent", [None, False, "true", 1])
+    def test_upload_without_an_explicit_consent_flag_is_refused(self, client, voices_root, monkeypatch, consent):
+        _, fake = _publish_setup(voices_root, monkeypatch)
+        body = dict(_TARGET) if consent is None else {**_TARGET, "consent": consent}
+
+        resp = client.post("/api/voices/huggingface/upload", json=body)
+
+        assert resp.status_code == 422
+        assert fake.upload_calls == []
+
+    @pytest.mark.parametrize(("visibility", "expected"), [(None, "new"), ("private", "private"), ("public", "public")])
+    def test_preview_names_what_would_leave_and_uploads_nothing(self, client, voices_root, monkeypatch, visibility, expected):
+        _, fake = _publish_setup(voices_root, monkeypatch, include_latent=True)
+        fake.visibility = visibility
+
+        resp = client.post("/api/voices/huggingface/upload/preview", json=_TARGET)
+
+        assert resp.status_code == 200, resp.text
+        data = resp.json()
+        assert len(data.pop("preview_id")) == 64
+        assert data == {
+            "version": 1,
+            "status": "ready",
+            "repo_id": "someone/gravel-road",
+            "visibility": expected,
+            "files": ["README.md", "assets/xtts/latent.pth", "samples/preview.mp3", "voice.json"],
+            "sample_included": True,
+        }
+        assert fake.upload_calls == []
+
+    def test_preview_lists_exactly_the_files_the_upload_sends(self, client, voices_root, monkeypatch):
+        _, fake = _publish_setup(voices_root, monkeypatch, include_latent=True)
+        listed = client.post("/api/voices/huggingface/upload/preview", json=_TARGET).json()["files"]
+
+        _publish(client)
+
+        assert sorted(fake.sent) == listed
+
+
+class TestPublicationRecord:
+    def test_publishing_records_repo_revision_and_licence_and_keeps_the_import(self, client, voices_root, monkeypatch):
+        voice_dir, _ = _publish_setup(voices_root, monkeypatch)
+        manifest = json.loads((voice_dir / "voice.json").read_text())
+        imported = {"repo_id": "jane/voice", "revision": "abc", "license": "cc-by-4.0"}
+        manifest["license"] = "cc0-1.0"
+        manifest["provenance"] = {"source": "imported", "hub": {"version": 1, "imported": imported}}
+        (voice_dir / "voice.json").write_text(json.dumps(manifest))
+
+        resp = _publish(client)
+
+        expected = {
+            "source": "imported",
+            "hub": {
+                "version": 1,
+                "imported": imported,
+                "published": {"repo_id": "someone/gravel-road", "revision": "f00dfeed", "license": "cc0-1.0"},
+            },
+        }
+        assert resp.json()["metadata"]["provenance"] == expected
+        assert client.get("/api/voices/gravel-road").json()["provenance"] == expected
+
+    @pytest.mark.parametrize("provenance", [None, {"source": "recorded"}])
+    def test_voices_without_a_hub_record_still_load(self, client, voices_root, provenance):
+        voice_dir = _make_voice_root(voices_root)
+        if provenance:
+            manifest = json.loads((voice_dir / "voice.json").read_text())
+            (voice_dir / "voice.json").write_text(json.dumps({**manifest, "provenance": provenance}))
+
+        resp = client.get("/api/voices/gravel-road")
+
+        assert resp.status_code == 200
+        assert resp.json().get("provenance") == provenance
+
+    @pytest.mark.parametrize("hub", [
+        {"version": 2},
+        {"imported": {"repo_id": "a/b", "revision": None, "license": None}},
+        {"version": 1, "imported": {"repo_id": "../escape", "revision": None, "license": None}},
+        {"version": 1, "published": "someone/voice"},
+        "junk",
+    ])
+    def test_an_unreadable_hub_record_is_ignored_and_left_on_disk(self, client, voices_root, hub):
+        voice_dir = _make_voice_root(voices_root)
+        manifest = json.loads((voice_dir / "voice.json").read_text())
+        manifest["provenance"] = {"source": "imported", "hub": hub}
+        (voice_dir / "voice.json").write_text(json.dumps(manifest))
+
+        resp = client.get("/api/voices/gravel-road")
+
+        assert resp.json()["provenance"] == {"source": "imported"}
+        assert json.loads((voice_dir / "voice.json").read_text())["provenance"]["hub"] == hub
+
+
+CHANGED = "The voice or the repo changed since you reviewed it. Check what will be sent again."
+
+
+class TestUploadMatchesPreview:
+    @pytest.mark.parametrize("change", ["sample", "manifest", "new_file", "visibility"])
+    def test_a_change_after_the_preview_is_refused_and_nothing_is_sent(self, client, voices_root, monkeypatch, change):
+        voice_dir, fake = _publish_setup(voices_root, monkeypatch)
+        preview_id = client.post("/api/voices/huggingface/upload/preview", json=_TARGET).json()["preview_id"]
+        if change == "sample":
+            (voice_dir / "Default" / "sample.mp3").write_bytes(b"another take")
+        elif change == "manifest":
+            manifest = json.loads((voice_dir / "voice.json").read_text())
+            (voice_dir / "voice.json").write_text(json.dumps({**manifest, "description": "private note"}))
+        elif change == "new_file":
+            (voice_dir / "icon.png").write_bytes(b"png")
+        else:
+            fake.visibility = "public"
+
+        resp = client.post("/api/voices/huggingface/upload", json={**_TARGET, "consent": True, "preview_id": preview_id})
+
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == CHANGED
+        assert fake.upload_calls == []
+
+    def test_an_upload_without_a_preview_is_refused(self, client, voices_root, monkeypatch):
+        _, fake = _publish_setup(voices_root, monkeypatch)
+
+        resp = client.post("/api/voices/huggingface/upload", json={**_TARGET, "consent": True})
+
+        assert resp.status_code == 409
+        assert fake.upload_calls == []
+
+
+class TestNewRepoVisibility:
+    @pytest.mark.parametrize(("extra", "private"), [({}, True), ({"private": True}, True), ({"private": False}, False)])
+    def test_a_new_repo_is_private_unless_public_is_chosen(self, client, voices_root, monkeypatch, extra, private):
+        _, fake = _publish_setup(voices_root, monkeypatch)
+
+        _publish(client, **extra)
+
+        assert fake.upload_calls[0]["private"] is private
+
+
+class TestImportedLicence:
+    @pytest.mark.parametrize(("own", "imported", "expected"), [
+        (None, "cc-by-4.0", "cc-by-4.0"),
+        ("cc0-1.0", "cc-by-4.0", "cc0-1.0"),
+        (None, None, None),
+        (None, "mit\nprivate: false", None),
+    ])
+    def test_the_licence_of_an_import_carries_over_when_published(self, client, voices_root, monkeypatch, own, imported, expected):
+        voice_dir, fake = _publish_setup(voices_root, monkeypatch)
+        manifest = json.loads((voice_dir / "voice.json").read_text())
+        record = {"repo_id": "jane/voice", "revision": "abc", "license": imported}
+        manifest["provenance"] = {"source": "imported", "hub": {"version": 1, "imported": record}}
+        if own:
+            manifest["license"] = own
+        (voice_dir / "voice.json").write_text(json.dumps(manifest))
+
+        resp = _publish(client)
+
+        assert json.loads(fake.sent["voice.json"]).get("license") == expected
+        readme = fake.sent["README.md"].decode()
+        assert (f"license: {expected}" in readme) if expected else ("license:" not in readme)
+        assert resp.json()["metadata"]["provenance"]["hub"]["published"]["license"] == expected

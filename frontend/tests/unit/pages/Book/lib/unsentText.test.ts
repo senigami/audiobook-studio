@@ -11,6 +11,7 @@ vi.mock('@/api', () => ({ api: { fetchChapter: vi.fn(), updateChapter: vi.fn(), 
 
 const ID = 'ch-1';
 const KEY = `studio-unsent-text:${ID}`;
+const OFFER_KEY = `studio-unsent-offer:${ID}`;
 
 /** A server that checks revisions, as the real one does. */
 function fakeStudio(over: Partial<Chapter> = {}) {
@@ -175,7 +176,23 @@ describe('words Studio has not confirmed', () => {
     act(() => view.result.current.setText('Changed elsewhere!'));
     await pass(1500);
     expect(studio.state.text).toBe('Changed elsewhere!');
-    expect(JSON.parse(window.localStorage.getItem(KEY)!).text).toBe('New words');
+    expect(JSON.parse(window.localStorage.getItem(OFFER_KEY)!).text).toBe('New words');
+  });
+
+  it('keeps an offer nobody answered when other words are typed and the chapter is left before they save', async () => {
+    const studio = fakeStudio();
+    window.localStorage.setItem(KEY, JSON.stringify({ text: 'New words', base: 'rev-0', sent: [] }));
+    Object.assign(studio.state, { text: 'Changed elsewhere', revision: 4 });
+    const view = await open(studio);
+    act(() => view.result.current.setText('Something else'));
+    view.unmount();
+    await pass(1000);
+    expect(studio.state.text).toBe('Something else');
+    toasts.length = 0;
+    const back = await open(studio);
+    expect(toasts.at(-1)).toMatchObject({ action: { label: 'Bring them back' } });
+    act(() => toasts.at(-1)?.action?.onClick());
+    expect(back.result.current.text).toBe('New words');
   });
 
   it('never puts a passed-over offer in the box by itself, even when the old text is back', async () => {

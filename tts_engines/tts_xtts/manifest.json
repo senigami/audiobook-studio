@@ -7,7 +7,7 @@
   "event_envelope_version": "1.0",
   "engine_id": "xtts",
   "display_name": "XTTS (Local)",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "min_studio": "2.0.0",
   "entry_class": "interface:XttsPlugin",
   "app_adapter_class": "XttsVoiceEngine",
@@ -17,11 +17,6 @@
   "worker_logic": {
     "engine_handlers": {
       "xtts": "interface:xtts_dispatch_adapter"
-    },
-    "kind_handlers": {
-      "voice_build": "interface:voice_job_dispatch_adapter",
-      "voice_test": "interface:voice_job_dispatch_adapter",
-      "voice_task": "interface:voice_job_dispatch_adapter"
     }
   },
   "behavior": {

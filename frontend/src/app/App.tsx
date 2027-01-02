@@ -1,7 +1,7 @@
 import { ENGINES_CHANGED_EVENT } from '@/utils/engineEvents';
 import { useEngineFirstStartEvents } from '@/hooks/useEngineFirstStartEvents';
 import { useState, useCallback, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
+import { Routes, Route, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from '@/app/layout/AppShell';
 import { ProjectLibrary } from '@/pages/ProjectLibrary/ProjectLibraryPage';
 import { WelcomePage } from '@/pages/Welcome/WelcomePage';
@@ -13,13 +13,13 @@ import { setProgressPaused } from '@/components/progress/progressClock';
 import { useChapterRedirect } from '@/hooks/useChapterRedirect';
 import { createStudioShellState } from '@/app/layout/StudioShell';
 import type { Chapter } from '@/types';
-import { AnimatePresence, motion } from 'framer-motion';
 import { openQueueDrawer } from '@/app/queueDrawerStore';
 import { useNotifications, NotificationsHost } from '@/app/NotificationsHost';
 import { StartupGate } from '@/app/StartupGate';
 import { EngineVerifyBanner } from '@/app/EngineVerifyBanner';
+import { InterruptedJobsPrompt } from '@/app/InterruptedJobsPrompt';
 import { getDevRoutes } from '@/app/runtimeDebug';
-import { routeTransitionKey } from '@/app/routeTransitionKey';
+import { RouteRedirect, RouteTransition } from '@/app/RouteTransition';
 
 // Clearing the queue ends its jobs one by one; this turns them into one book reload.
 const JOB_END_DEBOUNCE_MS = 300;
@@ -82,10 +82,10 @@ function ProjectRedirectRoute() {
   const location = useLocation();
 
   if (!projectId) {
-    return <Navigate to="/library" replace />;
+    return <RouteRedirect to="/library" replace />;
   }
 
-  return <Navigate replace to={navigateToBookStage(projectId, location.search)} />;
+  return <RouteRedirect replace to={navigateToBookStage(projectId, location.search)} />;
 }
 
 // The old project details screen is gone (#501); its bookmarks land on the
@@ -93,9 +93,9 @@ function ProjectRedirectRoute() {
 function ProjectDetailsRedirectRoute() {
   const { projectId } = useParams<{ projectId: string }>();
   if (!projectId) {
-    return <Navigate to="/library" replace />;
+    return <RouteRedirect to="/library" replace />;
   }
-  return <Navigate replace to={`/book/${projectId}/book`} />;
+  return <RouteRedirect replace to={`/book/${projectId}/book`} />;
 }
 
 function ChapterRedirectRoute({
@@ -114,7 +114,7 @@ function ChapterRedirectRoute({
   }
 
   if (!chapter?.project_id) {
-    return <Navigate to="/library" replace />;
+    return <RouteRedirect to="/library" replace />;
   }
 
   const params = new URLSearchParams(search);
@@ -123,7 +123,7 @@ function ChapterRedirectRoute({
   const nextSearch = params.toString();
 
   return (
-    <Navigate
+    <RouteRedirect
       replace
       to={{
         pathname: `/book/${chapter.project_id}/chapter/${chapterId}`,
@@ -250,15 +250,6 @@ function App() {
   // hook) so the motion values collapse to an instant, static transition too.
   const prefersReducedMotion = typeof window !== 'undefined'
     && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const routeTransition = prefersReducedMotion
-    ? { initial: false as const, animate: { opacity: 1, y: 0 }, exit: { opacity: 1, y: 0 }, transition: { duration: 0 } }
-    : {
-      initial: { opacity: 0, y: 8 },
-      animate: { opacity: 1, y: 0 },
-      exit: { opacity: 0, y: -8 },
-      transition: { duration: 0.16, ease: 'easeOut' as const },
-    };
-
   return (
     <div className="app-container">
       <AppShell
@@ -283,13 +274,9 @@ function App() {
           <div style={{ flex: 1 }}>
             <EngineVerifyBanner engines={initialData?.engines || []} onRefresh={handleRefresh} />
             <Suspense fallback={<RouteFallback />}>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={routeTransitionKey(location.pathname)}
-                className="route-transition"
-                {...routeTransition}
-              >
-                <Routes location={location}>
+            <RouteTransition location={location} reducedMotion={!!prefersReducedMotion}>
+              {(pageLocation) => (
+                <Routes location={pageLocation}>
               <Route path="/" element={<WelcomePage engines={initialData?.engines} />} />
               <Route path="/library" element={<ProjectLibrary onSelectProject={(id) => navigate(`/project/${id}`)} speakerProfiles={initialData?.speaker_profiles || []} onOpenVoices={() => navigate('/voices')} />} />
               <Route path="/book/:bookId" element={<BookIndexRedirect />} />
@@ -346,7 +333,7 @@ function App() {
                   isReconnecting={isReconnecting}
                 />
               } />
-              <Route path="/activity" element={<Navigate to="/queue" replace />} />
+              <Route path="/activity" element={<RouteRedirect to="/queue" replace />} />
               <Route path="/engines" element={
                 <EnginesPage
                   startupReady={initialData?.system_info?.startup_ready !== false}
@@ -383,10 +370,10 @@ function App() {
               {devRoutes.map((route) => (
                 <Route key={route.path} path={route.path} element={route.element} />
               ))}
-              <Route path="*" element={<Navigate to="/library" replace />} />
+              <Route path="*" element={<RouteRedirect to="/library" replace />} />
                 </Routes>
-              </motion.div>
-            </AnimatePresence>
+              )}
+            </RouteTransition>
             </Suspense>
           </div>
 
@@ -402,6 +389,7 @@ function App() {
         onRetry={() => refetchHome()}
       />
 
+      <InterruptedJobsPrompt />
       <NotificationsHost
         confirmConfig={notifications.confirmConfig}
         onDismissConfirm={() => notifications.setConfirmConfig(null)}

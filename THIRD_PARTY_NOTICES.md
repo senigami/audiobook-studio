@@ -94,3 +94,14 @@ Python packages from `requirements.txt` and, for the XTTS engine, from `tts_engi
 | `tts_engines/tts_xtts/assets/latent.pth` | Speaker latent used as the XTTS plugin's test sample | Not covered by the Apache License 2.0 grant |
 | `docs/assets/Overview.mp3`, `docs/assets/studio-xtts.mp3`, `docs/assets/studio-voxtral.mp3` | Audio samples on the project site | Not covered by the Apache License 2.0 grant |
 | `assets/` (logo, logo-fancy, logo-fancy2, logo-bw, app-icon, audiobook-studio) | Logos and app icon | Reserved by `TRADEMARKS.md` |
+
+## Service logos
+
+These marks are trademarks of their owners. Studio shows each one only to name the service an engine connects to. This project is separate from those companies, and they have not reviewed it.
+
+| Path | What it is | Source |
+|---|---|---|
+| `app/engines/registry_logos/elevenlabs.svg` | ElevenLabs symbol. Trademark of ElevenLabs | `https://elevenlabs.io/icon.svg`, under the brand guidelines at `https://elevenlabs.io/brand` |
+| `app/engines/registry_logos/mistral.svg` | Mistral AI icon. Trademark of Mistral AI | `https://mistral.ai/favicon.svg`, under the brand guidelines at `https://mistral.ai/brand` |
+
+Fish Audio, Amazon Polly, Azure AI Speech and Google Cloud Text-to-Speech are named in text only: their owners' terms ask for permission before a logo is shown.

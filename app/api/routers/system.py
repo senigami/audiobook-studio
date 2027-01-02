@@ -19,6 +19,7 @@ from ...db.state_settings import ensure_tts_api_key
 from ...orchestration.scheduler.resources import is_paused, set_paused
 from ...db import list_speakers
 from ...db.performance import get_render_stats, reset_render_stats
+from ...db.insights import get_local_insights
 from ...db.models import Job
 from ...engines.system_resources import sample_resources
 from ...engines.system_hardware import detect_hardware
@@ -264,7 +265,7 @@ _HOSTNAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*
 
 
 # Settings that are plain on/off switches.
-_BOOL_SETTINGS = ("safe_mode", "lan_binding_enabled", "tts_api_enabled")
+_BOOL_SETTINGS = ("safe_mode", "lan_binding_enabled", "tts_api_enabled", "ask_before_resuming_jobs")
 
 
 def _clean_allowed_hosts(raw: Any) -> list:
@@ -437,6 +438,17 @@ def get_tts_api_status():
     }
 
 
+@router.get("/settings/tts-api/requests")
+def get_tts_api_recent_requests():
+    """The last requests outside apps made, newest first; memory only."""
+    from ..tts_request_log import REQUEST_LOG_VERSION, recent_requests  # noqa: PLC0415
+
+    return JSONResponse(
+        {"version": REQUEST_LOG_VERSION, "requests": recent_requests()},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @router.get("/settings/tts-api-key")
 def get_tts_api_key(request: Request):
     """Reveal the external API key (loopback only; the key is never logged)."""
@@ -464,6 +476,15 @@ def regenerate_tts_api_key(request: Request):
 def api_reset_render_stats():
     stats = reset_render_stats()
     return JSONResponse({"status": "ok", "render_stats": stats})
+
+
+@router.get("/system/insights")
+def api_local_insights():
+    try:
+        return JSONResponse(get_local_insights())
+    except Exception:
+        logger.warning("Failed to read local insights", exc_info=True)
+        return JSONResponse({"status": "error", "message": "Insights could not be read."}, status_code=500)
 
 
 @router.post("/system/tts-server/restart")

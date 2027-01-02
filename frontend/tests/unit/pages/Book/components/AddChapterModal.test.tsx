@@ -111,7 +111,7 @@ describe('AddChapterModal drop zone', () => {
     dropFiles([good, bad]);
 
     expect(screen.getByText('Not supported')).toBeInTheDocument();
-    expect(screen.getByText('Use .docx, .txt or .md')).toBeInTheDocument();
+    expect(screen.getByText('Use .docx, .txt, .md or .epub')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Add 1 chapter' }));
     expect(onImportFiles).toHaveBeenCalledWith([good]);
   });
@@ -168,6 +168,87 @@ describe('AddChapterModal drop zone', () => {
     expect(screen.getByText('b.txt')).toBeInTheDocument();
   });
 
+  it('removes a row with its Remove button, so it is not imported', async () => {
+    const onImportFiles = vi.fn();
+    render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={onImportFiles} submitting={false} />);
+    const a = new File(['one two three'], 'ch01.txt', { type: 'text/plain' });
+    const b = new File(['four five'], 'ch02.txt', { type: 'text/plain' });
+    dropFiles([a, b]);
+    await waitFor(() => expect(screen.getAllByText('Ready')).toHaveLength(2));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove ch01.txt' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 chapter' }));
+    expect(onImportFiles).toHaveBeenCalledWith([b]);
+  });
+
+  describe('.epub files', () => {
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    const epub = () => new File(['PK'], 'salt-road.epub', { type: 'application/epub+zip' });
+    const bookResponse = () => new Response(JSON.stringify({
+      status: 'ok',
+      title: 'The Salt Road',
+      chapters: [
+        { title: 'Prologue', text: 'Before it began.', word_count: 3 },
+        { title: 'One / The Gate', text: 'The gate stood open.', word_count: 4 },
+        { title: 'Two', text: 'They walked on.', word_count: 3 },
+      ],
+    }), { status: 200 });
+
+    it('lists the book\'s chapters for review and imports the ones kept, in order, titled as the book titles them', async () => {
+      const fetchMock = vi.fn(async () => bookResponse());
+      vi.stubGlobal('fetch', fetchMock);
+      const onImportFiles = vi.fn();
+      render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={onImportFiles} submitting={false} />);
+      dropFiles([epub()]);
+
+      expect(await screen.findByText('Prologue')).toBeInTheDocument();
+      expect(screen.getByText('One - The Gate')).toBeInTheDocument();
+      expect(screen.getByText('4 words')).toBeInTheDocument();
+      expect(screen.queryByText('salt-road.epub')).not.toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/chapters/epub-preview');
+      // The book is the request body itself, so the server can count it as it arrives.
+      expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body).toBeInstanceOf(File);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Prologue' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Add 2 chapters' }));
+
+      const files = onImportFiles.mock.calls[0][0] as File[];
+      expect(files.map((f) => f.name)).toEqual(['One - The Gate.txt', 'Two.txt']);
+      const text = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsText(files[0]);
+      });
+      expect(text).toBe('The gate stood open.');
+    });
+
+    it('keeps two chapters with the same title and length as two rows', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+        status: 'ok', title: '', chapters: [
+          { title: 'Interlude', text: 'aaaa', word_count: 1 },
+          { title: 'Interlude', text: 'bbbb', word_count: 1 },
+        ],
+      }), { status: 200 })));
+      render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={vi.fn()} submitting={false} />);
+      dropFiles([epub()]);
+
+      expect(await screen.findByRole('button', { name: 'Add 2 chapters' })).toBeEnabled();
+    });
+
+    it('skips a book the server refuses and says why', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'error', message: "This EPUB is copy-protected, so Studio can't read it." }), { status: 400 })));
+      render(<AddChapterModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} onImportFiles={vi.fn()} submitting={false} />);
+      dropFiles([epub()]);
+
+      expect(await screen.findByText('Skipped')).toBeInTheDocument();
+      expect(screen.getByText("This EPUB is copy-protected, so Studio can't read it.")).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add 0 chapters' })).toBeDisabled();
+    });
+  });
+
   describe('.docx and .md files', () => {
     afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -176,12 +257,12 @@ describe('AddChapterModal drop zone', () => {
       expect(container.querySelector('input[type="file"]')).toBeNull();
       pickStart('Upload');
       expect(container.querySelector('input[type="file"]')).not.toBeNull();
-      expect(screen.queryByText('.docx, .txt or .md, several at once')).toBeInTheDocument();
+      expect(screen.queryByText('.docx, .txt, .md or .epub, several at once')).toBeInTheDocument();
       // Each file is titled from its name, so the title field steps aside.
       expect(screen.queryByLabelText('Chapter title')).toBeNull();
-      expect(screen.queryByText('Each file becomes a chapter named after the file.')).toBeInTheDocument();
+      expect(screen.queryByText('Each file becomes a chapter named after the file. An EPUB becomes one chapter for each entry in its contents list.')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Create' })).toBeDisabled();
-      expect((container.querySelector('input[type="file"]') as HTMLInputElement).accept).toBe('.docx,.txt,.md');
+      expect((container.querySelector('input[type="file"]') as HTMLInputElement).accept).toBe('.docx,.txt,.md,.epub');
     });
 
     it('asks the server for the word count of a .docx or .md row and lists it as Ready', async () => {

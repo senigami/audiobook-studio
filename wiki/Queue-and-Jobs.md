@@ -42,7 +42,7 @@ Studio measures how fast each engine reads (characters per second) and uses it f
 - the predicted length of a chapter's audio
 - render details on finished rows (time taken, length, characters, segments) when the engine reports enough to work them out
 
-Progress bars keep moving smoothly between updates and ease toward each new estimate instead of jumping. The clock starts when the engine actually starts speaking, not while it loads its model, so a slow first load doesn't ruin the estimate. A finished job's bar reaches 100% before the row leaves the active list.
+Progress bars keep moving smoothly between updates and ease toward each new estimate instead of jumping. The clock starts when the engine actually starts speaking, not while it loads its model, so a slow first load doesn't ruin the estimate. A finished job's bar reaches 100% before the row leaves the active list. When a running job's bar reaches 100% and its time would read 0:00, the row reads **Finishing...** instead. The queue total says the same once it is the only job left.
 
 ## Job types
 
@@ -56,6 +56,7 @@ Progress bars keep moving smoothly between updates and ease toward each new esti
 ## Restarts and recovery
 
 - A chapter that was rendering when Studio closed picks up again after a restart and keeps the lines already done.
+- To choose for yourself, turn on **Ask before resuming jobs** in [[Settings]]. After a restart Studio then lists the jobs that were cut off, with how far each had got, and asks whether to **Resume** or **Discard** them. Finished audio is kept either way. If you close Studio without answering, it asks again the next time it starts. A job whose chapter you have deleted is left out.
 - Re-rendering a chapter keeps the old audio until the new render is ready. If the new one fails or you cancel it, the old audio is still there.
 - Cancelling a render also stops any retry of the same line.
 - A chapter that fails or is cancelled while waiting doesn't hold up the one behind it.

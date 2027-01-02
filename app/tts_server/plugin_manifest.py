@@ -171,6 +171,38 @@ def _validate_min_studio(*, manifest: dict[str, Any], folder_name: str) -> None:
         )
 
 
+LOGO_FORMATS = ("svg", "png")
+
+
+def logo_asset_path(value: Any, fmt: str) -> str | None:
+    """Return ``value`` when it names a ``.<fmt>`` file under ``assets/``, else None.
+
+    The path comes from a plugin, so it must be relative, use forward slashes
+    and never step out of ``assets/``.
+    """
+    if not isinstance(value, str) or "\\" in value:
+        return None
+    parts = value.split("/")
+    if len(parts) < 2 or parts[0] != "assets" or any(part in ("", ".", "..") for part in parts):
+        return None
+    return value if value.lower().endswith(f".{fmt}") else None
+
+
+def _validate_logo(*, manifest: dict[str, Any], folder_name: str) -> None:
+    logo = manifest.get("logo")
+    if logo is None:
+        return
+    if not isinstance(logo, dict):
+        raise PluginLoadError(f"logo must be an object with 'svg' and/or 'png' in {folder_name}")
+    for fmt, value in logo.items():
+        if fmt not in LOGO_FORMATS:
+            raise PluginLoadError(f"logo has an unknown key {fmt!r} in {folder_name}; use 'svg' or 'png'")
+        if logo_asset_path(value, fmt) is None:
+            raise PluginLoadError(
+                f"logo.{fmt} must be a .{fmt} file inside the plugin's assets/ folder in {folder_name}, got {value!r}"
+            )
+
+
 def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
     """Validate required manifest fields.
 
@@ -265,6 +297,8 @@ def _validate_manifest(*, manifest: dict[str, Any], folder_name: str) -> None:
                 f"but this loader only supports {sorted(supported)}. "
                 "Update the plugin manifest or install a compatible version of Studio."
             )
+
+    _validate_logo(manifest=manifest, folder_name=folder_name)
 
     resource = manifest.get("resource", {})
     download_mb = resource.get("download_mb", 0) if isinstance(resource, dict) else 0
@@ -456,11 +490,60 @@ def _load_optional_json(path: Path) -> dict[str, Any]:
     return data
 
 
-def _check_dependencies(plugin_dir: Path) -> tuple[bool, list[str]]:
-    """Check whether all packages in requirements.txt are installed.
+def _unmet_requirement(line: str, *, strict: bool, plugin: str) -> str | None:
+    """The part of one requirement line this environment does not meet, or None.
+
+    Honours environment markers. A version outside the specifier is unmet only
+    when ``strict``; otherwise it is logged. A line ``packaging`` cannot read is
+    judged by package name alone.
+    """
+    import importlib.metadata  # noqa: PLC0415
+
+    from packaging.requirements import InvalidRequirement, Requirement  # noqa: PLC0415
+    from packaging.version import InvalidVersion, Version  # noqa: PLC0415
+
+    # Drop trailing comments and pip's per-line options (--hash and friends).
+    line = re.split(r"\s+(?:#|--)", line)[0].strip()
+    specifier = None
+    if line.startswith("git+"):
+        fragment = parse_qs(urlparse(line).fragment)
+        name = (fragment.get("egg") or [""])[0].strip()
+    else:
+        try:
+            requirement = Requirement(line)
+        except InvalidRequirement:
+            name = line.split(" @ ", 1)[0] if " @ " in line else re.split(r"[<>=!~;\[]", line)[0]
+            name = name.strip()
+        else:
+            if requirement.marker is not None and not requirement.marker.evaluate():
+                return None
+            name, specifier = requirement.name, requirement.specifier
+    if not name:
+        return None
+    try:
+        installed = importlib.metadata.distribution(name)
+    except importlib.metadata.PackageNotFoundError:
+        return name
+    version = getattr(installed, "version", None)
+    if specifier and version:
+        try:
+            Version(version)
+        except InvalidVersion:
+            return None
+        if not specifier.contains(version, prereleases=True):
+            if strict:
+                return f"{name}{specifier}"
+            logger.warning("%s asks for %s%s, but %s is installed", plugin, name, specifier, version)
+    return None
+
+
+def _check_dependencies(plugin_dir: Path, *, strict: bool = False) -> tuple[bool, list[str]]:
+    """Check whether the packages in requirements.txt are installed.
 
     Args:
         plugin_dir: Plugin folder path.
+        strict: The update path: a version outside the stated range or a file
+            that cannot be read counts as unmet. At load both let the plugin load.
 
     Returns:
         tuple[bool, list[str]]: (satisfied, missing_list)
@@ -470,8 +553,6 @@ def _check_dependencies(plugin_dir: Path) -> tuple[bool, list[str]]:
         return True, []
 
     missing = []
-    import importlib.metadata  # noqa: PLC0415
-
     try:
         content = req_file.read_text(encoding="utf-8")
         for line in content.splitlines():
@@ -479,28 +560,15 @@ def _check_dependencies(plugin_dir: Path) -> tuple[bool, list[str]]:
             # Skip comments, empty lines, links, and pip flags.
             if not line or line.startswith(("#", "-", "http://", "https://")):
                 continue
-
-            if line.startswith("git+"):
-                fragment = parse_qs(urlparse(line).fragment)
-                pkg_name = (fragment.get("egg") or [""])[0].strip()
-            elif " @ " in line:
-                pkg_name = line.split(" @ ", 1)[0].strip()
-            else:
-                # Simple split to get package name before any specifiers.
-                # Handles: pkg, pkg==1.0, pkg>=2.0, pkg[extra], pkg ; python_version > '3.7'
-                pkg_name = re.split(r"[<>=!~;\[]", line)[0].strip()
-
-            if not pkg_name:
-                continue
-
-            try:
-                importlib.metadata.distribution(pkg_name)
-            except importlib.metadata.PackageNotFoundError:
-                missing.append(pkg_name)
+            unmet = _unmet_requirement(line, strict=strict, plugin=plugin_dir.name)
+            if unmet:
+                missing.append(unmet)
     except Exception as exc:
         logger.warning(
             "Failed to parse requirements.txt in %s: %s", plugin_dir.name, exc
         )
+        if strict:
+            return False, ["requirements.txt"]
         return True, []  # Fail safe
 
     return len(missing) == 0, missing

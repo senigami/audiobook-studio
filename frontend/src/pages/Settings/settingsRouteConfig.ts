@@ -1,4 +1,4 @@
-export type SettingsTabId = 'general' | 'about' | 'developer';
+export type SettingsTabId = 'general' | 'insights' | 'about' | 'developer';
 
 export interface SettingsTab {
   id: SettingsTabId;
@@ -8,7 +8,7 @@ export interface SettingsTab {
 }
 
 /**
- * Settings panes served by this route: General / About / Developer (dev-gated).
+ * Settings panes served by this route: General / Insights / About / Developer (dev-gated).
  * The sidebar lists them as rows with the Engines (/engines) and Outside apps
  * (/integrations) panes, which keep their own routes (M5).
  * Old bookmark paths (/settings/engines, /settings/api) redirect — see SETTINGS_REDIRECTS.
@@ -18,6 +18,11 @@ export const SETTINGS_TABS: SettingsTab[] = [
     id: 'general',
     label: 'General',
     path: '/settings',
+  },
+  {
+    id: 'insights',
+    label: 'Insights',
+    path: '/settings/insights',
   },
   {
     id: 'about',
@@ -47,9 +52,7 @@ export const VALID_SETTINGS_PATHS = new Set([
 ]);
 
 export const getActiveSettingsTab = (pathname: string): SettingsTab => {
-  if (pathname === '/settings/about') return SETTINGS_TABS[1];
-  if (pathname === '/settings/developer') return SETTINGS_TABS[2];
-  return SETTINGS_TABS[0];
+  return SETTINGS_TABS.find((tab) => tab.path === pathname) ?? SETTINGS_TABS[0];
 };
 
 export const normalizeSettingsPath = (pathname: string) => {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { RouteRedirect } from '@/app/RouteTransition';
 import { ArrowLeft } from 'lucide-react';
 import { api } from '@/api';
 import { ReaderContainer } from '@/components/reader/ReaderContainer';
@@ -53,11 +54,11 @@ export function ReaderPage() {
   const { readerProps } = useChapterReaderSync(bookId ?? '', chapter);
 
   if (!bookId || !chapterId) {
-    return <Navigate to="/library" replace />;
+    return <RouteRedirect to="/library" replace />;
   }
 
   if (notFound) {
-    return <Navigate to={`/book/${bookId}/contents`} replace />;
+    return <RouteRedirect to={`/book/${bookId}/contents`} replace />;
   }
 
   return (

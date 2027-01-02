@@ -142,28 +142,41 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
 
   /** Shows text kept from an earlier visit, or offers it when the chapter has changed since. */
   const bringBack = (fullChapter: Chapter) => {
-    const unsent = unsentFor(fullChapter.id);
-    if (!unsent) return;
     const saved = fullChapter.text_content || '';
-    if (sameText(unsent.text, saved)) {
-      dropUnsent(fullChapter.id);
-      return;
-    }
+    const showing = () => currentChapterIdRef.current === fullChapter.id && mountedRef.current;
     const show = (value: string) => {
-      if (currentChapterIdRef.current === fullChapter.id && mountedRef.current) type(value);
+      if (showing()) type(value);
     };
-    const unchanged = !unsent.offered && (!saved || unsent.base === fullChapter.text_revision || unsent.sent.some((sent) => sameText(sent, saved)));
-    if (unchanged) {
-      declinedRef.current = unsent.declined ? unsent.text : null;
-      keptHereRef.current = fullChapter.id;
-      show(unsent.text);
-      emitToast('Your unsaved words are back.', { label: 'Use saved text', onClick: () => show(saved) }, { ms: TOAST_UNDO_MS });
+    let offer = unsentFor(fullChapter.id, true);
+    const unsent = unsentFor(fullChapter.id);
+    if (unsent && sameText(unsent.text, saved)) {
+      dropUnsent(fullChapter.id);
+    } else if (unsent) {
+      const unchanged = !unsent.offered && (!saved || unsent.base === fullChapter.text_revision || unsent.sent.some((sent) => sameText(sent, saved)));
+      if (unchanged) {
+        declinedRef.current = unsent.declined ? unsent.text : null;
+        keptHereRef.current = fullChapter.id;
+        show(unsent.text);
+        emitToast('Your unsaved words are back.', { label: 'Use saved text', onClick: () => show(saved) }, { ms: TOAST_UNDO_MS });
+      } else {
+        offer = { ...unsent, offered: true };
+        keepUnsent(fullChapter.id, offer, true);
+        dropUnsent(fullChapter.id);
+      }
+    }
+    if (!offer) return;
+    if (sameText(offer.text, saved)) {
+      dropUnsent(fullChapter.id, true);
       return;
     }
-    keepUnsent(fullChapter.id, { ...unsent, offered: true });
+    const offered = offer;
     const accept = () => {
+      if (!showing()) return;
+      // Taken into the box, they are the draft from here on.
       keptHereRef.current = fullChapter.id;
-      show(unsent.text);
+      keepUnsent(fullChapter.id, { ...offered, offered: false });
+      dropUnsent(fullChapter.id, true);
+      type(offered.text);
     };
     emitToast(
       'You have unsaved words from an earlier visit.',
@@ -286,10 +299,12 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
           if (latestChapterRef.current?.id === saved.chapter.id) latestChapterRef.current = saved.chapter;
           askedRef.current = null;
           declinedRef.current = null;
-          // Newer words kept on leaving, or an offer nobody answered, outlive this save.
+          // Newer words kept on leaving outlive this save.
           const unsent = unsentFor(saved.chapter.id);
           const boxSaved = keptHereRef.current === saved.chapter.id && sameText(latestTextRef.current, save.text_content);
           if (unsent && (boxSaved || sameText(unsent.text, save.text_content))) dropUnsent(saved.chapter.id);
+          const offer = unsentFor(saved.chapter.id, true);
+          if (offer && sameText(offer.text, save.text_content)) dropUnsent(saved.chapter.id, true);
           return { chapter: saved.chapter };
         },
         (error: unknown) => ({ error }),
@@ -386,7 +401,7 @@ export function useChapterText(chapter: Chapter | null, onSaved?: () => Promise<
   const keepText = (): boolean => {
     const current = latestChapterRef.current;
     if (!current || !draftDiffers()) {
-      // Put back to the saved text by hand. An offer nobody answered stays.
+      // Put back to the saved text by hand.
       if (current && keptHereRef.current === current.id) dropUnsent(current.id);
       return false;
     }

@@ -48,6 +48,7 @@ AUDIOBOOK_BITRATE = "64k"
 REPORT_DIR = Path(os.getenv("REPORT_DIR", str(USER_DATA_ROOT / "reports")))
 VOICES_DIR = Path(os.getenv("VOICES_DIR", str(USER_DATA_ROOT / "voices")))
 PROJECTS_DIR = Path(os.getenv("PROJECTS_DIR", str(USER_DATA_ROOT / "projects")))
+TEMPLATES_DIR = Path(os.getenv("TEMPLATES_DIR", str(USER_DATA_ROOT / "templates")))
 # v1 stored shared covers here. Only the v1 to v2 cover migration reads it; nothing writes to it.
 LEGACY_COVER_DIR = Path(os.getenv("LEGACY_COVER_DIR", str(USER_DATA_ROOT / "uploads" / "covers")))
 TRANSIENT_DIR = Path(os.getenv("TRANSIENT_DIR", str(USER_DATA_ROOT / "transient")))

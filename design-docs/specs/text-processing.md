@@ -1,6 +1,6 @@
 # SP6 — Text Processing Spec
 
-**spec_version:** 1.6.1  
+**spec_version:** 1.8.0  
 **status:** active  
 **owner:** Studio 2.0
 
@@ -10,6 +10,8 @@
 
 | Version | Date       | Author      | Notes                         |
 |---------|------------|-------------|-------------------------------|
+| 1.8.0 | 2027-01-02 | Studio team | **EPUB: a bad link the book does not need is skipped, and `linear="no"` items are left out.** |
+| 1.7.0 | 2027-01-01 | Studio team | EPUB import added to Stage 0: `app/utils/text/epub_import.py` reads the book's own chapter list and returns one text per entry through `POST /api/chapters/epub-preview`; the Add Chapter sheet lists them for review and imports the kept ones as ordinary text chapters. |
 | 1.6.1 | 2026-12-29 | Studio team | I1: rows that jointly spell a sentence each take only their own share of it, even when they hold other sentences too, so a save no longer fails or misplaces words (#729). |
 | 1.6.0 | 2026-12-29 | Studio team | I2: repeated sentences are matched by their neighbours, so adding or removing text above them keeps their voice, split and audio (#718). |
 | 1.5.3 | 2026-12-29 | Studio team | Stage 5 states the alignment invariants I1, I1a, I2 and I3, moved here from the finished span preservation plan (#190). No behavior change. |
@@ -84,6 +86,43 @@ Runs only when a chapter is created from an uploaded file (`POST /api/projects/{
 
 - The type comes from the file name's extension, case-insensitive. Anything else raises `UnsupportedManuscriptError` ("Studio can't import NAME. Use .docx, .txt or .md."); the route answers 400 and stores nothing.
 - A `.docx` that is not a zip, has no `word/document.xml`, whose body is over `MAX_DOCX_DOCUMENT_BYTES` (64 MB unzipped), is not UTF-8 (a NUL byte in its first four bytes, as in UTF-16, which would hide a DTD from the byte check), declares a DTD or entity, or does not parse raises `UnreadableManuscriptError`; the route answers 400 and stores nothing.
+
+### EPUB: one chapter per contents entry
+
+**Module:** `app/utils/text/epub_import.py`, `epub_to_chapters(data)`. **Route:** `POST /api/chapters/epub-preview`
+(the file is the request body itself, not a form field, so the upload is counted as it arrives and
+reading stops at the limit even when no length is declared), which answers `{status, title, chapters: [{title, text, word_count}]}`
+and stores nothing.
+
+- Standard library only: `zipfile`, `xml.etree` for `META-INF/container.xml`, the package file and an NCX,
+  `html.parser` for the navigation document and the content documents.
+- The chapter list is the EPUB 3 navigation document's `toc` nav; when there is none or it is empty, the
+  EPUB 2 NCX `navMap`. Nested entries count. Entries that point outside the spine are dropped, and two
+  entries for the same place are one chapter (the first title wins).
+- The book is cut at each entry, in spine order; an entry runs until the next one starts, across files when
+  it has to, and at the element carrying the entry's fragment id inside a file. Text before the first entry
+  (cover, title page) is left out. An entry with no text under it is dropped.
+- With no usable chapter list, each spine document with text is a chapter, titled by its first `h1` to `h3`
+  or "Chapter N".
+- Spine items marked `linear="no"` are left out, unless no other spine document has text.
+- Text: block elements and `br` become paragraph breaks, runs of spaces collapse, and `script`, `style`,
+  `head`, `svg`, `math`, `nav`, `template` and `noscript` contents are left out. The result then goes through
+  the same chapter creation as a `.txt` upload, so Stage 1 onward is unchanged.
+- The file is untrusted. Nothing is extracted to disk. Limits (constants in the module): upload 200 MB,
+  5,000 zip entries, 8 MB for each XML file, 16 MB for each content document, 64 MB of content in total,
+  2,000 chapters; each read is capped as well as checked against the declared size. A member or href that
+  is absolute, has a drive or scheme, a backslash or a `..` part after normalisation is never read or
+  fetched, and never repaired. Such a manifest or chapter-list link, or a chapter list the archive does
+  not hold, is skipped; a spine item with such a link refuses the file. XML that declares an entity, or a DOCTYPE with an internal subset, or is UTF-16, is refused
+  (a bare public DOCTYPE, which most NCX files carry, is allowed and never fetched). An encrypted zip
+  member, `META-INF/rights.xml`, or an `encryption.xml` entry other than the two font-obfuscation
+  algorithms answers "This EPUB is copy-protected, so Studio can't read it."
+- Every refusal is an `UnreadableManuscriptError` and a 400 with its sentence; an upload over the size
+  limit is a 413. The Contents list is counted against the 2,000 limit before any text is cut.
+- The Add Chapter sheet (Upload) sends a dropped or browsed `.epub` to the route and replaces its row with
+  one row per chapter (title, word count, Ready). Every row in the sheet has a Remove button. The kept rows
+  are handed to the existing multi-file import as text files named for their titles. The Contents import
+  bar does not take EPUB.
 
 ---
 

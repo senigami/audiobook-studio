@@ -16,6 +16,8 @@ interface NoEngineBannerProps {
   onTurnOn: (engine: TtsEngine, verifyFirst: boolean) => Promise<void>;
   /** Runs a failed first-start check again. */
   onRetry: (engine: TtsEngine) => Promise<void>;
+  /** Records that the engine stays off, so its failed check stops being shown. */
+  onLeaveOff?: (engine: TtsEngine) => Promise<void>;
 }
 
 const FirstStartBanner: React.FC<{
@@ -23,7 +25,8 @@ const FirstStartBanner: React.FC<{
   /** Another engine is on, so some voices can speak already. */
   othersSpeak: boolean;
   onRetry: (engine: TtsEngine) => Promise<void>;
-}> = ({ engine, othersSpeak, onRetry }) => {
+  onLeaveOff?: (engine: TtsEngine) => Promise<void>;
+}> = ({ engine, othersSpeak, onRetry, onLeaveOff }) => {
   const failed = engine.first_start?.state === 'failed';
   const size = downloadSizeText(engine);
   return (
@@ -44,9 +47,16 @@ const FirstStartBanner: React.FC<{
         </span>
       </div>
       {failed && (
-        <button type="button" className="settings-row-btn settings-row-btn--primary" onClick={() => void onRetry(engine)}>
-          Try again
-        </button>
+        <span className="settings-callout__actions">
+          {onLeaveOff && (
+            <button type="button" className="settings-row-btn" onClick={() => void onLeaveOff(engine)}>
+              Leave it off
+            </button>
+          )}
+          <button type="button" className="settings-row-btn settings-row-btn--primary" onClick={() => void onRetry(engine)}>
+            Try again
+          </button>
+        </span>
       )}
     </section>
   );
@@ -57,11 +67,11 @@ const FirstStartBanner: React.FC<{
  * on (M5), with the one-click fix. It names the cause the blocked states
  * elsewhere (Voices, the chapter editor) point back to.
  */
-export const NoEngineBanner: React.FC<NoEngineBannerProps> = ({ engines, onTurnOn, onRetry }) => {
+export const NoEngineBanner: React.FC<NoEngineBannerProps> = ({ engines, onTurnOn, onRetry, onLeaveOff }) => {
   const [busy, setBusy] = useState(false);
   const starting = firstStartEngine(engines);
   // Studio is already turning this one on, so there is nothing to offer but waiting or trying again.
-  if (starting) return <FirstStartBanner engine={starting} othersSpeak={!summarizeNoEngine(engines)} onRetry={onRetry} />;
+  if (starting) return <FirstStartBanner engine={starting} othersSpeak={!summarizeNoEngine(engines)} onRetry={onRetry} onLeaveOff={onLeaveOff} />;
   const summary = summarizeNoEngine(engines);
   if (!summary) return null;
   const { fix, verifyFirst } = summary;

@@ -23,7 +23,7 @@ from ...db.state import update_job
 from ...core.constants import DEFAULT_VOICE_SENTINEL
 from ..ws import broadcast_chapter_updated, broadcast_queue_update
 from ...domain.chunk_groups import default_voice_profile, load_chunk_segments, rows_as_groups
-from ...db.chapter_locks import ChapterLockHeldError
+from ...db.chapter_locks import CHAPTER_BUSY_MESSAGE, ChapterLockHeldError
 from ...db.chapters import ChapterTextConflict
 from ...db.segment_contiguity import OUT_OF_STEP_MESSAGE, ContiguityViolation
 from ...domain.chapters.operations import split_segment, SegmentSplitOffsetError
@@ -52,7 +52,8 @@ router.include_router(assets_router)
 @router.get("/projects/{project_id}/chapters")
 def api_list_project_chapters(project_id: str):
     reconcile_project_audio(project_id)
-    return JSONResponse(list_chapters(project_id))
+    from ...domain.chapters.loudness import add_acx_status
+    return JSONResponse(add_acx_status(project_id, list_chapters(project_id)))
 
 
 @router.post("/projects/{project_id}/chapters")
@@ -93,6 +94,54 @@ async def api_preview_manuscript_import(file: UploadFile = File(...)):
     except (UnsupportedManuscriptError, UnreadableManuscriptError) as exc:
         return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
     return JSONResponse({"status": "ok", "word_count": get_text_stats(text)["word_count"]})
+
+
+async def _read_body_up_to(request: Request, limit: int) -> Optional[bytes]:
+    """The request body, or None once it passes ``limit``; the rest is never read."""
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > limit:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+@router.post("/chapters/epub-preview")
+async def api_preview_epub_import(request: Request):
+    """Read an EPUB's own chapter list and return the text under each entry.
+
+    The file is the request body itself, not a form field: a form is parsed
+    (and spooled to disk) before a handler can count it, and a chunked upload
+    declares no length to refuse up front. Nothing is stored. The Add Chapter
+    sheet lists the chapters for review and sends the ones kept through the
+    ordinary chapter import.
+    """
+    from ...utils.text import epub_import
+
+    too_large = JSONResponse({"status": "error", "message": "This EPUB file is too large to import."}, status_code=413)
+    limit = epub_import.MAX_EPUB_UPLOAD_BYTES
+    try:
+        if int(request.headers.get("content-length") or 0) > limit:
+            return too_large
+    except ValueError:
+        pass
+    content = await _read_body_up_to(request, limit)
+    if content is None:
+        return too_large
+    try:
+        book = await anyio.to_thread.run_sync(epub_import.epub_to_chapters, content)
+    except UnreadableManuscriptError as exc:
+        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+    return JSONResponse({
+        "status": "ok",
+        "title": book.title,
+        "chapters": [
+            {"title": chapter.title, "text": chapter.text, "word_count": get_text_stats(chapter.text)["word_count"]}
+            for chapter in book.chapters
+        ],
+    })
 
 
 @router.get("/chapters/{chapter_id}")
@@ -340,10 +389,7 @@ async def api_update_segment_route(segment_id: str, request: Request):
             lambda: update_segment(segment_id, **updates)
         )
     except ChapterLockHeldError:
-        raise HTTPException(
-            status_code=409,
-            detail="This chapter is busy with another change. Try again in a moment.",
-        ) from None
+        raise HTTPException(status_code=409, detail=CHAPTER_BUSY_MESSAGE) from None
     except ContiguityViolation:
         raise HTTPException(status_code=409, detail=OUT_OF_STEP_MESSAGE) from None
     return JSONResponse({"status": "ok" if success else "error"})
@@ -361,10 +407,7 @@ async def api_split_segment(segment_id: str, request: Request):
     except SegmentSplitOffsetError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     except ChapterLockHeldError:
-        raise HTTPException(
-            status_code=409,
-            detail="This chapter is busy with another change. Try again in a moment.",
-        ) from None
+        raise HTTPException(status_code=409, detail=CHAPTER_BUSY_MESSAGE) from None
     except ContiguityViolation:
         raise HTTPException(status_code=409, detail=OUT_OF_STEP_MESSAGE) from None
     if data is None:

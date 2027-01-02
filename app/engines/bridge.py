@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,10 @@ from app.engines.bridge_remote import RemoteBridgeHandler
 
 
 logger = logging.getLogger(__name__)
+
+# Engines whose plugin is being replaced right now. Shared by every bridge instance.
+_engines_being_updated: set[str] = set()
+_engines_being_updated_lock = threading.Lock()
 
 
 class VoiceBridge:
@@ -47,8 +53,30 @@ class VoiceBridge:
         if callable(cache_clear):
             cache_clear()
 
+    @contextmanager
+    def hold_for_update(self, engine_id: str):
+        """Make the engine unavailable to new work while its plugin is replaced.
+
+        The caller checks for running work after entering: work that started
+        earlier is seen by that check, and work that would start later is
+        refused by ``is_engine_enabled``, so none can begin during the update.
+        """
+        with _engines_being_updated_lock:
+            _engines_being_updated.add(engine_id)
+        try:
+            yield
+        finally:
+            with _engines_being_updated_lock:
+                _engines_being_updated.discard(engine_id)
+
+    def is_engine_updating(self, engine_id: str) -> bool:
+        with _engines_being_updated_lock:
+            return engine_id in _engines_being_updated
+
     def is_engine_enabled(self, engine_id: str) -> bool:
-        """Check whether an engine is enabled in settings."""
+        """Check whether an engine is enabled in settings and not being updated."""
+        if self.is_engine_updating(engine_id):
+            return False
         registry = self._registry_loader()
         registration = registry.get(engine_id)
         if not registration:
@@ -234,6 +262,13 @@ class VoiceBridge:
             return self.remote.preview_github_plugin(git_url)
         return self.remote.preview_github_plugin(git_url, commit=commit)
 
+    def update_plugin(self, engine_id: str, git_url: str, commit: str, version: str) -> dict[str, Any]:
+        """Replace an installed plugin with the pinned commit of a newer reviewed version."""
+        try:
+            return self.remote.update_plugin(engine_id, git_url, commit, version)
+        finally:
+            self._forget_registry()
+
     def confirm_plugin_import(self, token: str) -> dict[str, Any]:
         """Complete a staged plugin import."""
         return self.remote.confirm_plugin_import(token)
@@ -249,6 +284,10 @@ class VoiceBridge:
     def list_engine_voices(self, engine_id: str) -> dict[str, Any]:
         """Return the voices an engine offers (engines declaring ``stock_voices``)."""
         return self.remote.list_engine_voices(engine_id)
+
+    def engine_account_usage(self, engine_id: str) -> dict[str, Any]:
+        """Return an engine's account usage (engines declaring ``account_usage``)."""
+        return self.remote.engine_account_usage(engine_id)
 
     def get_logs(self, engine_id: str) -> dict[str, Any]:
         """Fetch recent logs for an engine."""

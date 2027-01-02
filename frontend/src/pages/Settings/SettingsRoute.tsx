@@ -9,6 +9,7 @@ import {
 } from '@/pages/Settings/settingsRouteConfig';
 import '@/pages/Settings/components/SettingsComponents.css';
 import { GeneralSettingsPanel } from '@/pages/Settings/components/GeneralSettingsPanel';
+import { InsightsSettingsPanel } from '@/pages/Settings/components/InsightsSettingsPanel';
 import { AboutSettingsPanel } from '@/pages/Settings/components/AboutSettingsPanel';
 import { DeveloperSettingsPanel } from '@/pages/Settings/components/DeveloperSettingsPanel';
 import { useDevMode } from '@/utils/devMode';
@@ -74,6 +75,7 @@ export const SettingsRoute: React.FC<SettingsRouteProps> = ({
           onLimitsRefresh={refreshLimits}
         />
       )}
+      {activeTab.id === 'insights' && <InsightsSettingsPanel engines={engines} />}
       {activeTab.id === 'about' && <AboutSettingsPanel onRefresh={onRefresh} />}
       {activeTab.id === 'developer' && <DeveloperSettingsPanel />}
     </section>

@@ -314,3 +314,28 @@ def test_mixed_group_forwards_capability_filtered_performance_to_bridge(tmp_path
         handler.render_one_group(group, tmp_path, lambda _: None, lambda: False, "job", False)
     # The script is what travels to the engine; a bare performance key was dropped on the way.
     assert bridge.call_args.kwargs["script"] == [{"text": "Hello", "performance": performance}]
+
+
+def test_a_failed_line_turned_into_a_stage_direction_no_longer_counts_as_failed():
+    from app.db.chapters import get_chapter, list_chapters, list_chapters_needing_attention
+
+    pid, cid, ids = _chapter(
+        ["Hello.", "She turns away.", "Quietly now."],
+        perf={1: json.dumps(STAGE), 2: json.dumps(CUE)},
+    )
+    with get_connection() as conn:
+        conn.execute("UPDATE chapter_segments SET audio_status = 'failed' WHERE id = ?", (ids[1],))
+        conn.commit()
+
+    assert get_chapter(cid)["failed_segments_count"] == 0
+    assert {c["id"]: c for c in list_chapters(pid)}[cid]["failed_segments_count"] == 0
+    assert cid not in {c["id"] for c in list_chapters_needing_attention()}
+
+    # A spoken line with a cue still counts.
+    with get_connection() as conn:
+        conn.execute("UPDATE chapter_segments SET audio_status = 'failed' WHERE id = ?", (ids[2],))
+        conn.commit()
+
+    assert get_chapter(cid)["failed_segments_count"] == 1
+    needing = {c["id"]: c for c in list_chapters_needing_attention()}
+    assert needing[cid]["failed_lines"] == 1

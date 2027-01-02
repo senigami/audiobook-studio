@@ -1,10 +1,10 @@
 # SP10 — Code Organization Spec
 
 ```
-spec_version: 1.8.0
+spec_version: 1.8.4
 status: active
 created: 2026-06-10
-updated: 2026-12-30
+updated: 2027-01-01
 sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
          app/core/boot.py, app/core/config.py, app/core/security.py,
          app/db/state.py, app/engines/bridge.py, app/engines/registry.py,
@@ -21,6 +21,10 @@ sources: app/api/web.py, app/api/tts_api.py, app/api/ws.py,
 
 | Version | Date       | Summary                                                     |
 |---------|------------|-------------------------------------------------------------|
+| 1.8.4 | 2027-01-01 | Section 3.8: `app/jobs/worker_voice.py` and `worker_helpers.py` are deleted; nothing in `app/` or the tests called them (#752). |
+| 1.8.3 | 2027-01-01 | **The demo keeps text typed in Write (#687).** §5.1: the sample server answers a chapter text save and cuts the chapter's lines again in memory. |
+| 1.8.2 | 2027-01-01 | **A Help topic's own address is a build seam (#690).** `@/help/topicHref` is `/help/<topic>` in the app and `#/handbook/<topic>` in the public build, where a topic opened in a new tab has no `/help` page. |
+| 1.8.1 | 2027-01-01 | Section 3.8: `handle_voice_job` has no caller now that the SDK's `run_voice_job` and the `tts_xtts` `voice_adapter` are removed (#752). |
 | 1.8.0 | 2026-12-31 | **The public demo has real sound.** §5.1: recorded clips of the sample lines in the demo's three voices. |
 | 1.7.1 | 2026-12-30 | Plans and open work live on the GitHub board and in issues. |
 | 1.7.0 | 2026-12-28 | **Help in the app, and the handbook is the same pages (#675).** `frontend/src/help/` holds the pages (Markdown), their order and the one reader; §5.1 gains `#/handbook` and how a scene figure is addressed. The jQuery handbook, its JSON content and its build script are deleted; `docs/handbook/index.html` only forwards. |
@@ -175,13 +179,11 @@ untrusted and routed through a helper from this module.
 
 ### 3.8 `app/jobs/` (job-handler registry)
 
-`app/jobs/` holds the job-handler registry (`registry.py`) and
-`worker_voice.handle_voice_job`. The registry is filled only from plugin
+`app/jobs/` holds the job-handler registry (`registry.py`). The registry is filled only from plugin
 manifests (`worker_logic`): it maps an engine id, then a job kind, to a
 handler, with the `voice_task` and `standard` kind fallbacks after that. The
 host registers no handlers of its own, so a task whose engine has none runs its
-own `run()`. `handle_voice_job` stays only as the target the SDK wraps for the
-`tts_xtts` `voice_adapter`. The v1 worker loop is gone. Studio 2.0 routes all
+own `run()`. The v1 worker loop and its voice worker are gone. Studio 2.0 routes all
 background work through `app/orchestration/`, which calls the registry from its
 dispatch step.
 
@@ -279,12 +281,13 @@ Live-event test frames MUST use types from
 - `frontend/vite.demo.config.ts` builds `frontend/src/demo/` into `docs/demo/` for GitHub Pages. The public build is the real `App` with no server: `#/` is the app, `#/scene/<id>` is one self-playing scene. `--mode full` (`npm run build:demo:full`, also `dev:demo`) adds the internal stages, the stage index (`#/stages`) and the styleguide.
 - Internal pages sit behind the `@/demo/demoExtras` seam, aliased to `demoExtras.tour.ts` in the public build, as are `@/app/runtimeDebug` (dev routes) and `@/utils/devMode` (always off). New code that needs them MUST go through the seam, never a direct static import from `DemoApp.tsx`.
 - `demo/sampleServer/audio/` holds the demo's sound: every sample line in each of its three voices, as small MP3s, listed in `clips.json` (`version` 1). `scripts/record_demo_audio.py` makes them from the bundled demo voices; run it when a sample line changes. A chapter's sound is its lines' clips joined. A changed line or an added voice has no clip, and Play says so.
-- `demo/sampleServer/` answers every request the app makes, from recorded answers in `data/*.json` over one in-memory store, and drives renders through a fake socket. An unknown write is refused with the demo toast; an unknown read is listed on `window.__demoMisses`.
+- `demo/sampleServer/` answers every request the app makes, from recorded answers in `data/*.json` over one in-memory store, and drives renders through a fake socket. A chapter text save (`chapterText.ts`) sets the text and cuts its lines again: a line whose words are unchanged keeps its id, voice and clip, new words become new unrendered lines, and a save from an older revision gets the real 409. An unknown write is refused with the demo toast; an unknown read is listed on `window.__demoMisses`.
 - `data/*.json` is written only by `frontend/tests/e2e/seeded/record_demo_data.py` (a real app on throwaway data). `tests/test_demo_sample_data.py` fails when a recorded route or field is gone.
 - The demo MUST work from any folder: the app runs in a `MemoryRouter` and server paths are rewritten before they reach the DOM. It MUST NOT request anything but its own files.
 - Scenes live in `demo/scenes/` and are played by `demo/scenePlayer/`. A step targets a control by CSS selector (optionally `:text("Label")`), never by coordinates. A control that is missing, off the stage, covered or invisible ends the scene in `error`, naming scene, step and selector. At every width a scene page is two parts: a same-origin stage frame (1100 by 700, inert and `aria-hidden`) that runs the steps and draws the pointer, and a caption bar with Pause in the outer page. The stage is scaled to fit, never below 0.8, and pans to keep the control in use in sight; the two talk by `postMessage`. An embedding page sets the first theme with `theme=light|dark` in the scene's address and later changes with a `studio-scene` message.
 - The public build copies only the files listed in `frontend/demo-public-allowlist.json`.
 - Help lives in `frontend/src/help/`: one Markdown file per page under `pages/`, their order in `toc.ts`, a small parser that refuses anything outside its subset (`parseMarkdown.ts`), and `HelpReader`, which has no router. The app shows it at `/help/*` (`pages/Help/`, its own chunk); the public build shows it alone at `#/handbook/<section>/<page>`, with no "Open this screen". `docs/handbook/index.html` forwards old `#section/page` addresses there. How to add a page: `frontend/src/help/README.md`.
+- A Help topic link inside Studio carries the topic's own address for a new tab or a copied link: `@/help/topicHref` gives `/help/<topic>` in the app and, in the public build (`topicHref.demo.ts`, aliased in `vite.demo.config.ts`), `#/handbook/<topic>`, the demo page's own handbook.
 - A Help page shows a scene as a lazy frame at `<sceneBase>#/scene/<id>?embed=1&theme=light|dark`. `@/help/sceneBase` is `/demo/` in the app (served by `app/api/web.py`; the Vite dev server proxies it) and, in the public build, `./?scene-figure`: a browser refuses a frame whose address matches two of the pages around it, so the figure's address has to differ from the page's. A stage never touches the page that shows it (`scenePlayer/keepToStage.ts`): `scrollIntoView` moves only the stage's own scrollers, `focus()` and `select()` do nothing, and media plays muted. An embedded scene's caption is not announced, because it loops. `/demo/` answers 404 when the folder is missing, and its page is never cached. `tests/test_help_scenes_in_demo_build.py` fails when the committed build lacks a scene a page names, or the current text of any page.
 - Checks: `python scripts/check_demo_build.py`, `node scripts/demo_subpath_crawl.mjs <dist>`, and `DEMO_DIST=<dist> npx playwright test -c playwright.scenes.config.ts`; for Help, after `npm run build` and `npm run build:demo`, `npx playwright test -c playwright.help.config.ts`.
 
@@ -333,7 +336,7 @@ New Studio 2.0 modules MUST NOT import:
 
 **Carve-out:** `app.jobs.registry` (the handler registry) MAY be imported
 for re-export as patch targets (as in `app/orchestration/scheduler/orchestrator_helpers.py`).
-The other `app.jobs` modules (`worker_voice`, `worker_helpers`) remain banned.
+No other `app.jobs` module exists; a new one is banned the same way.
 
 ### 8.2 Engine-ID branching prohibition
 

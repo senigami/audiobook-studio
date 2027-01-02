@@ -225,3 +225,144 @@ class TestRoutes:
             response = client.post("/api/engines/preview_github", json={"git_url": "https://github.com/someone/else.git"})
         assert response.json()["official"] is False
         bridge.preview_github_plugin.assert_called_once_with("https://github.com/someone/else.git")
+
+
+@pytest.fixture
+def logo_dir(tmp_path):
+    folder = tmp_path / "logos"
+    folder.mkdir()
+    (folder / "mark.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+    (folder / "mark.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (folder / "notes.txt").write_text("not an image", encoding="utf-8")
+    (folder / "big.svg").write_bytes(b" " * (registry.LOGO_MAX_BYTES + 1))
+    (tmp_path / "outside.svg").write_text("<svg/>", encoding="utf-8")
+    (folder / "link.svg").symlink_to(tmp_path / "outside.svg")
+    with patch.object(registry, "LOGO_DIR", folder):
+        yield folder
+
+
+class TestRegistryLogo:
+    @pytest.mark.parametrize("name", ["mark.svg", "mark.png"])
+    def test_a_shipped_image_is_kept(self, tmp_path, logo_dir, name):
+        (entry,) = load_registry(_write(tmp_path, _doc(_entry(logo=name))))
+        assert entry["logo"] == name
+        assert registry.registry_logo_file(name) == (logo_dir / name).resolve()
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "../outside.svg",
+            "..\\outside.svg",
+            "sub/mark.svg",
+            "/etc/passwd",
+            "link.svg",
+            "missing.svg",
+            "notes.txt",
+            "mark.svg.txt",
+            "MARK.SVG",
+            "big.svg",
+            "",
+            7,
+            {"svg": "mark.svg"},
+        ],
+    )
+    def test_a_bad_logo_is_dropped_and_the_entry_stays(self, tmp_path, logo_dir, value):
+        (entry,) = load_registry(_write(tmp_path, _doc(_entry(logo=value))))
+        assert entry["id"] == "tts_fixture"
+        assert "logo" not in entry
+
+    def test_every_logo_in_the_shipped_registry_is_a_shipped_file(self):
+        document = json.loads(registry.REGISTRY_PATH.read_text(encoding="utf-8"))
+        named = {e["id"]: e["logo"] for e in document["plugins"] if "logo" in e}
+        kept = {e["id"]: e.get("logo") for e in load_registry() if e["id"] in named}
+        assert named and kept == named
+
+    def test_shipped_svg_logos_carry_nothing_active(self):
+        for path in registry.LOGO_DIR.glob("*.svg"):
+            text = path.read_text(encoding="utf-8").lower()
+            for banned in ("<script", "foreignobject", "href", "data:", "<image", "<use", "@import", "javascript:"):
+                assert banned not in text, f"{path.name}: {banned}"
+            assert not registry.re.search(r"\son[a-z]+\s*=", text), path.name
+
+
+class TestLogoRoute:
+    def _get(self, client, tmp_path, logo, plugin_id="tts_fixture"):
+        path = _write(tmp_path, _doc(_entry(logo=logo)))
+        with patch.object(registry, "REGISTRY_PATH", path):
+            return client.get(f"/api/engines/registry/{plugin_id}/logo"), client.get("/api/engines/registry").json()
+
+    def test_svg_is_sent_with_locked_down_headers(self, client, tmp_path, logo_dir):
+        response, (listed,) = self._get(client, tmp_path, "mark.svg")
+        assert response.status_code == 200
+        assert response.content == (logo_dir / "mark.svg").read_bytes()
+        assert response.headers["content-type"] == "image/svg+xml"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["content-security-policy"] == "default-src 'none'; style-src 'unsafe-inline'"
+        assert listed["logo_url"] == "/api/engines/registry/tts_fixture/logo"
+
+    def test_png_is_sent_as_png(self, client, tmp_path, logo_dir):
+        response, _ = self._get(client, tmp_path, "mark.png")
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/png"
+        assert response.headers["x-content-type-options"] == "nosniff"
+
+    def test_unknown_plugin_is_404(self, client, tmp_path, logo_dir):
+        response, _ = self._get(client, tmp_path, "mark.svg", plugin_id="tts_nobody")
+        assert response.status_code == 404
+
+    @pytest.mark.parametrize("logo", ["../outside.svg", "link.svg", "missing.svg"])
+    def test_an_entry_whose_logo_was_dropped_is_404_and_lists_no_address(self, client, tmp_path, logo_dir, logo):
+        response, (listed,) = self._get(client, tmp_path, logo)
+        assert response.status_code == 404
+        assert "logo_url" not in listed
+
+    def test_an_entry_without_a_logo_is_404(self, client, tmp_path, logo_dir):
+        path = _write(tmp_path, _doc(_entry()))
+        with patch.object(registry, "REGISTRY_PATH", path):
+            assert client.get("/api/engines/registry/tts_fixture/logo").status_code == 404
+
+
+class TestPlatforms:
+    """An entry may say which systems it works on; absent means all of them (#805)."""
+
+    def test_an_entry_without_platforms_works_everywhere(self):
+        entry = _entry()
+        for system in ("darwin", "win32", "linux"):
+            assert registry.entries_for_this_system([entry], sys_platform=system) == [entry]
+
+    @pytest.mark.parametrize(
+        ("system", "shown"),
+        [("darwin", True), ("win32", False), ("linux", False), ("freebsd14", False)],
+    )
+    def test_a_mac_only_entry_is_kept_only_on_a_mac(self, system, shown):
+        entry = _entry(platforms=["macos"])
+        assert registry.entries_for_this_system([entry], sys_platform=system) == ([entry] if shown else [])
+
+    def test_an_entry_may_name_several_systems(self):
+        entry = _entry(platforms=["windows", "linux"])
+        assert registry.entries_for_this_system([entry], sys_platform="linux") == [entry]
+        assert registry.entries_for_this_system([entry], sys_platform="win32") == [entry]
+        assert registry.entries_for_this_system([entry], sys_platform="darwin") == []
+
+    def test_valid_platforms_load(self, tmp_path):
+        (entry,) = load_registry(_write(tmp_path, _doc(_entry(platforms=["macos", "linux"]))))
+        assert entry["platforms"] == ["macos", "linux"]
+
+    @pytest.mark.parametrize("value", ["macos", [], ["macOS"], ["darwin"], ["macos", 3], ["macos", "macos"], None])
+    def test_bad_platforms_make_the_registry_invalid(self, tmp_path, value):
+        with pytest.raises(RegistryError, match=r"entry 0 \(tts_fixture\): platforms"):
+            load_registry(_write(tmp_path, _doc(_entry(platforms=value))))
+
+    def test_the_browse_route_hides_an_entry_this_server_cannot_run(self, client, tmp_path):
+        path = _write(
+            tmp_path,
+            _doc(_entry(), _entry(id="tts_maconly", platforms=["macos"]), _entry(id="tts_winonly", platforms=["windows"])),
+        )
+        with patch.object(registry, "REGISTRY_PATH", path), patch.object(registry.sys, "platform", "win32"):
+            listed = [e["id"] for e in client.get("/api/engines/registry").json()]
+        assert listed == ["tts_fixture", "tts_winonly"]
+
+    def test_a_hidden_official_repo_keeps_its_pin(self, tmp_path):
+        path = _write(tmp_path, _doc(_entry(platforms=["macos"])))
+        with patch.object(registry.sys, "platform", "win32"):
+            assert pinned_commit_for("https://github.com/senigami/studio-tts-fixture", path) == SHA

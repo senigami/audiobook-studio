@@ -24,3 +24,11 @@ class ValidationError(StudioException):
     context-method argument is out of range or otherwise violates the
     plugin contract.
     """
+
+
+class AllowanceExhaustedError(StudioException):
+    """The account's allowance for this period is used up (SDK 1.8).
+
+    An engine puts this in ``TTSResult.exception`` so the host can say so in
+    plain words. The host shows its own fixed sentence, never this text.
+    """

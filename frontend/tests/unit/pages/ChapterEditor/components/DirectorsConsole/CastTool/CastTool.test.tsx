@@ -958,6 +958,17 @@ describe('CastTool painting', () => {
       await waitFor(() => expect(vi.mocked(api.saveScriptAssignments).mock.calls.at(-1)?.[1].assignments?.[0].performance_data).toEqual(newer));
     });
 
+    it('says there is nothing to undo when the cue was already gone somewhere else', async () => {
+      removedByServer = [];
+      serverHas(null);
+      await removeCue();
+      removedByServer = null;
+      toasts[0].action?.onClick();
+      await waitFor(() => expect(toasts.at(-1)?.message).toBe('Nothing to undo'));
+      expect(api.fetchScriptView).not.toHaveBeenCalled();
+      expect(api.saveScriptAssignments).not.toHaveBeenCalled();
+    });
+
     it('takes the Undo back when the removal does not save', async () => {
       nothingSaved = true;
       await removeCue();

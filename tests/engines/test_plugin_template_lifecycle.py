@@ -49,7 +49,8 @@ def test_template_passes_verify(tmp_path: Path, monkeypatch):
     result = verify_plugin(plugin)
 
     assert result.ok is True, result.error
-    assert (copy / "assets" / "test_output.wav").is_file()
+    assert (tmp_path / "plugin_data" / "verifymock" / "test_output.wav").is_file()
+    assert not (copy / "assets" / "test_output.wav").exists()
 
 
 def test_template_never_imports_studio_internals():

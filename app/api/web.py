@@ -19,6 +19,10 @@ from ..core.config import (
 from ..db import init_db
 from .routers import projects, chapters, voices, queue, settings, generation, system, analysis, migration, engines
 from .routers.projects_lexicon import router as lexicon_router
+from .routers.projects_templates import router as templates_router
+from .routers.audition import router as audition_router
+from .routers.chapter_notes import router as chapter_notes_router
+from .routers.casting_call import router as casting_call_router
 from .ws import manager, broadcast_job_updated
 from .tts_api import tts_app
 from .routers.analysis import AnalysisError
@@ -190,8 +194,8 @@ def get_project_cover_hardened(project_id: str, filename: str):
 @app.get("/projects/{project_id}/m4b/{filename}")
 def get_project_m4b_hardened(project_id: str, filename: str):
     """Serve assembled audiobooks and sidecars from the project-local m4b directory."""
-    # Allow .m4b audio and common image/metadata sidecars
-    allowed_exts = (".m4b", ".jpg", ".jpeg", ".png", ".webp", ".description")
+    # Allow assembled books (.m4b, .mp3, .zip) and common image/metadata sidecars
+    allowed_exts = (".m4b", ".mp3", ".zip", ".jpg", ".jpeg", ".png", ".webp", ".description")
     if not filename.lower().endswith(allowed_exts):
         raise HTTPException(status_code=404)
     try:
@@ -435,6 +439,10 @@ def startup_event():
         _recovery_contexts = load_recoverable_task_contexts()
     except Exception as _e:
         logger.warning("Startup Warning: Could not snapshot recoverable tasks: %s", _e)
+    # Jobs still waiting for an answer from an earlier run join them, and are
+    # stored before the steps below destroy the evidence.
+    from ..core.boot import preserve_interrupted_jobs
+    _recovery_contexts = preserve_interrupted_jobs(_recovery_contexts)
 
     # 1. Clear out any stuck jobs from state.json
     from ..db.state import get_jobs, delete_jobs
@@ -621,6 +629,10 @@ app.include_router(analysis.router)
 app.include_router(migration.router)
 app.include_router(engines.router)
 app.include_router(lexicon_router, prefix="/api")
+app.include_router(templates_router)
+app.include_router(audition_router)
+app.include_router(chapter_notes_router)
+app.include_router(casting_call_router)
 
 # --- External TTS API ---
 app.mount("/api/v1/tts", tts_app)

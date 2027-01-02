@@ -9,7 +9,7 @@ Open the Queue page (**Queue** in the sidebar, then **Show all**) and read the f
 Common causes:
 
 - The engine isn't installed, isn't verified, or lost its API key. Check **Engines**.
-- A cloud engine refused the request (wrong key, plan used up, too many requests). The message says which.
+- A cloud engine refused the request (wrong key, plan used up, too many requests). The message says which. When the plan is used up, the engine's row on the Engines page shows how much is left and when it resets.
 - The engine rejected its own audio as cut off. Try the line again, or shorten it.
 - The disk is full.
 

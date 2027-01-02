@@ -62,16 +62,6 @@
   flex: 1 1 12rem;
 }
 
-/* The tile shows the manifest logo over the engine's first letter. */
-.engine-row__icon {
-  position: relative;
-}
-
-.engine-row__icon img {
-  position: absolute;
-  inset: 0;
-}
-
 .engine-row__title-line {
   display: flex;
   align-items: center;
@@ -108,6 +98,72 @@
 
 .engine-row--open > .engine-row__summary .details-chevron {
   transform: rotate(90deg);
+}
+
+/* Account allowance (EngineUsageLine): quiet until it runs low. */
+.engine-usage--detail {
+  margin: 0 0 1.25rem 0;
+  color: var(--text-secondary);
+  font-size: var(--type-callout);
+}
+
+.engine-usage--low {
+  color: var(--warning-text);
+}
+
+.engine-usage--empty {
+  color: var(--error-text-strong);
+}
+
+/* Share used fills the track; the thin marker is today's place in the period. */
+.allowance-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 22rem;
+  margin: 0.35rem 0;
+}
+
+.allowance-bar__track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.allowance-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.allowance-bar--low .allowance-bar__fill {
+  background: var(--warning);
+}
+
+.allowance-bar--empty .allowance-bar__fill {
+  background: var(--error);
+}
+
+.allowance-bar__today {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+.allowance-bar__percent {
+  min-width: 2.8em;
+  text-align: right;
+  font-size: var(--type-callout);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
 }
 
 /* Per-engine "Concurrent renders" (EngineCapControl). */

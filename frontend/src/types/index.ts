@@ -189,6 +189,10 @@ export interface ScriptSpan {
   /** Canonical Performance Script annotation (performance-script-format.md);
    * null or absent means plain spoken text. */
   performance_data?: PerformanceData | null;
+  /** How the speaker was decided (`you`, `text`, `ai`, `pronoun`, or empty). */
+  basis?: string;
+  /** A spoken line with no speaker that was sent or found as unresolved. */
+  needs_review?: boolean;
 }
 
 export interface ScriptParagraph {
@@ -260,6 +264,8 @@ export interface Chapter {
   audio_status: 'unprocessed' | 'processing' | 'done' | 'error' | 'failed' | 'cancelled';
   audio_file_path: string | null;
   has_wav?: boolean;
+  /** ACX loudness verdict from the cached measurement; unknown when there is none. */
+  acx_status?: 'pass' | 'warn' | 'fail' | 'unknown';
   has_mp3?: boolean;
   has_m4a?: boolean;
   text_last_modified: number | null;
@@ -417,14 +423,41 @@ export interface VoiceMetadata {
   is_untagged: boolean;
   /** voice-bundles.md §8.1 — only present when the voice has recorded provenance. */
   provenance?: {
-    source: 'recorded' | 'cloned' | 'imported' | 'designed';
+    source?: 'recorded' | 'cloned' | 'imported' | 'designed';
     author?: string;
     consent_ack?: boolean;
     created_at?: string;
+    hub?: { version: 1; imported?: HubRecord; published?: HubRecord };
   };
 }
 
 // --- Hugging Face voice browse/import (GET/POST /api/voices/huggingface/*) ---
+
+/** One Hub repo a voice came from or was published to. */
+export interface HubRecord {
+  repo_id: string;
+  revision: string | null;
+  license: string | null;
+}
+
+/** GET /api/voices/huggingface/search */
+export interface HfSearchResponse {
+  version: 1;
+  results: HfSearchResult[];
+  has_more: boolean;
+}
+
+/** POST /api/voices/huggingface/upload/preview, once the voice is ready */
+export interface HfPublishPreview {
+  version: 1;
+  status: 'ready';
+  repo_id: string;
+  visibility: 'new' | 'public' | 'private';
+  files: string[];
+  sample_included: boolean;
+  /** Sent back on Publish; the server refuses if the bundle or repo changed. */
+  preview_id: string;
+}
 
 /** One row of a Hub search result — GET /api/voices/huggingface/search */
 export interface HfSearchResult {
@@ -536,8 +569,22 @@ export interface SegmentProgress {
   updated_at?: number;
 }
 
+/** A job a restart cut off, held until the person resumes or discards it. */
+export interface InterruptedJob {
+  id: string;
+  kind: string;
+  title: string;
+  project_id: string | null;
+  chapter_id: string | null;
+  interrupted_status: string | null;
+  /** Finished share of the chapter from its line records; null when there is none. */
+  percent_complete: number | null;
+}
+
 export interface Settings {
   safe_mode: boolean;
+  /** Ask before carrying on with jobs a restart interrupted. Off resumes them automatically. */
+  ask_before_resuming_jobs?: boolean;
   /** Other devices on the network may make changes. Only changeable from this machine. */
   lan_binding_enabled?: boolean;
   default_engine: Engine;
@@ -609,6 +656,51 @@ export interface GlobalState {
   };
 }
 
+/** One request an outside app made (GET /api/settings/tts-api/requests). Never the text or the key. */
+export interface OutsideAppRequest {
+  at: number;
+  app: string;
+  client: string;
+  method: string;
+  path: string;
+  status: number;
+  result: 'ok' | 'wrong_key' | 'refused' | 'rate_limited' | 'bad_request' | 'failed';
+  duration_ms: number;
+}
+
+/** A saved book template, as the template list describes it. */
+export interface BookTemplateSummary {
+  id: string;
+  name: string;
+  created_at: number;
+  series: string | null;
+  author: string | null;
+  chapter_count: number;
+  cast_count: number;
+}
+
+/** Totals read from this install's own databases (GET /api/system/insights). */
+export interface LocalInsights {
+  insights_version: number;
+  library: {
+    books: number;
+    chapters: number;
+    chapters_rendered: number;
+    words_rendered: number;
+    audio_seconds: number;
+  };
+  render_speed: Array<{
+    engine: string;
+    renders: number;
+    audio_seconds: number;
+    render_seconds: number;
+    speed_ratio: number | null;
+    chars_per_second: number | null;
+  }>;
+  voices: Array<{ voice: string; renders: number; words: number; audio_seconds: number }>;
+  sample_window_days: number;
+}
+
 export interface RenderStats {
   sample_count: number;
   word_count: number;
@@ -641,13 +733,19 @@ export interface RuntimeService {
   circuit_open?: boolean;
 }
 
-/** Per-book pronunciation lexicon entry — plain-text respelling, book-scoped only. */
+export type LexiconScope = 'book' | 'series' | 'global';
+
+/** A pronunciation entry: a plain-text respelling for one book, its series or every book. */
 export interface LexiconEntry {
   id: string;
   project_id: string;
   word: string;
   replacement: string;
   created_at?: number;
+  /** Absent reads as 'book'. */
+  scope?: LexiconScope;
+  /** False when a more specific entry for the same word is the one used. */
+  active?: boolean;
 }
 
 export interface CharacterRollupCounts {

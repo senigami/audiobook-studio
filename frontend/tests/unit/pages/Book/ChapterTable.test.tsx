@@ -374,6 +374,55 @@ describe('ChapterTable', () => {
     expect(screen.getByTestId('chapter-list-progress-bar-chapter-b').getAttribute('data-show-label')).toBe('true');
   });
 
+  it.each([
+    ['running', 'Processing...'],
+    ['preparing', 'Preparing...'],
+    ['finalizing', 'Finalizing...'],
+  ])('labels a %s job in the queue row\'s words, not the raw status (#770)', (status, label) => {
+    const job = { id: 'job-1', project_id: 'book-1', chapter_id: 'chapter-b', status, progress: 0.2, created_at: 1000 } as unknown as Job;
+    render(
+      <ChapterTable
+        chapters={chapters}
+        jobs={{ [job.id]: job }}
+        selectedChapterId={null}
+        onSelectChapter={vi.fn()}
+        onReorder={vi.fn()}
+        onRenameChapter={vi.fn()}
+        onQueueChapter={vi.fn()}
+        onResetAudio={vi.fn()}
+        onDeleteChapter={vi.fn()}
+        onExportSample={vi.fn()}
+      />,
+    );
+    const bar = screen.getByTestId('chapter-list-progress-bar-chapter-b');
+    expect(bar.getAttribute('data-label')).toBe(label);
+    expect(bar.getAttribute('data-status')).toBe(status);
+  });
+
+  it('says "Ready to stitch", as the ring does, when every line is rendered and only the chapter file is missing (#778)', () => {
+    const linesReady: Chapter = { ...chapters[0], total_segments_count: 2, done_segments_count: 2 };
+    const partly: Chapter = { ...chapters[0], id: 'chapter-c', title: 'Gamma', total_segments_count: 2, done_segments_count: 1 };
+    render(
+      <ChapterTable
+        chapters={[linesReady, partly]}
+        jobs={{}}
+        selectedChapterId={null}
+        onSelectChapter={vi.fn()}
+        onReorder={vi.fn()}
+        onRenameChapter={vi.fn()}
+        onQueueChapter={vi.fn()}
+        onResetAudio={vi.fn()}
+        onDeleteChapter={vi.fn()}
+        onExportSample={vi.fn()}
+      />,
+    );
+    const ready = screen.getByTestId('chapter-table-row-chapter-b');
+    expect(within(ready).getByRole('img')).toHaveAccessibleName('All segments rendered. Ready to stitch final audio.');
+    expect(within(ready).getByText('Ready to stitch')).toBeInTheDocument();
+    expect(ready).not.toHaveTextContent('Not rendered');
+    expect(within(screen.getByTestId('chapter-table-row-chapter-c')).getByText('Not rendered')).toBeInTheDocument();
+  });
+
   // ---------------------------------------------------------------------------
   // RST-2: play button drives global player
   // ---------------------------------------------------------------------------
@@ -491,6 +540,43 @@ describe('ChapterTable', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Render again' }));
     // The confirm promises to overwrite the render, so it must ask for a rebuild.
     expect(onQueueChapter).toHaveBeenCalledWith(chapters[1], { rebuild: true });
+  });
+
+  it('offers Render changes on a changed chapter that still has rendered lines, and queues it with no rebuild', async () => {
+    const onQueueChapter = vi.fn();
+    const changed: Chapter = {
+      ...chapters[1], id: 'chapter-changed', title: 'Changed', text_last_modified: 200, audio_generated_at: 100, done_segments_count: 3,
+    };
+    const emptied: Chapter = { ...changed, id: 'chapter-emptied', title: 'Emptied', done_segments_count: 0 };
+    render(
+      <ChapterTable
+        chapters={[changed, emptied, chapters[1]]}
+        jobs={{}}
+        onSelectChapter={vi.fn()}
+        onReorder={vi.fn()}
+        onRenameChapter={vi.fn()}
+        onQueueChapter={onQueueChapter}
+        onResetAudio={vi.fn()}
+        onDeleteChapter={vi.fn()}
+        onExportSample={vi.fn()}
+      />,
+    );
+
+    // A rendered chapter whose text has not changed, and one with no audio left, get no such entry.
+    for (const title of ['Alpha', 'Emptied']) {
+      const trigger = screen.getByRole('button', { name: `More actions for ${title}` });
+      fireEvent.click(trigger);
+      expect(await screen.findByRole('button', { name: 'Render chapter' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Render changes' })).toBeNull();
+      fireEvent.click(trigger);
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Changed' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Render changes' }));
+
+    expect(onQueueChapter).toHaveBeenCalledTimes(1);
+    expect(onQueueChapter).toHaveBeenCalledWith(changed);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('RST-4: queuing a large chapter opens a size-warning confirm before firing', async () => {

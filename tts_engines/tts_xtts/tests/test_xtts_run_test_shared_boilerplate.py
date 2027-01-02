@@ -19,6 +19,8 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from studio_plugin_sdk.types import TTSResult, VerificationResult
 from tts_engines.tts_xtts.plugin.server.engine import XttsPlugin
 
@@ -33,7 +35,13 @@ def _make_isolated_plugin_dir(tmp_path: Path) -> Path:
     server_dir.mkdir(parents=True)
     fake_engine_file = server_dir / "engine.py"
     fake_engine_file.write_text("# fake\n", encoding="utf-8")
+    (plugin_root / "manifest.json").write_text(json.dumps({"engine_id": "xtts"}), encoding="utf-8")
     return plugin_root
+
+
+@pytest.fixture(autouse=True)
+def _isolated_plugin_data(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.core.config.PLUGIN_DATA_DIR", tmp_path / "plugin_data")
 
 
 def test_run_test_uses_first_matching_asset_in_search_order(tmp_path):
@@ -84,7 +92,7 @@ def test_run_test_uses_manifest_test_text_when_present(tmp_path):
     assets_dir.mkdir()
     (assets_dir / "voice.wav").write_bytes(b"fake")
     (plugin_root / "manifest.json").write_text(
-        json.dumps({"test_text": "Custom manifest test text."}), encoding="utf-8"
+        json.dumps({"engine_id": "xtts", "test_text": "Custom manifest test text."}), encoding="utf-8"
     )
 
     plugin = XttsPlugin()

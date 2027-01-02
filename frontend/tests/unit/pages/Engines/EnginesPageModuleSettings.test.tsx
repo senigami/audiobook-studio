@@ -11,6 +11,8 @@ import { EnginesPage } from '@/pages/Engines/EnginesPage';
 vi.mock('@/api', () => ({
     api: {
     fetchEngineConcurrency: vi.fn().mockResolvedValue({ global_cap: 2, global_safe_max: 8, memory_measurable: true, engines: [] }),
+    checkPluginUpdates: vi.fn().mockResolvedValue({ status_version: 1, updates: [], checked_at: null, last_check_failed: false }),
+    fetchPluginUpdates: vi.fn().mockResolvedValue({ status_version: 1, updates: [], checked_at: null, last_check_failed: false }),
         fetchEngines: vi.fn(),
         refreshPlugins: vi.fn(),
         previewEnginePlugin: vi.fn(),

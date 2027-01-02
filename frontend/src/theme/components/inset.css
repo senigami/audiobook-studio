@@ -201,6 +201,15 @@
   object-fit: cover;
 }
 
+/* A logo sits on a light tile in both themes, so a dark mark stays visible. */
+.inset-nav-row__icon--logo {
+  background: var(--logo-tile-bg);
+}
+
+.inset-nav-row__icon--logo img {
+  object-fit: contain;
+}
+
 /* A row that is one action, such as "Restart engine server". */
 .inset-action-row {
   display: flex;

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Play, Pause, XCircle, Terminal } from 'lucide-react';
+import { setJobFinishing } from '@/components/queue/finishingStore';
 import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressBar/PredictiveProgressBar';
 import { SegmentRenderMonitor, FULL_STRIP_MIN } from '@/components/progress/SegmentRenderMonitor/SegmentRenderMonitor';
 import { SegmentPeekStrip } from '@/components/progress/SegmentRenderMonitor/SegmentPeekStrip';
@@ -373,6 +374,8 @@ export const QueueItem: React.FC<QueueItemProps> = ({
             ? ((derivedEtaBasis ?? etaBasis) === 'remaining_from_update' && typeof derivedUpdatedAt === 'number' ? derivedUpdatedAt + derivedEtaSeconds : started + derivedEtaSeconds)
             : undefined;
 
+    const handleFinishingChange = React.useCallback((on: boolean) => setJobFinishing(job.id, on), [job.id]);
+
     const lastActiveDiagnosticsRef = React.useRef<any>(null);
 
     const etaSourcePath = etaSource === 'liveJob'
@@ -635,6 +638,7 @@ export const QueueItem: React.FC<QueueItemProps> = ({
                     allowBackwardProgress={false}
                     onDebugSnapshot={handleDebugSnapshot}
                     onDisplayProgress={setVisualProgress}
+                    onFinishingChange={handleFinishingChange}
                     checkpointMode={
                         (job.segment_ids?.length || liveJob?.segment_ids?.length || activeSegmentId)
                             ? 'segment'

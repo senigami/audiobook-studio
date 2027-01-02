@@ -62,6 +62,8 @@ def delete_character(character_id: str) -> bool:
                 UPDATE chapter_segments
                 SET character_id = NULL,
                     speaker_profile_name = NULL,
+                    speaker_basis = NULL,
+                    needs_review = 0,
                     audio_status = CASE WHEN audio_status = 'done' THEN 'unprocessed' ELSE audio_status END,
                     audio_file_path = CASE WHEN audio_status = 'done' THEN NULL ELSE audio_file_path END,
                     audio_generated_at = CASE WHEN audio_status = 'done' THEN NULL ELSE audio_generated_at END
@@ -81,6 +83,19 @@ def delete_character(character_id: str) -> bool:
             cursor.execute("DELETE FROM characters WHERE id = ?", (character_id,))
             conn.commit()
             return cursor.rowcount > 0
+
+def delete_character_if_unused(character_id: str) -> bool:
+    """Delete a character no line uses, checked and deleted as one step; False when a line has it."""
+    with _db_lock:
+        with get_connection() as conn:
+            cursor = conn.execute(
+                "DELETE FROM characters WHERE id = ? "
+                "AND NOT EXISTS (SELECT 1 FROM chapter_segments WHERE character_id = characters.id)",
+                (character_id,),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+
 
 def promote_character(character_id: str) -> bool:
     """Promote a chapter-scoped temp character to book scope by clearing chapter_id."""

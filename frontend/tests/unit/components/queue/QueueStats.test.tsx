@@ -93,16 +93,16 @@ describe('QueueStats', () => {
         expect(screen.getByText('1m remaining')).toBeDefined();
     });
 
-    it('shows "Finishing..." when total seconds reach 0', () => {
+    it('says nothing when the total runs out and no row has reached its end', () => {
         const queue = [
             { id: '1', status: 'running' } as any
         ];
         const jobs = {
             '1': { id: '1', status: 'running', progress: 0.999, eta_seconds: 0 } as any
         };
-        render(<QueueStats queue={queue} jobs={jobs} />);
+        const { container } = render(<QueueStats queue={queue} jobs={jobs} />);
         
-        expect(screen.getByText('Finishing...')).toBeDefined();
+        expect(container.textContent).toBe('');
     });
 
     it('returns null when a waiting_for_resources job has no eta_seconds, like a queued one', () => {

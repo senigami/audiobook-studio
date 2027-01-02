@@ -1,4 +1,5 @@
-import type { Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
+import type { BookTemplateSummary, InterruptedJob, LocalInsights, OutsideAppRequest, Project, Chapter, ScriptViewResponse, ScriptAssignmentsUpdate } from '@/types';
+import type { ChapterLoudness, FinishingSettings, ProjectFinishing } from '@/types/finishing';
 import { DEFAULT_VOICE_SENTINEL } from '@/constants/api';
 import { ParallelCapRefusedError, readCapRefusal } from '@/api/capRefusal';
 
@@ -69,6 +70,37 @@ const parseApiResponse = async (res: Response) => {
 
 export interface StaleChapter { id: string; title: string }
 
+/** One installed plugin whose reviewed version is newer than the installed one. */
+export interface PluginUpdate {
+  engine_id: string;
+  name: string;
+  installed_version: string;
+  available_version: string;
+  whats_new: string;
+}
+
+/** An engine's account allowance, as validated by the server (answer version 1). */
+export interface EngineAccountUsage {
+  version: number;
+  used: number;
+  /** null when the plan has no cap. */
+  limit: number | null;
+  unit: string;
+  /** Unix seconds. */
+  resets_at: number | null;
+  period_starts_at?: number | null;
+  plan: string | null;
+  fetched_at: number;
+}
+
+export interface PluginUpdateStatus {
+  status_version: number;
+  updates: PluginUpdate[];
+  /** Seconds since the epoch of the last good download, or null when there was none. */
+  checked_at: number | null;
+  last_check_failed: boolean;
+}
+
 export type AssemblyError = Error & { status?: number; staleChapters?: StaleChapter[] };
 
 // The assemble route answers `error` (not `message`), and names the changed
@@ -99,9 +131,69 @@ const failCapSave = async (res: Response): Promise<never> => {
   throw error;
 };
 
+/** A listening note: what was written about a line, and when in the audio. */
+export interface ChapterNote {
+  id: string;
+  chapter_id: string;
+  segment_id: string | null;
+  /** Seconds into the chapter audio when the note was started; null when no chapter audio was loaded. */
+  position_seconds: number | null;
+  text: string;
+  created_at: number;
+  /** The job that renders the note's line again, once one was asked for. */
+  rerender_job_id: string | null;
+  rerender_requested_at: number | null;
+}
+
+/** A speaker Casting Call offers: a cast member, or a name not in the cast yet. */
+export interface CastingSpeaker {
+  name: string;
+  character_id: string | null;
+}
+
+/** What the person picked for a suggestion, as the accept route takes it. */
+export type CastingChoice = { character_id: string } | { name: string };
+
+/** Casting Call's read of a chapter: who the dialogue tags say is speaking. Suggestions only. */
+export interface CastingSuggestions {
+  version: number;
+  characters: Array<{ name: string; character_id: string | null; line_count: number; unsure_count: number }>;
+  lines: Array<{
+    id: string;
+    segment_id: string;
+    start_offset: number;
+    end_offset: number;
+    quote: string;
+    /** Null when the line is unsettled and no tag names anyone. */
+    name: string | null;
+    basis: 'you' | 'text' | 'ai' | 'pronoun' | '';
+    /** A guess or an unsettled line: never accepted unless a speaker is chosen. */
+    needs_review: boolean;
+    /** The word the tag used, when it was a pronoun. */
+    pronoun: string;
+    likely: CastingSpeaker[];
+  }>;
+}
+
+/** One scratch render started by an audition. */
+export interface AuditionResult {
+  voice: string;
+  job_id: string;
+  audio_url: string;
+  cloud: boolean;
+}
+
+export type AuditionAnswer =
+  | { status: 'ok'; results: AuditionResult[] }
+  | { status: 'confirm_cloud'; cloud_voices: string[]; message: string };
+
 export const api = {
   fetchHome: async (): Promise<any> => {
     const res = await fetch('/api/home');
+    return parseApiResponse(res);
+  },
+  fetchInsights: async (): Promise<LocalInsights> => {
+    const res = await fetch('/api/system/insights');
     return parseApiResponse(res);
   },
   resetRenderStats: async (): Promise<any> => {
@@ -140,6 +232,84 @@ export const api = {
     const res = await fetch('/api/projects', { method: 'POST', body: formData });
     return parseApiResponse(res);
   },
+  /** Render one line in several voices. A cloud voice is only sent once allowCloud is true. */
+  fetchChapterNotes: async (chapterId: string): Promise<ChapterNote[]> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/notes`, { cache: 'no-store' });
+    const data = await parseApiResponse(res);
+    return Array.isArray(data?.notes) ? data.notes : [];
+  },
+  addChapterNote: async (chapterId: string, note: { segment_id: string; text: string; position_seconds: number | null }): Promise<ChapterNote> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(note),
+    });
+    return (await parseApiResponse(res)).note;
+  },
+  deleteChapterNote: async (chapterId: string, noteId: string): Promise<void> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' });
+    await parseApiResponse(res);
+  },
+  /** Queue the note's line to render again, through the line render route. */
+  rerenderChapterNote: async (chapterId: string, noteId: string): Promise<ChapterNote> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/notes/${encodeURIComponent(noteId)}/rerender`, { method: 'POST' });
+    return (await parseApiResponse(res)).note;
+  },
+  fetchCastingSuggestions: async (chapterId: string): Promise<CastingSuggestions> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/casting-suggestions`, { cache: 'no-store' });
+    const data = await parseApiResponse(res);
+    return { version: data.version, characters: data.characters ?? [], lines: data.lines ?? [] };
+  },
+  acceptCastingSuggestions: async (chapterId: string, suggestionIds: string[], choices: Record<string, CastingChoice> = {}): Promise<{ applied: number; skipped: number; created_characters: string[] }> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/casting-suggestions/accept`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ suggestion_ids: suggestionIds, choices }),
+    });
+    const data = await parseApiResponse(res);
+    return { applied: data.applied ?? 0, skipped: data.skipped ?? 0, created_characters: data.created_characters ?? [] };
+  },
+  auditionLine: async (text: string, voices: string[], allowCloud: boolean): Promise<AuditionAnswer> => {
+    const res = await fetch('/api/audition', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voices, allow_cloud: allowCloud }),
+    });
+    if (res.status === 409) {
+      const data = await res.json().catch(() => null);
+      if (data?.status === 'confirm_cloud' && Array.isArray(data.cloud_voices)) return data;
+      throw new Error(data?.message || 'Request failed');
+    }
+    return parseApiResponse(res);
+  },
+  listTemplates: async (): Promise<BookTemplateSummary[]> => {
+    const res = await fetch('/api/templates');
+    const data = await parseApiResponse(res);
+    return Array.isArray(data?.templates) ? data.templates : [];
+  },
+  saveProjectTemplate: async (projectId: string, name: string): Promise<{ status: string; template: BookTemplateSummary }> => {
+    const res = await fetch(`/api/projects/${projectId}/template`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    return parseApiResponse(res);
+  },
+  deleteTemplate: async (templateId: string): Promise<{ status: string }> => {
+    const res = await fetch(`/api/templates/${templateId}`, { method: 'DELETE' });
+    return parseApiResponse(res);
+  },
+  createProjectFromTemplate: async (
+    templateId: string,
+    data: { name: string; series?: string; author?: string; series_position?: number | null },
+  ): Promise<{ status: string; project_id: string }> => {
+    const res = await fetch(`/api/templates/${templateId}/projects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return parseApiResponse(res);
+  },
   updateProject: async (id: string, data: { name?: string; series?: string; series_position?: number | null; author?: string; speaker_profile_name?: string | null; description?: string; cover?: File }): Promise<any> => {
     const formData = new FormData();
     if (data.name) formData.append('name', data.name);
@@ -171,6 +341,33 @@ export const api = {
     const res = await fetch(`/api/projects/${projectId}/assemble`, { method: 'POST', body: formData });
     if (!res.ok) throw await readAssemblyRefusal(res);
     return parseApiResponse(res);
+  },
+  getInterruptedJobs: async (): Promise<{ jobs: InterruptedJob[]; ready: boolean }> => {
+    const res = await fetch('/api/processing_queue/interrupted', { cache: 'no-store' });
+    const body = await parseApiResponse(res);
+    return { jobs: Array.isArray(body?.jobs) ? body.jobs : [], ready: body?.ready !== false };
+  },
+  answerInterruptedJobs: async (action: 'resume' | 'discard'): Promise<{ job_ids: string[] }> => {
+    const res = await fetch(`/api/processing_queue/interrupted/${action}`, { method: 'POST' });
+    return parseApiResponse(res);
+  },
+  /** Measures the chapter's audio when no fresh measurement is cached. */
+  getChapterLoudness: async (projectId: string, chapterId: string, filename?: string | null): Promise<ChapterLoudness> => {
+    const query = filename ? `?filename=${encodeURIComponent(filename)}` : '';
+    const res = await fetch(`/api/projects/${projectId}/chapters/${chapterId}/assets/loudness${query}`, { cache: 'no-store' });
+    return parseApiResponse(res);
+  },
+  getProjectFinishing: async (projectId: string): Promise<ProjectFinishing> => {
+    const res = await fetch(`/api/projects/${projectId}/finishing`, { cache: 'no-store' });
+    return parseApiResponse(res);
+  },
+  updateProjectFinishing: async (projectId: string, patch: Partial<FinishingSettings>): Promise<FinishingSettings> => {
+    const res = await fetch(`/api/projects/${projectId}/finishing`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    return (await parseApiResponse(res)).settings;
   },
   // --- Backups ---
   fetchProjectBackups: async (projectId: string): Promise<import('@/types').StoredBackup[]> => {
@@ -267,6 +464,17 @@ export const api = {
     const res = await fetch('/api/chapters/import-preview', { method: 'POST', body: formData });
     const body = await parseApiResponse(res);
     return Number(body.word_count) || 0;
+  },
+  /** Reads an EPUB's own chapter list and the text under each entry. Nothing is stored. */
+  previewEpubImport: async (file: File): Promise<{ title: string; chapters: { title: string; text: string; word_count: number }[] }> => {
+    // The file is the body itself: the server counts it as it arrives and stops at its limit.
+    const res = await fetch('/api/chapters/epub-preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/epub+zip' },
+      body: file,
+    });
+    const body = await parseApiResponse(res);
+    return { title: String(body.title ?? ''), chapters: Array.isArray(body.chapters) ? body.chapters : [] };
   },
   // base_revision is the text_revision the edit started from: the server refuses
   // the text write (409) when the stored text has moved on. keepalive lets the
@@ -532,6 +740,10 @@ export const api = {
     const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/voices`);
     return parseApiResponse(res);
   },
+  fetchEngineUsage: async (engineId: string, refresh = false): Promise<{ engine_id: string; usage: EngineAccountUsage | null }> => {
+    const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/usage${refresh ? '?refresh=true' : ''}`);
+    return parseApiResponse(res);
+  },
   updateEngineSettings: async (engineId: string, settings: Record<string, any>): Promise<any> => {
     const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/settings`, {
       method: 'PUT',
@@ -658,6 +870,24 @@ export const api = {
     return parseApiResponse(res);
   },
 
+  /** Installed plugins with a newer reviewed version. Never downloads the list. */
+  fetchPluginUpdates: async (): Promise<PluginUpdateStatus> => {
+    const res = await fetch('/api/engines/updates');
+    return parseApiResponse(res);
+  },
+  /** Asks the server to download the reviewed list if a day has passed, or now when `force`. */
+  checkPluginUpdates: async (force: boolean): Promise<PluginUpdateStatus & { downloaded?: boolean }> => {
+    const res = await fetch('/api/engines/updates/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ force }),
+    });
+    return parseApiResponse(res);
+  },
+  updateEnginePlugin: async (engineId: string): Promise<{ ok: boolean; engine_id: string; version: string; previous_version: string }> => {
+    const res = await fetch(`/api/engines/${encodeURIComponent(engineId)}/update`, { method: 'POST' });
+    return parseApiResponse(res);
+  },
   fetchOfficialPluginRegistry: async (): Promise<any> => {
     const res = await fetch('/api/engines/registry');
     return parseApiResponse(res);
@@ -669,6 +899,11 @@ export const api = {
   fetchTtsApiStatus: async (): Promise<{ enabled: boolean; has_key: boolean }> => {
     const res = await fetch('/api/settings/tts-api');
     return parseApiResponse(res);
+  },
+  fetchTtsApiRecentRequests: async (): Promise<OutsideAppRequest[]> => {
+    const res = await fetch('/api/settings/tts-api/requests', { cache: 'no-store' });
+    const data = await parseApiResponse(res);
+    return Array.isArray(data?.requests) ? data.requests : [];
   },
   setTtsApiEnabled: async (enabled: boolean): Promise<void> => {
     const res = await fetch('/api/settings', {
@@ -689,7 +924,10 @@ export const api = {
    * the key or any cookie. Resolves to the HTTP status.
    */
   probeTtsApi: async (): Promise<number> => {
-    const res = await fetch('/api/v1/tts/engines', { cache: 'no-store', credentials: 'omit' });
+    // The header names this check in the recent requests list.
+    const res = await fetch('/api/v1/tts/engines', {
+      cache: 'no-store', credentials: 'omit', headers: { 'X-Studio-Status-Check': '1' },
+    });
     return res.status;
   },
   regenerateTtsApiKey: async (): Promise<string> => {
@@ -722,16 +960,33 @@ export const api = {
     const data = await parseApiResponse(res);
     return Array.isArray(data?.entries) ? data.entries : [];
   },
-  addLexiconEntry: async (projectId: string, word: string, replacement: string): Promise<import('@/types').LexiconEntry> => {
+  addLexiconEntry: async (
+    projectId: string, word: string, replacement: string, scope: import('@/types').LexiconScope = 'book',
+  ): Promise<import('@/types').LexiconEntry> => {
     const formData = new FormData();
     formData.append('word', word);
     formData.append('replacement', replacement);
+    if (scope !== 'book') formData.append('scope', scope);
     const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/lexicon`, {
       method: 'POST',
       body: formData,
     });
     const data = await parseApiResponse(res);
-    return { id: String(data.id), project_id: projectId, word, replacement };
+    return { id: String(data.id), project_id: projectId, word, replacement, scope, active: true };
+  },
+  /** Render a respelling in the book's voice. A cloud voice is only sent once allowCloud is true. */
+  previewLexiconEntry: async (projectId: string, text: string, allowCloud: boolean): Promise<AuditionAnswer> => {
+    const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/lexicon/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, allow_cloud: allowCloud }),
+    });
+    if (res.status === 409) {
+      const data = await res.json().catch(() => null);
+      if (data?.status === 'confirm_cloud' && Array.isArray(data.cloud_voices)) return data;
+      throw new Error(data?.message || 'Request failed');
+    }
+    return parseApiResponse(res);
   },
   updateLexiconEntry: async (projectId: string, entryId: string, word: string, replacement: string): Promise<import('@/types').LexiconEntry> => {
     const formData = new FormData();
@@ -883,7 +1138,7 @@ export const api = {
   },
 
   // --- Hugging Face voice browse/import/export ---
-  searchHfVoices: async (query?: string): Promise<import('@/types').HfSearchResult[]> => {
+  searchHfVoices: async (query?: string): Promise<import('@/types').HfSearchResponse> => {
     const params = new URLSearchParams();
     if (query) params.append('q', query);
     const qs = params.toString();
@@ -923,18 +1178,34 @@ export const api = {
     });
     return parseApiResponse(res);
   },
+  previewHfUpload: async (params: {
+    voiceId: string;
+    hubId: string;
+  }): Promise<import('@/types').HfPublishPreview | { status: 'generating'; job_id: string; message: string }> => {
+    const res = await fetch('/api/voices/huggingface/upload/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voice_id: params.voiceId, hub_id: params.hubId }),
+    });
+    return parseApiResponse(res);
+  },
   uploadHfVoice: async (params: {
     voiceId: string;
     hubId: string;
+    consent: boolean;
+    previewId: string;
+    isPrivate: boolean;
     extraTags?: string[];
   }): Promise<
-    | { status: 'ok'; hub_id: string; commit_id: string }
+    | { status: 'ok'; hub_id: string; commit_id: string; provenance_saved: boolean; metadata: import('@/types').VoiceMetadata | null }
     | { status: 'generating'; job_id: string; message: string }
   > => {
     const res = await fetch('/api/voices/huggingface/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ voice_id: params.voiceId, hub_id: params.hubId, extra_tags: params.extraTags || [] }),
+      body: JSON.stringify({ voice_id: params.voiceId, hub_id: params.hubId, consent: params.consent,
+        preview_id: params.previewId,
+        private: params.isPrivate, extra_tags: params.extraTags || [] }),
     });
     // Surface 422 (no token configured, invalid hub_id) verbatim.
     return parseApiResponse(res);

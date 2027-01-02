@@ -34,7 +34,10 @@ from app.orchestration.progress.service import create_progress_service, get_prog
 from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
 from .policies import choose_next_task
-from .recovery import derive_output_path, load_recoverable_task_contexts, write_queue_terminal
+from .recovery import (
+    derive_output_path, describe_held_context, drop_held_without_chapter, forget_held_jobs, load_held_record,
+    load_recoverable_task_contexts, merge_held_contexts, save_held_record, write_queue_terminal,
+)
 from .resources import forget_waiter, reserve_task_resources, release_task_resources, set_admission_order
 
 from .orchestrator_helpers import OrchestratorHelpersMixin, _claim_to_dict
@@ -99,6 +102,9 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         self._pending_seq = 0
         self._admission_thread: Optional[threading.Thread] = None
         self._admission_wake = threading.Event()
+        # Interrupted jobs waiting for the person to resume or discard them.
+        self._held_recovery: list[TaskContext] = []
+        self._held_recovery_lock = threading.Lock()
 
     # ------------------------------------------------------------------
     # Public API
@@ -253,6 +259,11 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         if pending is None:
             return True
         return pending.done.wait(timeout)
+
+    def unfinished_tasks(self) -> list[StudioTask]:
+        """Every submitted task that has not finished, waiting or running."""
+        with self._registry_lock:
+            return [p.task for p in self._pending.values() if not p.done.is_set()]
 
     def wait_until_idle(self, timeout: Optional[float] = None) -> bool:
         """Block until every task registered here has finished. False on timeout."""
@@ -534,6 +545,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             )
             self._emit_chapter_peaks_sidecar(context)
             self._emit_chapter_timing_sidecar(context)
+            self._emit_chapter_loudness_sidecar(context)
         elif result.status == "cancelled":
             if not self._job_exists(task_id):
                 return task_id
@@ -595,6 +607,36 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         except Exception:
             logger.warning(
                 "Peaks sidecar emission failed for task %s (non-fatal).",
+                getattr(context, "task_id", "?"),
+                exc_info=True,
+            )
+
+    def _emit_chapter_loudness_sidecar(self, context: TaskContext) -> None:
+        """Measure a just-finalized chapter's loudness and cache it beside the WAV.
+
+        Same scope guard and contract as ``_emit_chapter_peaks_sidecar``:
+        chapter synthesis only, the canonical chapter WAV only, and every
+        failure is logged and swallowed because the render outcome is already
+        published.
+        """
+        try:
+            if context.task_type != "synthesis":
+                return
+            payload = context.payload or {}
+            if payload.get("scope") != "chapter":
+                return
+            output_path = payload.get("output_path")
+            if not output_path:
+                return
+            from pathlib import Path  # noqa: PLC0415
+            wav_path = Path(output_path)
+            if wav_path.suffix.lower() != ".wav":
+                return
+            from app.engines.audio_qa import ensure_loudness_sidecar  # noqa: PLC0415
+            ensure_loudness_sidecar(wav_path)
+        except Exception:
+            logger.warning(
+                "Loudness sidecar emission failed for task %s (non-fatal).",
                 getattr(context, "task_id", "?"),
                 exc_info=True,
             )
@@ -860,10 +902,116 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
                     )
             except Exception:
                 logger.exception("Recovery: task %s — failed to trigger re-submission.", task_id)
+                # Never started: say so, instead of leaving it out of the queue unseen.
+                try:
+                    self._settle_recovered_terminal(
+                        context,
+                        status="failed",
+                        message="This job could not be resumed after the restart.",
+                        reason_code="recovery_submission_failed",
+                    )
+                except Exception:
+                    logger.exception("Recovery: task %s — failed to publish recovery failure event.", task_id)
 
             recovered_ids.append(task_id)
 
         return recovered_ids
+
+    def hold_recovery(self, contexts: list) -> list[str]:
+        """Keep interrupted jobs until the person resumes or discards them.
+
+        An interrupted assembly is never resumed, so it is ended now, exactly
+        as ``recover()`` ends it. Returns the ids of the jobs held.
+        """
+        assemblies = [c for c in contexts if c.task_type == "assembly"]
+        if assemblies:
+            self.recover(contexts=assemblies)
+        # An earlier write may have failed, so the stored jobs are merged back in:
+        # the record is never replaced by a list that has lost one.
+        stored = [c for c in load_held_record() if c.task_type != "assembly"]
+        held = drop_held_without_chapter(
+            merge_held_contexts(stored, [c for c in contexts if c.task_type != "assembly"])
+        )
+        with self._held_recovery_lock:
+            self._held_recovery = held
+        try:
+            save_held_record(held)
+        except Exception:
+            logger.warning("Recovery: could not store the held jobs; another restart would lose them.", exc_info=True)
+        if held:
+            logger.info("Recovery: holding %d interrupted task(s) for a resume-or-discard answer.", len(held))
+        return [c.task_id for c in held]
+
+    def held_recovery(self) -> list[dict]:
+        """The interrupted jobs still waiting for an answer, as the prompt shows them."""
+        held = self._forget_deleted_chapters()
+        return [describe_held_context(c) for c in held]
+
+    def _forget_deleted_chapters(self) -> list:
+        with self._held_recovery_lock:
+            held = list(self._held_recovery)
+        kept = drop_held_without_chapter(held)
+        gone = {c.task_id for c in held} - {c.task_id for c in kept}
+        if gone:
+            with self._held_recovery_lock:
+                self._held_recovery = [c for c in self._held_recovery if c.task_id not in gone]
+        return kept
+
+    def _take_held_recovery(self) -> list:
+        with self._held_recovery_lock:
+            held, self._held_recovery = self._held_recovery, []
+        return held
+
+    def resume_held_recovery(self) -> list[str]:
+        """Resume the held jobs through ``recover()``, which reuses every artifact that is still valid.
+
+        A held job whose chapter was queued again in the meantime is dropped:
+        the new job already covers it.
+        """
+        self._forget_deleted_chapters()
+        held = self._take_held_recovery()
+        if not held:
+            return []
+        from app.db.state import get_jobs  # noqa: PLC0415
+
+        terminal = {"done", "failed", "cancelled", "error"}
+        busy_chapters = {
+            getattr(job, "chapter_id", None)
+            for job in get_jobs().values()
+            if getattr(job, "status", None) not in terminal
+        }
+        resumed: list[str] = []
+        submitted: set[str] = set()
+        try:
+            # One at a time, so a failure says which jobs were already submitted.
+            for context in held:
+                if context.chapter_id and context.chapter_id in busy_chapters:
+                    continue
+                resumed += self.recover(contexts=[context])
+                submitted.add(context.task_id)
+        except Exception:
+            # The rest are still unanswered: keep them, here and in the stored record.
+            with self._held_recovery_lock:
+                self._held_recovery = [c for c in held if c.task_id not in submitted]
+            forget_held_jobs(list(submitted))
+            raise
+        forget_held_jobs([c.task_id for c in held])
+        return resumed
+
+    def discard_held_recovery(self) -> list[str]:
+        """Drop the held jobs. Their queue rows read cancelled; finished lines and audio are kept."""
+        discarded: list[str] = []
+        for context in self._take_held_recovery():
+            try:
+                # Startup reconciliation normally cancelled the row already; this makes sure of it.
+                write_queue_terminal(context.task_id, "cancelled")
+            except Exception:
+                logger.exception("Recovery: task %s: could not write its queue row.", context.task_id)
+            discarded.append(context.task_id)
+        forget_held_jobs(discarded)
+        if discarded:
+            logger.info("Recovery: discarded %d interrupted task(s).", len(discarded))
+        return discarded
 
     def _settle_recovered_terminal(
         self, context: TaskContext, *, status: str, message: str, reason_code: str,

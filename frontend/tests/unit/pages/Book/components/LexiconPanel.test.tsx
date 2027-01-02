@@ -6,9 +6,11 @@
  * and the Chapter Workspace dockable panel.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api';
 import { LexiconPanel } from '@/pages/Book/components/LexiconPanel';
+import { LexiconPrefillContext } from '@/pages/Book/components/lexiconPrefill';
+import { getSnapshot as playerState, resetPlayerBusForTests } from '@/store/playerBus';
 import type { LexiconEntry } from '@/types';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────────
@@ -19,6 +21,8 @@ vi.mock('@/api', () => ({
     addLexiconEntry: vi.fn(),
     updateLexiconEntry: vi.fn(),
     deleteLexiconEntry: vi.fn(),
+    previewLexiconEntry: vi.fn(),
+    getProcessingQueue: vi.fn(),
   },
 }));
 
@@ -242,5 +246,167 @@ describe('LexiconPanel', () => {
 
     expect(await screen.findByText('vale')).toBeInTheDocument();
     expect(emitToastMock).toHaveBeenCalledWith(`Couldn't remove "vale"`, expect.anything(), expect.objectContaining({ tone: 'error' }));
+  });
+  // ---------- scope: book, series or every book -------------------------------
+
+  describe('scope', () => {
+    const openForm = async (series?: string | null) => {
+      vi.mocked(api.fetchLexicon).mockResolvedValue([]);
+      render(<LexiconPanel projectId="book-1" series={series} />);
+      await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: /Add entry/i }));
+      return screen.findByLabelText('Add pronunciation entry');
+    };
+
+    it('offers the series only to a book that has one, and starts on this book', async () => {
+      const form = await openForm(null);
+      const scope = within(form).getByLabelText('Applies to') as HTMLSelectElement;
+      expect(scope.value).toBe('book');
+      expect(within(scope).getAllByRole('option').map((o) => o.textContent)).toEqual(['This book', 'All books']);
+    });
+
+    it('saves an entry for the whole series and reads back which entries apply', async () => {
+      const form = await openForm('The Saga');
+      vi.mocked(api.addLexiconEntry).mockResolvedValue(
+        { id: 'e5', project_id: 'book-1', word: 'Rowan', replacement: 'ROH-an', scope: 'series', active: true },
+      );
+      vi.mocked(api.fetchLexicon).mockResolvedValue([
+        { id: 'e5', project_id: 'book-1', word: 'Rowan', replacement: 'ROH-an', scope: 'series', active: true },
+      ]);
+      const word = within(form).getByLabelText('New word');
+      const respelling = within(form).getByLabelText('New respelling');
+      const scope = within(form).getByLabelText('Applies to');
+      const add = within(form).getByRole('button', { name: 'Add' });
+      fireEvent.change(word, { target: { value: 'Rowan' } });
+      fireEvent.change(respelling, { target: { value: 'ROH-an' } });
+      fireEvent.change(scope, { target: { value: 'series' } });
+      fireEvent.click(add);
+
+      await waitFor(() => expect(api.addLexiconEntry).toHaveBeenCalledWith('book-1', 'Rowan', 'ROH-an', 'series'));
+      const row = (await screen.findByText('Rowan')).closest('[role="listitem"]') as HTMLElement;
+      expect(within(row).getByText('Series')).toBeInTheDocument();
+      await waitFor(() => expect(api.fetchLexicon).toHaveBeenCalledTimes(2));
+    });
+
+    it('tags where an entry comes from and marks one a closer entry overrides', async () => {
+      vi.mocked(api.fetchLexicon).mockResolvedValue([
+        { id: 'g', project_id: 'other', word: 'Rowan', replacement: 'GLOBAL', scope: 'global', active: false },
+        { id: 'b', project_id: 'book-1', word: 'Rowan', replacement: 'BOOK', scope: 'book', active: true },
+      ]);
+      render(<LexiconPanel projectId="book-1" />);
+
+      const overridden = (await screen.findByText('GLOBAL')).closest('[role="listitem"]') as HTMLElement;
+      expect(within(overridden).getByText('All books')).toBeInTheDocument();
+      expect(within(overridden).getByText(/a closer entry wins/)).toBeInTheDocument();
+      const winner = screen.getByText('BOOK').closest('[role="listitem"]') as HTMLElement;
+      expect(within(winner).queryByText(/a closer entry wins/)).toBeNull();
+      expect(within(winner).queryByText('Book')).toBeNull();
+    });
+  });
+
+  // ---------- a word picked in the chapter text ---------------------------------
+
+  it('opens the form with a word picked in the text, ready for its respelling', async () => {
+    vi.mocked(api.fetchLexicon).mockResolvedValue([]);
+    const { rerender } = render(
+      <LexiconPrefillContext.Provider value={null}><LexiconPanel projectId="book-1" /></LexiconPrefillContext.Provider>,
+    );
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+    expect(screen.queryByLabelText('Add pronunciation entry')).toBeNull();
+
+    rerender(
+      <LexiconPrefillContext.Provider value={{ word: 'Cthulhu', nonce: 1 }}>
+        <LexiconPanel projectId="book-1" />
+      </LexiconPrefillContext.Provider>,
+    );
+
+    const form = await screen.findByLabelText('Add pronunciation entry');
+    expect(within(form).getByLabelText('New word')).toHaveValue('Cthulhu');
+    expect(within(form).getByLabelText('New respelling')).toHaveFocus();
+
+    rerender(
+      <LexiconPrefillContext.Provider value={{ word: 'Nyarlathotep', nonce: 2 }}>
+        <LexiconPanel projectId="book-1" />
+      </LexiconPrefillContext.Provider>,
+    );
+    expect(within(screen.getByLabelText('Add pronunciation entry')).getByLabelText('New word')).toHaveValue('Nyarlathotep');
+  });
+
+  // ---------- Hear it: a test render of the respelling ---------------------------
+
+  describe('Hear it', () => {
+    const TAKE = { voice: 'Aria', job_id: 'abtest-00000001', audio_url: '/out/voice-ab-test/abtest-00000001/render.mp3', cloud: false };
+
+    const openWithRespelling = async () => {
+      vi.mocked(api.fetchLexicon).mockResolvedValue([]);
+      render(<LexiconPanel projectId="book-1" />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      await press(screen.getByRole('button', { name: /Add entry/i }));
+      const form = screen.getByLabelText('Add pronunciation entry');
+      expect(within(form).getByRole('button', { name: /Hear it/ })).toBeDisabled();
+      fireEvent.change(within(form).getByLabelText('New respelling'), { target: { value: 'kuh-THOO-loo' } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      return form;
+    };
+    const press = async (element: HTMLElement) => {
+      fireEvent.click(element);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      resetPlayerBusForTests();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('renders the respelling and plays it once the render has landed', async () => {
+      vi.mocked(api.previewLexiconEntry).mockResolvedValue({ status: 'ok', results: [TAKE] });
+      vi.mocked(api.getProcessingQueue).mockResolvedValue([{ id: TAKE.job_id, status: 'running' }]);
+      const form = await openWithRespelling();
+
+      await press(within(form).getByRole('button', { name: /Hear it/ }));
+
+      expect(api.previewLexiconEntry).toHaveBeenCalledWith('book-1', 'kuh-THOO-loo', false);
+      expect(within(form).getByRole('button', { name: /Rendering/ })).toBeDisabled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(playerState().audioUrl).toBeNull();
+
+      vi.mocked(api.getProcessingQueue).mockResolvedValue([{ id: TAKE.job_id, status: 'done' }]);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+
+      expect(playerState().audioUrl).toBe(TAKE.audio_url);
+      expect(within(form).getByRole('button', { name: /Hear it/ })).toBeEnabled();
+      expect(api.addLexiconEntry).not.toHaveBeenCalled();
+    });
+
+    it('asks before a cloud voice is sent the respelling', async () => {
+      vi.mocked(api.previewLexiconEntry)
+        .mockResolvedValueOnce({ status: 'confirm_cloud', cloud_voices: ['Sky'], message: 'cloud' })
+        .mockResolvedValueOnce({ status: 'ok', results: [{ ...TAKE, voice: 'Sky', cloud: true }] });
+      vi.mocked(api.getProcessingQueue).mockResolvedValue([]);
+      const form = await openWithRespelling();
+
+      await press(within(form).getByRole('button', { name: /Hear it/ }));
+
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveTextContent('Sky uses a cloud engine');
+      expect(api.previewLexiconEntry).toHaveBeenCalledTimes(1);
+      await press(within(dialog).getByRole('button', { name: 'Send and hear it' }));
+      expect(api.previewLexiconEntry).toHaveBeenLastCalledWith('book-1', 'kuh-THOO-loo', true);
+    });
+
+    it('says so when the test did not render, and plays nothing', async () => {
+      vi.mocked(api.previewLexiconEntry).mockResolvedValue({ status: 'ok', results: [TAKE] });
+      vi.mocked(api.getProcessingQueue).mockResolvedValue([{ id: TAKE.job_id, status: 'failed' }]);
+      const form = await openWithRespelling();
+
+      await press(within(form).getByRole('button', { name: /Hear it/ }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+
+      expect(emitToastMock).toHaveBeenCalledWith(expect.stringContaining("Couldn't render the test"));
+      expect(playerState().audioUrl).toBeNull();
+    });
   });
 });

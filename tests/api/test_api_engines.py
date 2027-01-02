@@ -1,4 +1,5 @@
 import os
+import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -44,7 +45,7 @@ def test_get_registry_lists_the_official_engines_that_install_from_their_own_rep
         "tts_polly",
         "tts_azurespeech",
         "tts_googletts",
-    }
+    } | ({"tts_macvoices"} if sys.platform == "darwin" else set())
     assert all(entry["trust_level"] == "official" for entry in by_id.values())
     assert by_id["tts_voxtral"]["repo_url"] == "https://github.com/senigami/studio-tts-voxtral.git"
 

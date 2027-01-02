@@ -18,6 +18,110 @@ describe('sample server', () => {
     window.removeEventListener('demo-blocked-action', blocked);
   });
 
+  it('answers an engine allowance lookup quietly, with nothing to report', () => {
+    const server = createSampleServer();
+
+    const reply = server.handle('GET', '/api/engines/elevenlabs/usage?refresh=true');
+
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ engine_id: 'elevenlabs', usage: null });
+    expect(window.__demoMisses).toEqual([]);
+  });
+
+  it('has no engine updates, and says so without a "switched off" notice', () => {
+    const server = createSampleServer();
+    const blocked = vi.fn();
+    window.addEventListener('demo-blocked-action', blocked);
+
+    const opened = server.handle('POST', '/api/engines/updates/check', { force: false });
+    const listed = server.handle('GET', '/api/engines/updates');
+
+    expect(opened.status).toBe(200);
+    expect(opened.body.updates).toEqual([]);
+    expect(listed.body).toEqual({ status_version: 1, updates: [], checked_at: null, last_check_failed: false });
+    expect(blocked).not.toHaveBeenCalled();
+    expect(window.__demoMisses).toEqual([]);
+    window.removeEventListener('demo-blocked-action', blocked);
+  });
+
+  it('adds Insights up from the sample library, with no render history to report', () => {
+    const server = createSampleServer();
+    const projects = Object.values(server.handle('GET', '/api/projects').body) as Array<{ id: string }>;
+    const chapters = projects.flatMap((project) => server.handle('GET', `/api/projects/${project.id}/chapters`).body as Array<Record<string, any>>);
+    const done = chapters.filter((chapter) => chapter.audio_status === 'done');
+
+    const { library, render_speed, voices } = server.handle('GET', '/api/system/insights').body;
+
+    expect(projects.length).toBeGreaterThan(0);
+    expect(library.books).toBe(projects.length);
+    expect(library.chapters).toBe(chapters.length);
+    expect(library.chapters_rendered).toBe(done.length);
+    expect(library.words_rendered).toBe(done.reduce((sum, chapter) => sum + (chapter.word_count ?? 0), 0));
+    expect(render_speed).toEqual([]);
+    expect(voices).toEqual([]);
+  });
+
+  it.each([
+    '/api/projects/book-vale/finishing',
+    '/api/projects/book-vale/chapters/any-chapter/assets/loudness',
+  ])('has no answer for %s and does not count it as a missing one', (path) => {
+    const server = createSampleServer();
+
+    const reply = server.handle('GET', path);
+
+    expect(reply.status).toBe(404);
+    expect(window.__demoMisses).toEqual([]);
+  });
+
+  it.each([
+    ['/api/audition', { text: 'A line.', voices: ['A', 'B'] }],
+    ['/api/projects/book-vale/lexicon/preview', { text: 'ROH-an' }],
+    ['/api/projects/book-vale/template', { name: 'Saga' }],
+  ])('switches %s off and says so', (path, body) => {
+    const server = createSampleServer();
+    const blocked = vi.fn();
+    window.addEventListener('demo-blocked-action', blocked);
+
+    const reply = server.handle('POST', path, body);
+
+    expect(reply.status).toBe(403);
+    expect(reply.body.message).toContain('demo');
+    expect(blocked).toHaveBeenCalledTimes(1);
+    window.removeEventListener('demo-blocked-action', blocked);
+  });
+
+  it('holds no interrupted jobs, so the resume-or-discard dialog never opens', () => {
+    const server = createSampleServer();
+
+    const reply = server.handle('GET', '/api/processing_queue/interrupted');
+
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ jobs: [] });
+    expect(window.__demoMisses).toEqual([]);
+  });
+
+  it('answers a chapter\'s listening notes with none, and refuses a new one', () => {
+    const server = createSampleServer();
+
+    const reply = server.handle('GET', '/api/chapters/any-chapter/notes');
+
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ version: 1, notes: [] });
+    expect(window.__demoMisses).toEqual([]);
+    expect(server.handle('POST', '/api/chapters/any-chapter/notes', { segment_id: 's', text: 'x' }).status).toBe(403);
+  });
+
+  it('answers Casting Call with no suggestions, and refuses an accept', () => {
+    const server = createSampleServer();
+
+    const reply = server.handle('GET', '/api/chapters/any-chapter/casting-suggestions');
+
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ version: 2, characters: [], lines: [] });
+    expect(window.__demoMisses).toEqual([]);
+    expect(server.handle('POST', '/api/chapters/any-chapter/casting-suggestions/accept', { suggestion_ids: ['a'] }).status).toBe(403);
+  });
+
   it('refuses a voice export and says so, instead of counting it as a missing answer', () => {
     const server = createSampleServer();
     const blocked = vi.fn();
@@ -51,6 +155,45 @@ describe('sample server', () => {
     expect(span()).toMatchObject({ status: 'rendered', audio_file_path: NO_SOUND });
     expect(server.handle('GET', '/api/chapters/ch-thread-1').body.text_content).toBe('Her aunt kept it.');
     vi.useRealTimers();
+  });
+
+  it('keeps text typed in Write, and cuts the chapter into lines again', () => {
+    const server = createSampleServer();
+    const blocked = vi.fn();
+    window.addEventListener('demo-blocked-action', blocked);
+    const chapter = () => server.handle('GET', '/api/chapters/ch-vale-1').body;
+    const lines = () => server.handle('GET', '/api/chapters/ch-vale-1/segments').body.segments;
+    const kept = lines()[1];
+    const text = `${chapter().text_content} The hinge sang.`;
+
+    const reply = server.handle('PUT', '/api/chapters/ch-vale-1', { text_content: text, base_revision: chapter().text_revision });
+
+    expect(reply.status).toBe(200);
+    expect(blocked).not.toHaveBeenCalled();
+    expect(chapter().text_content).toBe(text);
+    expect(lines().map((line: any) => line.text_content).join('')).toBe(text);
+    expect(lines().at(-1)).toMatchObject({ text_content: 'The hinge sang.', audio_status: 'unprocessed' });
+    // A line that was not touched keeps its recording.
+    expect(lines()[1]).toMatchObject({ id: kept.id, audio_status: 'done', audio_file_path: kept.audio_file_path });
+    const view = server.handle('GET', '/api/chapters/ch-vale-1/script-view').body;
+    expect(view.spans.map((span: any) => span.id)).toEqual(lines().map((line: any) => line.id));
+    expect(server.handle('GET', '/api/projects/book-vale/chapters').body.find((item: any) => item.id === 'ch-vale-1'))
+      .toMatchObject({ text_content: text, total_segments_count: 5, done_segments_count: 4, audio_status: 'unprocessed' });
+    window.removeEventListener('demo-blocked-action', blocked);
+  });
+
+  it('refuses a text save made from older text, as the real server does', () => {
+    const server = createSampleServer();
+    const old = server.handle('GET', '/api/chapters/ch-vale-1').body.text_revision;
+    server.handle('PUT', '/api/chapters/ch-vale-1', { text_content: 'One.', base_revision: old });
+
+    expect(server.handle('PUT', '/api/chapters/ch-vale-1', { text_content: 'Two.', base_revision: old }).status).toBe(409);
+    expect(server.handle('GET', '/api/chapters/ch-vale-1').body.text_content).toBe('One.');
+  });
+
+  it('still refuses a chapter change that is not a text save', () => {
+    const server = createSampleServer();
+    expect(server.handle('PUT', '/api/chapters/ch-vale-1', { title: 'Other' }).status).toBe(403);
   });
 
   it('has a recording of every line it shows, in every voice', () => {

@@ -92,7 +92,7 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
     [speakerProfiles, speakers, engines]
   );
 
-  const updateBooleanSetting = async (key: 'safe_mode' | 'lan_binding_enabled', currentValue: boolean) => {
+  const updateBooleanSetting = async (key: 'safe_mode' | 'lan_binding_enabled' | 'ask_before_resuming_jobs', currentValue: boolean) => {
     setSavingKey(key);
     try {
       const formData = new URLSearchParams();
@@ -277,6 +277,18 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
           }
         />
         <SettingsRow
+          title="Ask before resuming jobs"
+          description="After a restart, Studio asks whether to carry on with jobs that were cut off or drop them. When off, it carries on by itself."
+          control={
+            <ToggleButton
+              ariaLabel="Ask before resuming jobs"
+              enabled={!!settings?.ask_before_resuming_jobs}
+              busy={savingKey === 'ask_before_resuming_jobs'}
+              onClick={() => updateBooleanSetting('ask_before_resuming_jobs', !!settings?.ask_before_resuming_jobs)}
+            />
+          }
+        />
+        <SettingsRow
           title="Parallel rendering"
           description="How many segments Studio renders at once, across all engines. 1 renders one at a time."
           hint={
@@ -343,9 +355,10 @@ export const GeneralSettingsPanel: React.FC<GeneralSettingsPanelProps> = ({
         <SettingsRow
           title="Hugging Face token"
           description={
-            hfTokenConfigured
+            (hfTokenConfigured
               ? 'Saved. Used to publish voices to Hugging Face. Enter a new token to replace it, or clear it.'
-              : 'Needed to publish voices to Hugging Face. Make a token with write access at huggingface.co/settings/tokens.'
+              : 'Needed to publish voices to Hugging Face. Make a token with write access at huggingface.co/settings/tokens.')
+            + ' Studio keeps it on this computer, as plain text in state.json in its data folder, and never shows it again.'
           }
           control={
             <>

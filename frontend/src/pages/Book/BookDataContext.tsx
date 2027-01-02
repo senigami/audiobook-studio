@@ -1,5 +1,6 @@
 import React from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { RouteRedirect } from '@/app/RouteTransition';
 import type { Job, SegmentProgress, Settings, Speaker, SpeakerProfile, TtsEngine } from '@/types';
 import { useBookData, type BookDataContextValue } from '@/pages/Book/useBookData';
 
@@ -50,7 +51,7 @@ export function BookDataProvider({
   });
 
   if (!bookId) {
-    return <Navigate to="/library" replace />;
+    return <RouteRedirect to="/library" replace />;
   }
 
   return <BookDataContext.Provider value={value}>{children}</BookDataContext.Provider>;

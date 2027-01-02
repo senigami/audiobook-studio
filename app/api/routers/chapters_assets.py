@@ -183,11 +183,14 @@ def api_get_chapter_preview(
 def api_get_chapter_asset(
     project_id: str,
     chapter_id: str,
-    asset_type: Literal["audio", "text", "segment", "peaks"],
+    asset_type: Literal["audio", "text", "segment", "peaks", "loudness"],
     filename: Optional[str] = None,
 ):
     # Rule 9: Early validation
-    chapter_id = config.canonical_chapter_id(chapter_id)
+    try:
+        chapter_id = config.canonical_chapter_id(chapter_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Chapter not found") from None
 
     if asset_type == "peaks":
         wav_resolved = config.resolve_chapter_asset_path(
@@ -204,6 +207,24 @@ def api_get_chapter_asset(
         if sidecar is None:
             raise HTTPException(status_code=404, detail="Peaks unavailable")
         return JSONResponse(sidecar)
+
+    if asset_type == "loudness":
+        from ...engines.audio_qa import ensure_loudness_sidecar, evaluate_acx  # noqa: PLC0415
+
+        audio_resolved = config.resolve_chapter_asset_path(
+            project_id, chapter_id, "audio", filename=filename
+        )
+        if not audio_resolved or not audio_resolved.exists():
+            raise HTTPException(status_code=404, detail=f"Audio not found for chapter {chapter_id}")
+        # Shares the peaks lock map: one measurement per file however many ask at once.
+        with _peaks_lock(f"loudness:{audio_resolved}"):
+            sidecar = ensure_loudness_sidecar(audio_resolved)
+        if sidecar is None:
+            raise HTTPException(status_code=404, detail="Loudness unavailable")
+        return JSONResponse(
+            {"version": sidecar["version"], "measured": sidecar["measured"], "acx": evaluate_acx(sidecar["measured"])},
+            headers={"Cache-Control": "no-store"},
+        )
 
     resolved = config.resolve_chapter_asset_path(
         project_id, chapter_id, asset_type, filename=filename
