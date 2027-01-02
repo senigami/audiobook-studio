@@ -29,8 +29,16 @@ export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }
                 const startedAt = liveJob.started_at;
                 const etaSeconds = liveJob.eta_seconds;
 
+                // What is left as of the estimate's own time, the clock the row's bar counts on.
+                const madeAt = liveJob.eta_updated_at ?? liveJob.updated_at;
+                const countsFromEstimate = liveJob.eta_basis === 'remaining_from_update'
+                    && HAS_LIVE_ETA_STATUSES.has(liveJob.status) && !!madeAt;
+
                 if (etaSeconds !== undefined && etaSeconds !== null) {
-                    if (startedAt) {
+                    if (countsFromEstimate && madeAt) {
+                        const elapsed = (toProgressTime(now) - toProgressTime(madeAt * 1000)) / 1000;
+                        total += Math.max(0, etaSeconds - Math.max(0, elapsed));
+                    } else if (startedAt) {
                         const elapsed = (toProgressTime(now) - toProgressTime(startedAt * 1000)) / 1000;
                         total += Math.max(0, etaSeconds - elapsed);
                     } else {

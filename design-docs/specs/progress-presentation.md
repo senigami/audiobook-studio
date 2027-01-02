@@ -1,7 +1,7 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.9
+spec_version: 1.17.10
 updated: 2027-01-01
 status: active
 sources:
@@ -43,6 +43,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.10 | 2027-01-01 | **The queue total counts a remaining-time estimate from when it was made (#770).** For a job in progress whose `eta_basis` is `remaining_from_update`, `QueueStats` subtracts the time since `eta_updated_at` (else `updated_at`) from `eta_seconds`, on the progress clock. It used to scale the estimate by the unfinished fraction, which never reaches zero, so the header read "1m remaining" beside a row at "ETA: 0:00". It now reads the existing "Finishing..." then. Waiting jobs and jobs with a start time are summed as before (§4A). |
 | 1.17.9 | 2027-01-01 | **The Contents row names a job in progress in the queue row's words (#770).** `ChapterTable` passed the raw status (`running`, `preparing`, `finalizing`) as the bar label. It now shows "Processing...", "Preparing..." and "Finalizing...", as `QueueItem` does. The bar's status and state are unchanged. |
 | 1.17.8 | 2027-01-01 | **No countdown through a model load of unknown length (#770).** When the TTS server reports an engine cold and no load time is on record, a chapter's dispatch estimate is kept but not published: the `pre_load_eta` frame is skipped and `running` frames carry no `eta_seconds` until the first line finishes. The estimate, less the finished work, is published from then on. Before, the synthesis-only countdown ran out during the load and the row read 100% with no finished lines. Mixed chapters follow the same rule when any engine with lines left is in that state (§2.6). |
 | 1.17.7 | 2027-01-01 | **A line with nothing to say counts as done (#802).** In a job for chosen lines, a line that is only punctuation is saved as silence with no `[START_SEGMENT]`. Its `[SEGMENT_SAVED]` is credited by its file name (the line id), once, so the job's progress reaches its total. |
@@ -258,7 +259,7 @@ The floor outlives the bar (1.15.0). It lives in `progressMemory.ts`, keyed by `
 
 ### 3.6 Paused queue (the progress clock)
 
-All prediction reads `progressClock.ts`: wall time minus time spent paused. With no pause it is the wall clock. `PredictiveProgressBar`, `useAnimatedSegmentProgress` and the queue total countdown (`QueueStats`) use it, and server anchors (`updatedAt`, `startedAt`, `estimatedEndAt`) are mapped onto it. `estimatedEndAt` is shifted by the offset in force at `updatedAt`. The clock is told the pause state by the Pause button (`useGlobalQueue`), the `queue_paused` event and `/api/home`, which is refetched after a websocket reconnect. A `/api/home` response older than the newest request is ignored. If the server is still starting or the request fails, it is retried every second until it answers ready.
+All prediction reads `progressClock.ts`: wall time minus time spent paused. With no pause it is the wall clock. `PredictiveProgressBar`, `useAnimatedSegmentProgress` and the queue total countdown (`QueueStats`) use it, and server anchors (`updatedAt`, `startedAt`, `estimatedEndAt`) are mapped onto it. `estimatedEndAt` is shifted by the offset in force at `updatedAt`. The clock is told the pause state by the Pause button (`useGlobalQueue`), the `queue_paused` event and `/api/home`, which is refetched after a websocket reconnect. A `/api/home` response older than the newest request is ignored. If the server is still starting or the request fails, it is retried every second until it answers ready. For a job in progress with a `remaining_from_update` estimate, the queue total takes what is left as `eta_seconds` less the progress-clock time since `eta_updated_at` (else `updated_at`), so it reaches "Finishing..." when the row's countdown reaches 0:00.
 
 - While paused, bar, countdown and highlight hold. On resume they continue from the same values.
 - A server update during a pause (the line in flight finishing) shows at once, never lower than what is on screen.
