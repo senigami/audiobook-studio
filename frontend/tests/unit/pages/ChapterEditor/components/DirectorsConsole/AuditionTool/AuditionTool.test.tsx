@@ -208,4 +208,36 @@ describe('Audition tool', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Bram is not ready to render yet.');
   });
+
+  const heldAnswer = () => {
+    let answer!: (value: Awaited<ReturnType<typeof api.auditionLine>>) => void;
+    vi.mocked(api.auditionLine).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    return (value: Awaited<ReturnType<typeof api.auditionLine>>) => act(async () => { answer(value); });
+  };
+
+  it('never shows a late answer under the line picked since', async () => {
+    const answer = heldAnswer();
+    await open();
+    await pickLineAndVoices(['Aria', 'Bram']);
+    await click(screen.getByRole('button', { name: 'Audition line 2' }));
+
+    await click(screen.getByRole('button', { name: /It was a dark night\./ }));
+    await answer({ status: 'ok', results: [take('Aria', 1), take('Bram', 2)] });
+
+    expect(screen.queryByRole('region', { name: 'Takes' })).toBeNull();
+  });
+
+  it('sends the cloud audition it asked about, not what is chosen by then', async () => {
+    const answer = heldAnswer();
+    await open();
+    await pickLineAndVoices(['Aria', 'Sky']);
+    await click(screen.getByRole('button', { name: 'Audition line 2' }));
+
+    await click(screen.getByRole('checkbox', { name: /Bram/ }));
+    await answer({ status: 'confirm_cloud', cloud_voices: ['Sky'], message: 'cloud' });
+    vi.mocked(api.auditionLine).mockResolvedValue({ status: 'ok', results: [take('Aria', 1), take('Sky', 2, true)] });
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send and audition' }));
+
+    expect(api.auditionLine).toHaveBeenLastCalledWith('Who goes there?', ['Aria', 'Sky'], true);
+  });
 });

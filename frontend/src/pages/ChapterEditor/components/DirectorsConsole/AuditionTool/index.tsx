@@ -21,7 +21,9 @@ const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 120000;
 
 type TakeState = 'rendering' | 'ready' | 'failed';
-interface Take extends AuditionResult { state: TakeState }
+// What was on screen when Audition was clicked: everything after uses this.
+interface AuditionRequest { lineId: string; lineNumber: number; text: string; voices: string[] }
+interface Take extends AuditionResult { state: TakeState; lineId: string; lineNumber: number }
 
 /**
  * Audition: hear one line of the chapter in two to four voices, then give the
@@ -43,7 +45,7 @@ const AuditionToolBody: React.FC = () => {
   const [takes, setTakes] = useState<Take[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [cloudVoices, setCloudVoices] = useState<string[] | null>(null);
+  const [cloud, setCloud] = useState<{ voices: string[]; request: AuditionRequest } | null>(null);
 
   const line = lines.find((span) => span.id === lineId) ?? null;
   const lineNumber = line ? lines.indexOf(line) + 1 : 0;
@@ -59,6 +61,13 @@ const AuditionToolBody: React.FC = () => {
     timersRef.current = [];
   };
   useEffect(() => stopPolling, []);
+  useEffect(() => {
+    stopPolling();
+    setLineId(null);
+    setTakes([]);
+    setCloud(null);
+    setMessage(null);
+  }, [chapterId]);
 
   const usesCloud = (profileName: string): boolean => {
     const engineId = getVoiceProfileEngine(speakerProfiles.find((profile) => profile.name === profileName));
@@ -113,38 +122,44 @@ const AuditionToolBody: React.FC = () => {
     timersRef.current.push(setTimeout(tick, POLL_INTERVAL_MS));
   };
 
-  const audition = async (allowCloud: boolean) => {
-    if (!line) return;
+  const audition = async (request: AuditionRequest, allowCloud: boolean) => {
     stopPolling();
+    const run = runRef.current;
     setBusy(true);
     setMessage(null);
-    setCloudVoices(null);
+    setCloud(null);
     setTakes([]);
     try {
-      const answer = await api.auditionLine(line.text.trim(), chosen, allowCloud);
+      const answer = await api.auditionLine(request.text, request.voices, allowCloud);
+      // Another line was picked while this was on its way.
+      if (run !== runRef.current) return;
       if (answer.status === 'confirm_cloud') {
-        setCloudVoices(answer.cloud_voices);
+        setCloud({ voices: answer.cloud_voices, request });
         return;
       }
-      setTakes(answer.results.map((result) => ({ ...result, state: 'rendering' })));
+      setTakes(answer.results.map((result) => (
+        { ...result, state: 'rendering', lineId: request.lineId, lineNumber: request.lineNumber }
+      )));
       watch(answer.results);
     } catch (error) {
+      if (run !== runRef.current) return;
       setMessage(error instanceof Error && error.message ? error.message : 'The audition could not start.');
     } finally {
       setBusy(false);
     }
   };
 
-  const assignVoice = async (voice: string) => {
-    if (!line || !chapterId || !script) return;
+  const assignVoice = async (take: Take) => {
+    const heard = lines.find((span) => span.id === take.lineId);
+    if (!heard || !chapterId || !script) return;
     setBusy(true);
     try {
       await api.saveScriptAssignments(chapterId, {
-        assignments: [{ span_ids: [line.id], character_id: line.character_id, speaker_profile_name: voice }],
+        assignments: [{ span_ids: [heard.id], character_id: heard.character_id, speaker_profile_name: take.voice }],
         base_revision_id: script.base_revision_id,
       });
       await reload();
-      setMessage(`Line ${lineNumber} now uses ${voice}. Render the chapter to hear it there.`);
+      setMessage(`Line ${take.lineNumber} now uses ${take.voice}. Render the chapter to hear it there.`);
     } catch (error) {
       setMessage(error instanceof Error && error.message ? error.message : 'The voice could not be set on that line.');
     } finally {
@@ -155,7 +170,7 @@ const AuditionToolBody: React.FC = () => {
   const playTake = (take: Take) => {
     const playingThis = playerBus.scope === 'preview' && playerBus.audioUrl === take.audio_url && playerBus.playing;
     if (playingThis) { pause(); return; }
-    loadAndPlay({ scope: 'preview', title: take.voice, subtitle: `Audition, line ${lineNumber}`, audioUrl: take.audio_url });
+    loadAndPlay({ scope: 'preview', title: take.voice, subtitle: `Audition, line ${take.lineNumber}`, audioUrl: take.audio_url });
   };
 
   return (
@@ -212,7 +227,10 @@ const AuditionToolBody: React.FC = () => {
           {tooLong ? (
             <p className="inset-footnote" role="status">This line is over {MAX_LINE_CHARS} characters, too long to audition.</p>
           ) : null}
-          <button type="button" className="btn-primary audition-tool__start" disabled={!canAudition} onClick={() => void audition(false)}>
+          <button type="button" className="btn-primary audition-tool__start" disabled={!canAudition} onClick={() => {
+            if (!line) return;
+            void audition({ lineId: line.id, lineNumber, text: line.text.trim(), voices: [...chosen] }, false);
+          }}>
             {line ? `Audition line ${lineNumber}` : 'Audition'}
           </button>
 
@@ -243,7 +261,7 @@ const AuditionToolBody: React.FC = () => {
                           className="settings-row-btn"
                           disabled={busy}
                           aria-label={`Use ${take.voice} for this line`}
-                          onClick={() => void assignVoice(take.voice)}
+                          onClick={() => void assignVoice(take)}
                         >
                           Use
                         </button>
@@ -259,13 +277,13 @@ const AuditionToolBody: React.FC = () => {
       </InspectorContent>
 
       <ConfirmModal
-        isOpen={cloudVoices !== null}
+        isOpen={cloud !== null}
         title="Send this line to a cloud service?"
-        message={`${(cloudVoices ?? []).join(', ')} ${(cloudVoices ?? []).length === 1 ? 'uses' : 'use'} a cloud engine. The line is sent to that service, which may charge for it.`}
+        message={`${(cloud?.voices ?? []).join(', ')} ${(cloud?.voices ?? []).length === 1 ? 'uses' : 'use'} a cloud engine. The line is sent to that service, which may charge for it.`}
         confirmText="Send and audition"
         isDestructive={false}
-        onConfirm={() => { void audition(true); }}
-        onCancel={() => setCloudVoices(null)}
+        onConfirm={() => { if (cloud) void audition(cloud.request, true); }}
+        onCancel={() => setCloud(null)}
       />
     </div>
   );
