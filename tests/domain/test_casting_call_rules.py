@@ -127,3 +127,7 @@ def test_a_name_is_only_read_from_the_start_of_a_word():
     # Reading from inside a word also made one long run of capitals take
     # quadratic time: 20,000 letters took about five seconds.
     assert _found(_lines("The eBay said: \u201cSold.\u201d")) == []
+
+
+def test_a_possessive_after_the_verb_names_nobody():
+    assert _found(_lines("\u201cStop,\u201d said Marcus\u2019s brother.")) == []

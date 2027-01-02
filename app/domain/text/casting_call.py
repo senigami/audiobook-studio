@@ -139,6 +139,9 @@ def _clean_name(raw: str) -> str | None:
         if word.rstrip(".").lower() in _NOT_NAMES:
             break
         kept.append(word)
+    # "said Marcus's brother" names the brother, who has no name here.
+    if kept and kept[-1].endswith(("'s", "\u2019s")):
+        return None
     name = " ".join(kept).strip(" ,.'\u2019-")
     return name or None
 
