@@ -1,4 +1,4 @@
-import{j as s,r as f,R as D,a6 as B}from"./index-DduWji5R.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
+import{j as s,r as f,R as D,a6 as B}from"./index-DXjNyrA1.js";const R=({page:o,links:i,children:a,...t})=>s.jsx("a",{...t,href:i.href(o),onClick:n=>{n.metaKey||n.ctrlKey||n.shiftKey||n.altKey||(n.preventDefault(),i.open(o))},children:a}),N=`---
 title: Authentication & Rate Limiting
 summary: Every gateway route needs the key, and every caller is rate-limited.
 ---
@@ -1135,7 +1135,7 @@ The [Cloud Engines](engines/voxtral) page covers each one.
 
 ## Publishing a voice
 
-**Publishing a voice to Hugging Face uploads its sample audio and details.** It only happens when you choose it for that voice.
+**Publishing a voice to Hugging Face uploads its sample audio and details.** It only happens when you choose it for that voice, after Studio has shown you every file, where it is going, and whether the repo is public or private.
 
 ## No silent fallback
 
@@ -1899,7 +1899,7 @@ screen: /settings
 - **Stability mode:** a more careful text cleanup before rendering.
 - **Parallel rendering:** how many segments render at once, with a comfortable number and a most Studio allows, based on free memory. *Use automatic* hands the choice back to Studio.
 - **LAN access:** lets other devices on your network make changes. Only the computer running Studio can turn it on.
-- **Hugging Face token:** for publishing voices.
+- **Hugging Face token:** for publishing voices. It is kept on your computer, as plain text in \`state.json\` in Studio's data folder.
 - **Developer mode:** adds the Developer pane and debug copy buttons.
 
 **About** shows the version and loaded engines, the production tally with *Reset tally*, diagnostics (addresses and the TTS server, with Restart), and the credits and licences.
