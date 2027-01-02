@@ -123,9 +123,14 @@ def api_get_queue():
 @router.get("/processing_queue/interrupted")
 def api_get_interrupted_jobs():
     """Jobs a restart interrupted that wait for a resume-or-discard answer."""
+    from ...core.boot import startup_recovery_ready
     from ...orchestration.scheduler.orchestrator import create_orchestrator
 
-    return JSONResponse({"jobs": create_orchestrator().held_recovery()}, headers={"Cache-Control": "no-store"})
+    # Read the flag first: a list read after a true flag is the final one.
+    ready = startup_recovery_ready()
+    return JSONResponse(
+        {"jobs": create_orchestrator().held_recovery(), "ready": ready}, headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.post("/processing_queue/interrupted/{action}")

@@ -35,7 +35,8 @@ from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
 from .policies import choose_next_task
 from .recovery import (
-    derive_output_path, describe_held_context, load_recoverable_task_contexts, write_queue_terminal,
+    derive_output_path, describe_held_context, forget_held_jobs, load_recoverable_task_contexts,
+    save_held_record, write_queue_terminal,
 )
 from .resources import forget_waiter, reserve_task_resources, release_task_resources, set_admission_order
 
@@ -918,6 +919,10 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         held = [c for c in contexts if c.task_type != "assembly"]
         with self._held_recovery_lock:
             self._held_recovery = held
+        try:
+            save_held_record(held)
+        except Exception:
+            logger.warning("Recovery: could not store the held jobs; another restart would lose them.", exc_info=True)
         if held:
             logger.info("Recovery: holding %d interrupted task(s) for a resume-or-discard answer.", len(held))
         return [c.task_id for c in held]
@@ -950,7 +955,15 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             for job in get_jobs().values()
             if getattr(job, "status", None) not in terminal
         }
-        return self.recover(contexts=[c for c in held if not c.chapter_id or c.chapter_id not in busy_chapters])
+        try:
+            resumed = self.recover(contexts=[c for c in held if not c.chapter_id or c.chapter_id not in busy_chapters])
+        except Exception:
+            # Still unanswered: keep them, here and in the stored record.
+            with self._held_recovery_lock:
+                self._held_recovery = held
+            raise
+        forget_held_jobs([c.task_id for c in held])
+        return resumed
 
     def discard_held_recovery(self) -> list[str]:
         """Drop the held jobs. Their queue rows read cancelled; finished lines and audio are kept."""
@@ -962,6 +975,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
             except Exception:
                 logger.exception("Recovery: task %s: could not write its queue row.", context.task_id)
             discarded.append(context.task_id)
+        forget_held_jobs(discarded)
         if discarded:
             logger.info("Recovery: discarded %d interrupted task(s).", len(discarded))
         return discarded

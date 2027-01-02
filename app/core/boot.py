@@ -23,6 +23,8 @@ Usage::
 from __future__ import annotations
 
 import logging
+import os
+import threading
 from pathlib import Path
 
 from app.core.config import PLUGINS_DIR, BASE_DIR
@@ -31,6 +33,40 @@ from app.engines.proc_utils import cleanup_orphaned_tts_server_processes
 logger = logging.getLogger(__name__)
 
 _booted = False
+# Set once startup recovery has held, resumed or given up on the interrupted jobs.
+_recovery_settled = threading.Event()
+
+
+def startup_recovery_ready() -> bool:
+    """Whether the interrupted-jobs list is final for this run."""
+    return _recovery_settled.is_set()
+
+
+def _recovery_enabled() -> bool:
+    return os.environ.get("STUDIO_RECOVER_ON_STARTUP", "1") != "0"
+
+
+def preserve_interrupted_jobs(recovery_contexts: list) -> list:
+    """Add the jobs an earlier run left unanswered, and store what will be held.
+
+    Must run before startup deletes stuck jobs or reconciles queue rows: after
+    that, the stored record is the only evidence of a held job.
+    """
+    if not _recovery_enabled():
+        return recovery_contexts
+    try:
+        from app.db.state import get_settings  # noqa: PLC0415
+        from app.orchestration.scheduler.recovery import (  # noqa: PLC0415
+            load_held_record, merge_held_contexts, save_held_record,
+        )
+
+        contexts = merge_held_contexts(load_held_record(), recovery_contexts)
+        if contexts and get_settings().get("ask_before_resuming_jobs"):
+            save_held_record(contexts)
+        return contexts
+    except Exception:
+        logger.warning("Startup Warning: Could not store the interrupted jobs.", exc_info=True)
+        return recovery_contexts
 
 
 def boot_logging() -> None:
@@ -65,10 +101,14 @@ def run_startup_recovery(recovery_contexts: list) -> None:
     Args:
         recovery_contexts: Pre-snapshotted list of ``TaskContext`` objects.
     """
-    import os  # noqa: PLC0415
+    try:
+        _recover_or_hold(recovery_contexts)
+    finally:
+        _recovery_settled.set()
 
-    enabled = os.environ.get("STUDIO_RECOVER_ON_STARTUP", "1") != "0"
-    if not enabled:
+
+def _recover_or_hold(recovery_contexts: list) -> None:
+    if not _recovery_enabled():
         logger.info("Startup: Task recovery disabled (STUDIO_RECOVER_ON_STARTUP=0).")
         return
 
@@ -86,6 +126,9 @@ def run_startup_recovery(recovery_contexts: list) -> None:
             return
         recovered = orchestrator.recover(contexts=recovery_contexts)
         logger.info("Startup: recovered %d interrupted task(s).", len(recovered))
+        # Held jobs from an earlier run were recovered with the rest (the setting is now off).
+        from app.orchestration.scheduler.recovery import save_held_record  # noqa: PLC0415
+        save_held_record([])
     except Exception:
         logger.warning(
             "Startup Warning: Task recovery failed — interrupted tasks will not be resumed.",

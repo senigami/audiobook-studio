@@ -439,6 +439,10 @@ def startup_event():
         _recovery_contexts = load_recoverable_task_contexts()
     except Exception as _e:
         logger.warning("Startup Warning: Could not snapshot recoverable tasks: %s", _e)
+    # Jobs still waiting for an answer from an earlier run join them, and are
+    # stored before the steps below destroy the evidence.
+    from ..core.boot import preserve_interrupted_jobs
+    _recovery_contexts = preserve_interrupted_jobs(_recovery_contexts)
 
     # 1. Clear out any stuck jobs from state.json
     from ..db.state import get_jobs, delete_jobs

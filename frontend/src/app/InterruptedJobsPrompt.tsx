@@ -3,6 +3,9 @@ import { api } from '@/api';
 import { useStudioSocketConnection } from '@/hooks/useStudioSocketConnection';
 import type { InterruptedJob } from '@/types';
 
+// The server is still settling what the restart interrupted.
+const ASK_AGAIN_MS = 2000;
+
 const KIND_LABEL: Record<string, string> = {
   synthesis: 'Render',
   api_synthesis: 'API render',
@@ -35,11 +38,20 @@ export function InterruptedJobsPrompt() {
     if (!connected && askedRef.current) return undefined;
     askedRef.current = true;
     let current = true;
-    api.getInterruptedJobs().then(
-      (found) => { if (current) setJobs(found); },
-      () => undefined,
-    );
-    return () => { current = false; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const askLater = () => { timer = setTimeout(ask, ASK_AGAIN_MS); };
+    const ask = () => {
+      api.getInterruptedJobs().then(
+        (found) => {
+          if (!current) return;
+          setJobs(found.jobs);
+          if (!found.ready) askLater();
+        },
+        () => { if (current) askLater(); },
+      );
+    };
+    ask();
+    return () => { current = false; clearTimeout(timer); };
   }, [connected]);
 
   const open = jobs.length > 0;

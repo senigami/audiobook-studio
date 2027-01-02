@@ -111,6 +111,79 @@ def load_recoverable_task_contexts() -> list[TaskContext]:
     return contexts
 
 
+# The held-jobs record: a top-level entry in state.json, so interrupted jobs
+# that wait for a resume-or-discard answer survive another restart.
+_HELD_KEY = "held_recovery"
+_HELD_VERSION = 1
+
+
+def load_held_record() -> list[TaskContext]:
+    """The interrupted jobs an earlier run left unanswered.
+
+    An unreadable record, or an unreadable entry in it, is logged and left out.
+    """
+    from app.db.state import load_state  # noqa: PLC0415
+
+    try:
+        record = load_state().get(_HELD_KEY)
+        if record is None:
+            return []
+        if not isinstance(record, dict) or record.get("version") != _HELD_VERSION or not isinstance(record.get("jobs"), list):
+            logger.warning("The held-jobs record is not version %d data; ignoring it.", _HELD_VERSION)
+            return []
+        contexts: list[TaskContext] = []
+        for entry in record["jobs"]:
+            if not (
+                isinstance(entry, dict)
+                and isinstance(entry.get("task_id"), str) and entry["task_id"]
+                and isinstance(entry.get("task_type"), str)
+                and isinstance(entry.get("payload"), dict)
+                and all(isinstance(entry.get(key), (str, type(None))) for key in ("project_id", "chapter_id"))
+            ):
+                logger.warning("Skipping an unreadable entry in the held-jobs record.")
+                continue
+            contexts.append(TaskContext(**{key: entry.get(key) for key in (
+                "task_id", "task_type", "project_id", "chapter_id", "payload")}))
+        return contexts
+    except Exception:
+        logger.warning("Could not read the held-jobs record; ignoring it.", exc_info=True)
+        return []
+
+
+def save_held_record(contexts: list) -> None:
+    """Replace the held-jobs record. An empty list removes it."""
+    from app.db.state import _STATE_LOCK, load_state, save_state  # noqa: PLC0415
+
+    with _STATE_LOCK:
+        state = load_state()
+        if contexts:
+            state[_HELD_KEY] = {"version": _HELD_VERSION, "jobs": [
+                {"task_id": c.task_id, "task_type": c.task_type, "project_id": c.project_id,
+                 "chapter_id": c.chapter_id, "payload": c.payload}
+                for c in contexts
+            ]}
+        elif state.pop(_HELD_KEY, None) is None:
+            return
+        save_state(state)
+
+
+def forget_held_jobs(job_ids: list[str]) -> None:
+    """Drop answered jobs from the held-jobs record. A failure is logged, never raised."""
+    from app.db.state import _STATE_LOCK  # noqa: PLC0415
+
+    try:
+        with _STATE_LOCK:
+            save_held_record([c for c in load_held_record() if c.task_id not in job_ids])
+    except Exception:
+        logger.warning("Could not update the held-jobs record.", exc_info=True)
+
+
+def merge_held_contexts(held: list, interrupted: list) -> list[TaskContext]:
+    """Earlier held jobs plus newly interrupted ones: one per chapter, the newest wins."""
+    merged = {c.chapter_id or c.task_id: c for c in [*held, *interrupted]}
+    return list(merged.values())
+
+
 def derive_output_path(context: TaskContext) -> str:
     """Chapter WAV path for a recovered row, which stores none.
 

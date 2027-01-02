@@ -5,6 +5,7 @@ import { api } from '@/api';
 import { setStudioSocketConnected } from '@/store/studioSocketBus';
 import type { InterruptedJob } from '@/types';
 
+const answerOf = (jobs: InterruptedJob[] = [], ready = true) => ({ jobs, ready });
 const job = (over: Partial<InterruptedJob> = {}): InterruptedJob => ({
   id: 'j1', kind: 'synthesis', title: 'Salt and Iron', project_id: 'p1', chapter_id: 'c1',
   interrupted_status: 'running', percent_complete: 40, ...over,
@@ -16,7 +17,7 @@ describe('InterruptedJobsPrompt', () => {
   });
 
   it('shows nothing when no job is held', async () => {
-    const load = vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([]);
+    const load = vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue(answerOf());
     const { container } = render(<InterruptedJobsPrompt />);
     await waitFor(() => expect(load).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
@@ -30,10 +31,10 @@ describe('InterruptedJobsPrompt', () => {
   });
 
   it('lists each held job with its recorded progress, and no figure when there is none', async () => {
-    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([
+    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue(answerOf([
       job(),
       job({ id: 'j2', kind: 'sample_build', title: 'Narrator sample', percent_complete: null }),
-    ]);
+    ]));
     render(<InterruptedJobsPrompt />);
 
     const dialog = await screen.findByRole('dialog', { name: 'Pick up where you left off?' });
@@ -46,7 +47,7 @@ describe('InterruptedJobsPrompt', () => {
   });
 
   it.each(['resume', 'discard'] as const)('sends %s and closes', async (action) => {
-    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([job()]);
+    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue(answerOf([job()]));
     const answer = vi.spyOn(api, 'answerInterruptedJobs').mockResolvedValue({ job_ids: ['j1'] });
     render(<InterruptedJobsPrompt />);
 
@@ -57,7 +58,7 @@ describe('InterruptedJobsPrompt', () => {
   });
 
   it('stays open and says so when the answer does not go through', async () => {
-    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([job()]);
+    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue(answerOf([job()]));
     vi.spyOn(api, 'answerInterruptedJobs').mockRejectedValue(new Error('500'));
     render(<InterruptedJobsPrompt />);
 
@@ -69,7 +70,7 @@ describe('InterruptedJobsPrompt', () => {
   });
 
   it('asks again when the connection comes back, so a tab open across a restart still gets the question', async () => {
-    const load = vi.spyOn(api, 'getInterruptedJobs').mockResolvedValueOnce([]).mockResolvedValue([job()]);
+    const load = vi.spyOn(api, 'getInterruptedJobs').mockResolvedValueOnce(answerOf()).mockResolvedValue(answerOf([job()]));
     act(() => setStudioSocketConnected(true));
     render(<InterruptedJobsPrompt />);
     await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
@@ -84,7 +85,7 @@ describe('InterruptedJobsPrompt', () => {
   });
 
   it('opens again if the browser closes it before an answer is given', async () => {
-    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue([job()]);
+    vi.spyOn(api, 'getInterruptedJobs').mockResolvedValue(answerOf([job()]));
     render(<InterruptedJobsPrompt />);
     const dialog = await screen.findByRole('dialog') as HTMLDialogElement;
 
@@ -93,5 +94,25 @@ describe('InterruptedJobsPrompt', () => {
     fireEvent(dialog, new Event('close'));
 
     await waitFor(() => expect(dialog.open).toBe(true));
+  });
+
+  it('asks again every couple of seconds until the server is ready', async () => {
+    vi.useFakeTimers();
+    try {
+      const load = vi.spyOn(api, 'getInterruptedJobs')
+        .mockResolvedValueOnce(answerOf([], false))
+        .mockResolvedValue(answerOf([job()]));
+      render(<InterruptedJobsPrompt />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.queryByRole('dialog')).toBeNull();
+
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(screen.getByRole('dialog', { name: 'Pick up where you left off?' })).toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(10000));
+      expect(load).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

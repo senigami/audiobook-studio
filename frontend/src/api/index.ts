@@ -342,10 +342,10 @@ export const api = {
     if (!res.ok) throw await readAssemblyRefusal(res);
     return parseApiResponse(res);
   },
-  getInterruptedJobs: async (): Promise<InterruptedJob[]> => {
+  getInterruptedJobs: async (): Promise<{ jobs: InterruptedJob[]; ready: boolean }> => {
     const res = await fetch('/api/processing_queue/interrupted', { cache: 'no-store' });
     const body = await parseApiResponse(res);
-    return Array.isArray(body?.jobs) ? body.jobs : [];
+    return { jobs: Array.isArray(body?.jobs) ? body.jobs : [], ready: body?.ready !== false };
   },
   answerInterruptedJobs: async (action: 'resume' | 'discard'): Promise<{ job_ids: string[] }> => {
     const res = await fetch(`/api/processing_queue/interrupted/${action}`, { method: 'POST' });

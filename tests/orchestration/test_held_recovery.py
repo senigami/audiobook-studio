@@ -167,7 +167,7 @@ def test_routes_list_resume_and_discard_through_the_orchestrator(orchestrator, p
     progress_service.reconcile.return_value = {"artifact_state": "valid", "can_reuse": True}
     monkeypatch.setattr("app.orchestration.scheduler.orchestrator.create_orchestrator", lambda: orchestrator)
 
-    assert client.get("/api/processing_queue/interrupted").json() == {"jobs": []}
+    assert client.get("/api/processing_queue/interrupted").json()["jobs"] == []
 
     orchestrator.hold_recovery([_render(custom_title="Chapter 4")])
     listed = client.get("/api/processing_queue/interrupted")
@@ -176,7 +176,7 @@ def test_routes_list_resume_and_discard_through_the_orchestrator(orchestrator, p
 
     resumed = client.post("/api/processing_queue/interrupted/resume")
     assert resumed.json() == {"status": "ok", "action": "resume", "job_ids": ["held-1"]}
-    assert client.get("/api/processing_queue/interrupted").json() == {"jobs": []}
+    assert client.get("/api/processing_queue/interrupted").json()["jobs"] == []
 
     orchestrator.hold_recovery([_render("held-2")])
     assert client.post("/api/processing_queue/interrupted/discard").json()["job_ids"] == ["held-2"]
