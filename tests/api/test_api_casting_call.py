@@ -446,8 +446,9 @@ def test_other_requests_are_answered_while_an_accept_is_running(clean_db, chapte
     url = f"/api/chapters/{chapter['id']}/casting-suggestions"
 
     async def scenario():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=fastapi_app), base_url="http://test") as client:
-            ids = [line["id"] for line in (await client.get(url)).json()["lines"]][:1]
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=fastapi_app), base_url="http://testserver") as client:
+            listed = await client.get(url)
+            ids = [line["id"] for line in listed.json()["lines"]][:1]
             accept = asyncio.create_task(client.post(f"{url}/accept", json={"suggestion_ids": ids}))
             await asyncio.get_running_loop().run_in_executor(None, entered.wait, 5)
             other = await client.get(url)
