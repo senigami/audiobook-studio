@@ -1,0 +1,75 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, type ChapterNote } from '@/api';
+import { deleteAnnotation, getAnnotations } from '@/store/annotations';
+
+function reason(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message && error.message !== 'Request failed' ? error.message : fallback;
+}
+
+/**
+ * A chapter's listening notes, kept by Studio. Notes written before Studio
+ * kept them lived in this browser's storage; they are handed over once, and a
+ * note leaves the browser only after Studio has it.
+ */
+export function useChapterNotes(chapterId: string | null) {
+  const [notes, setNotes] = useState<ChapterNote[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const chapterRef = useRef(chapterId);
+  chapterRef.current = chapterId;
+
+  const refresh = useCallback(async (id: string) => {
+    const loaded = await api.fetchChapterNotes(id);
+    if (chapterRef.current === id) setNotes(loaded);
+  }, []);
+
+  useEffect(() => {
+    setNotes([]);
+    setError(null);
+    if (!chapterId) return;
+    void (async () => {
+      try {
+        await refresh(chapterId);
+        const local = getAnnotations(chapterId);
+        if (local.length === 0) return;
+        for (const old of local) {
+          try {
+            await api.addChapterNote(chapterId, { segment_id: old.segmentId, text: old.notes, position_seconds: null });
+            deleteAnnotation(chapterId, old.segmentId);
+          } catch {
+            // Its line is gone or Studio refused it: it stays in the browser.
+          }
+        }
+        await refresh(chapterId);
+      } catch {
+        if (chapterRef.current === chapterId) setError('The notes could not be loaded.');
+      }
+    })();
+  }, [chapterId, refresh]);
+
+  const run = useCallback(async (action: (id: string) => Promise<unknown>, fallback: string): Promise<boolean> => {
+    const id = chapterRef.current;
+    if (!id) return false;
+    try {
+      await action(id);
+      await refresh(id);
+      if (chapterRef.current === id) setError(null);
+      return true;
+    } catch (failure) {
+      if (chapterRef.current === id) setError(reason(failure, fallback));
+      return false;
+    }
+  }, [refresh]);
+
+  const addNote = useCallback((segmentId: string, text: string, positionSeconds: number | null) => run(
+    (id) => api.addChapterNote(id, { segment_id: segmentId, text, position_seconds: positionSeconds }),
+    'The note could not be saved.',
+  ), [run]);
+  const deleteNote = useCallback((noteId: string) => run(
+    (id) => api.deleteChapterNote(id, noteId), 'The note could not be deleted.',
+  ), [run]);
+  const rerenderNote = useCallback((noteId: string) => run(
+    (id) => api.rerenderChapterNote(id, noteId), 'That line could not be sent to render.',
+  ), [run]);
+
+  return { notes, error, addNote, deleteNote, rerenderNote };
+}

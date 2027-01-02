@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.40.0
+spec_version: 1.41.0
 status: active
 updated: 2027-01-01
 sources:
@@ -17,6 +17,7 @@ sources:
   - app/db/__init__.py
   - app/db/characters.py
   - app/db/lexicon.py
+  - app/db/chapter_notes.py
   - app/domain/projects/templates.py
   - app/db/insights.py
   - app/utils/text/lexicon.py
@@ -43,6 +44,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.41.0 | 2027-01-01 | **`chapter_notes` table (#450).** Listening notes, one row per note: the chapter, the line (`segment_id`), the time in the chapter audio (`position_seconds`, null when none was loaded), the text, and the job that renders the line again once one was asked for. Additive: created by `init_db` on a fresh database and by migration 6 (`chapter_notes`, `CREATE TABLE IF NOT EXISTS`) on an existing one. Deleting a chapter or a book deletes its notes. |
 | 1.40.0 | 2027-01-01 | **`lexicon` entries for a series or every book (#428).** Two additive nullable columns, `scope` (`book` \| `series` \| `global`; null reads as `book`) and `series` (the series name a series entry belongs to). `get_lexicon(project_id)` now returns what a render substitutes: the book's entries, its series' and the global ones, one per word with the most specific scope winning. `list_lexicon(project_id)` returns all of them with `active`. Every render path already reads `get_lexicon`, so precedence is decided in one place. The unused `app/domain/text/pronunciation.py` stub is removed. |
 | 1.39.0 | 2027-01-01 | **Book templates (#446).** New section: one versioned JSON file per template in the templates folder, holding chapter titles, book-wide cast and settings, never text or audio. No database change. |
 | 1.38.0 | 2026-12-29 | **Stored text is LF only, and drifted rows are realigned before an edit.** A save with Windows line endings left them on the segment rows, so a later line edit cut the chapter text in the wrong place. Saves now normalize line endings for the chapter and its rows, and an edit, split, range paint or compaction on a chapter whose rows differ only in whitespace repairs it first, converting the chosen positions; any difference in words is refused with 409. No schema change. |
@@ -350,6 +352,23 @@ Pronunciation substitutions for one book, a series or every book. Each entry map
 
 API: `GET` answers `{ entries, series }` (every entry that reaches the book, each with `scope` and `active`; `series` is the book's series name or null). `POST` takes an optional form field `scope` (default `book`; `series` on a book with no series and any unknown value are `400`). `POST /api/projects/{project_id}/lexicon/preview` (JSON `{ text, allow_cloud }`) queues one scratch render of the text in the book's voice, or the default voice, as a `voice_ab_test` job exactly as an audition does, with the same `409 confirm_cloud` answer for a cloud voice. `GET/POST /api/projects/{project_id}/lexicon`, `PUT/DELETE /api/projects/{project_id}/lexicon/{entry_id}`. `POST` returns `400 {"status": "error", "message": "A lexicon entry for \"<word>\" already exists."}` on a duplicate word.
 
+### chapter_notes
+
+Listening notes written in Listen (#450). One row per note; a line can hold several.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | TEXT PK | uuid hex |
+| `chapter_id` | TEXT NOT NULL | the chapter the note belongs to |
+| `segment_id` | TEXT | the line the note was started on; the row is kept when that line later leaves the chapter |
+| `position_seconds` | REAL | seconds into the chapter audio when the note was started; null when no chapter audio was loaded |
+| `text` | TEXT NOT NULL | plain text, trimmed, 2,000 characters at most. Never a cue: cues live only in `chapter_segments.performance_data` |
+| `created_at` | REAL | unix time |
+| `rerender_job_id` | TEXT | the line render job asked for from this note; null until then |
+| `rerender_requested_at` | REAL | when that job was asked for |
+
+Index `idx_chapter_notes_chapter_id`. Access is `app/db/chapter_notes.py`; the routes are in `app/api/routers/chapter_notes.py` and answer `{ version: 1, notes }`. A note is accepted only for a line of its own chapter. `delete_chapter` and `delete_project` delete the notes with the chapter. Notes are not part of a book backup or a template.
+
 ### speakers
 
 | Column | Type | Notes |
@@ -557,7 +576,8 @@ Two independent migration mechanisms run at boot, in order:
      pre-migration backup file (see above).
    - Registered versions: 1 `segment_render_block_foundations`, 2 `segment_render_block_collapse`,
      3 `processing_queue_nullable_ids`, 4 `processing_queue_force_rerender`,
-     5 `processing_queue_kind`. A column added by a
+     5 `processing_queue_kind`, 6 `chapter_notes` (a new table, created with the same statement
+     `init_db` uses, so it is a no-op on a fresh database). A column added by a
      migration also goes into `init_db`'s `CREATE TABLE` when the code writes it unconditionally,
      so a fresh database has it and the migration is a no-op there (versions 4 and 5; version 3 is
      likewise a no-op on a fresh database, whose table is already nullable).

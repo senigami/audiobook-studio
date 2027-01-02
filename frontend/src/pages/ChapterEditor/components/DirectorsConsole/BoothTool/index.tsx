@@ -6,7 +6,6 @@ import { useBookDataContext } from '@/pages/Book/BookDataContext';
 import type { ScriptSpan } from '@/types';
 import { getSnapshot, loadAndPlay, play, seek, subscribe, usePlayerBus } from '@/store/playerBus';
 import { withIdentityColors } from '@/utils/characterColors';
-import { useAnnotations } from '@/store/annotations';
 import { castGlyphsForSpan } from '@/pages/ChapterEditor/components/AnnotationGutter/castGlyphs';
 import type { GutterGlyph } from '@/pages/ChapterEditor/components/AnnotationGutter';
 import { isSpokenLine } from '@/pages/ChapterEditor/audiobookRendering';
@@ -17,6 +16,7 @@ import { useChapterTiming } from '@/hooks/useChapterTiming';
 import { useBoothPlayback } from './useBoothPlayback';
 import { lineAtFraction, lineAudioFiles, lineShare } from '../lineAudio';
 import { AnnotationsPanel } from './AnnotationsPanel';
+import { useChapterNotes } from './useChapterNotes';
 import { clearFlagsForChapter, toggleFlag, useFlaggedSegments } from './LineFlags';
 
 function excerpt(text: string, words = 8): string {
@@ -38,8 +38,8 @@ const FOLLOW_PAUSE_MS = 4000;
  * heard lights up in place. Clicking a line (or Enter on it) jumps the
  * render there. Only spoken lines take part: stage directions and other
  * lines the audiobook never reads have no audio, so the playhead passes
- * over them. The inspector holds session pins and notes. F pins the current
- * line and N focuses its note.
+ * over them. The inspector holds session pins and the chapter's notes, each
+ * kept with its line and time. F pins the current line and N focuses its note.
  *
  * Zero-prop: the chapter comes from the /book/:bookId/chapter/:chapterId
  * route, like every workspace tool (#583).
@@ -98,8 +98,8 @@ const BoothToolBody: React.FC = () => {
   const currentId = activeSegmentId ?? pickedId;
 
   const flagged = useFlaggedSegments(resolvedChapterId || '');
-  const annotations = useAnnotations(resolvedChapterId || '');
-  const notedIds = useMemo(() => new Set(annotations.map((anno) => anno.segmentId)), [annotations]);
+  const chapterNotes = useChapterNotes(resolvedChapterId);
+  const notedIds = useMemo(() => new Set(chapterNotes.notes.map((note) => note.segment_id)), [chapterNotes.notes]);
 
   const [announcement, setAnnouncement] = useState('');
   const lastAnnouncedRef = useRef<string | null>(null);
@@ -269,7 +269,12 @@ const BoothToolBody: React.FC = () => {
           </button>
 
           <AnnotationsPanel
-            chapterId={resolvedChapterId}
+            notes={chapterNotes.notes}
+            error={chapterNotes.error}
+            onAddNote={chapterNotes.addNote}
+            onDeleteNote={chapterNotes.deleteNote}
+            onRerenderNote={chapterNotes.rerenderNote}
+            currentPosition={selectedChapter?.audio_file_path && playerBus.duration ? playerBus.position : null}
             activeSegmentId={currentNumber ? currentId : null}
             onSeekToSegment={jumpTo}
             lineNumberById={lineNumberById}

@@ -385,6 +385,7 @@ def delete_chapter(chapter_id: str) -> bool:
 
             move_chapter_artifacts_to_trash(project_id, chapter_id, seg_ids, explicit_audio_files=explicit_files)
 
+            cursor.execute("DELETE FROM chapter_notes WHERE chapter_id = ?", (chapter_id,))
             cursor.execute("DELETE FROM chapter_segments WHERE chapter_id = ?", (chapter_id,))
             cursor.execute("DELETE FROM processing_queue WHERE chapter_id = ?", (chapter_id,))
             cursor.execute("DELETE FROM chapters WHERE id = ?", (chapter_id,))

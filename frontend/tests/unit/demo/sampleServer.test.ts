@@ -100,6 +100,17 @@ describe('sample server', () => {
     expect(window.__demoMisses).toEqual([]);
   });
 
+  it('answers a chapter\'s listening notes with none, and refuses a new one', () => {
+    const server = createSampleServer();
+
+    const reply = server.handle('GET', '/api/chapters/any-chapter/notes');
+
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ version: 1, notes: [] });
+    expect(window.__demoMisses).toEqual([]);
+    expect(server.handle('POST', '/api/chapters/any-chapter/notes', { segment_id: 's', text: 'x' }).status).toBe(403);
+  });
+
   it('refuses a voice export and says so, instead of counting it as a missing answer', () => {
     const server = createSampleServer();
     const blocked = vi.fn();

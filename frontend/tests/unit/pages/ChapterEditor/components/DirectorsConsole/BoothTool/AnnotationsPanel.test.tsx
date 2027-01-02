@@ -1,18 +1,7 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { AnnotationsPanel } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool/AnnotationsPanel';
-import { saveAnnotation } from '@/store/annotations';
-
-// Ported from frontend/tests/unit/pages/Book/stages/ReviewStage/AnnotationsPanel.test.tsx —
-// AnnotationsPanel.tsx was relocated verbatim into BoothTool/;
-// this file keeps its dedicated component-level coverage alive against the
-// new location (task 007 deletes the old ReviewStage/ folder + its tests).
-//
-// Extended for the Booth-tab design-fixes pass:
-// - the note-pinning fix (a note being typed must survive the playback-driven
-//   activeSegmentId moving on, and must save against the segment the user
-//   started noting, not whatever is active at save time)
-// - ordinal display (no raw internal segment id ever renders)
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import type { ChapterNote } from '@/api';
+import { AnnotationsPanel, type AnnotationsPanelProps } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool/AnnotationsPanel';
 
 const lineNumberById = new Map<string, number>([
   ['seg-1', 1],
@@ -20,165 +9,124 @@ const lineNumberById = new Map<string, number>([
   ['seg-3', 3],
 ]);
 
+function note(id: string, segmentId: string | null, text: string, extra: Partial<ChapterNote> = {}): ChapterNote {
+  return {
+    id, chapter_id: 'chapter-1', segment_id: segmentId, position_seconds: null, text, created_at: 1,
+    rerender_job_id: null, rerender_requested_at: null, ...extra,
+  };
+}
+
+function props(overrides: Partial<AnnotationsPanelProps> = {}): AnnotationsPanelProps {
+  return {
+    notes: [],
+    activeSegmentId: 'seg-1',
+    onSeekToSegment: vi.fn(),
+    onAddNote: vi.fn().mockResolvedValue(true),
+    onDeleteNote: vi.fn().mockResolvedValue(true),
+    onRerenderNote: vi.fn().mockResolvedValue(true),
+    lineNumberById,
+    ...overrides,
+  };
+}
+
+const field = () => screen.getByPlaceholderText(/Add a note for this line/i);
+
 describe('AnnotationsPanel', () => {
-  beforeEach(() => {
-    localStorage.clear();
+  it('saves a note against the current line and the time in the audio, then clears the field', async () => {
+    const onAddNote = vi.fn().mockResolvedValue(true);
+    render(<AnnotationsPanel {...props({ onAddNote, currentPosition: 42.9 })} />);
+
+    fireEvent.change(field(), { target: { value: '  Too flat here  ' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save note' }));
+
+    await waitFor(() => expect(onAddNote).toHaveBeenCalledWith('seg-1', 'Too flat here', 42.9));
+    await waitFor(() => expect(field()).toHaveValue(''));
   });
 
-  it('can save a note and display it in the list', async () => {
-    render(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId="seg-1"
-        onSeekToSegment={vi.fn()}
-        lineNumberById={lineNumberById}
-      />
-    );
+  it('keeps what was typed when the note could not be saved', async () => {
+    const onAddNote = vi.fn().mockResolvedValue(false);
+    render(<AnnotationsPanel {...props({ onAddNote, error: 'The note could not be saved.' })} />);
 
-    const textarea = screen.getByPlaceholderText(/Add a note for this line/i);
-    fireEvent.change(textarea, { target: { value: 'This is my segment note' } });
+    fireEvent.change(field(), { target: { value: 'Keep me' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save note' }));
 
-    const saveButton = await screen.findByRole('button', { name: /Save Note/i });
-    fireEvent.click(saveButton);
-
-    // The note should show up in the list, addressed by its human-readable
-    // ordinal — never the raw engine segment id.
-    expect(await screen.findByText('This is my segment note', { selector: '.listen-list__subtitle' })).toBeInTheDocument();
-    expect(screen.getByText('Line 1', { selector: '.listen-list__title' })).toBeInTheDocument();
+    await waitFor(() => expect(onAddNote).toHaveBeenCalled());
+    expect(field()).toHaveValue('Keep me');
+    expect(screen.getByRole('status')).toHaveTextContent('The note could not be saved.');
   });
 
-  it('calls onSeekToSegment when clicking on an annotation in the list', () => {
-    saveAnnotation('chapter-1', 'seg-2', 'Playback target note');
+  it('lists each note with its line number and time, never a raw line id', () => {
+    const { container } = render(<AnnotationsPanel {...props({ notes: [
+      note('n1', 'seg-2', 'Mispronounced', { position_seconds: 75 }),
+      note('n2', 'seg-2', 'No time on this one'),
+      note('n3', 'seg-3', 'An hour in', { position_seconds: 3725 }),
+    ] })} />);
 
-    const seekMock = vi.fn();
-    render(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId="seg-1"
-        onSeekToSegment={seekMock}
-        lineNumberById={lineNumberById}
-      />
-    );
-
-    const annotationItem = screen.getByText('Playback target note');
-    fireEvent.click(annotationItem);
-
-    expect(seekMock).toHaveBeenCalledWith('seg-2');
+    expect(within(screen.getByTestId('note-n1')).getByText('Line 2 · 1:15')).toBeInTheDocument();
+    expect(within(screen.getByTestId('note-n2')).getByText('Line 2')).toBeInTheDocument();
+    expect(within(screen.getByTestId('note-n3')).getByText('Line 3 · 1:02:05')).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/seg-\d/);
   });
 
-  it('deletes an annotation when clicking the delete button', () => {
-    saveAnnotation('chapter-1', 'seg-3', 'Delete this note');
+  it('jumps to the line of a clicked note', () => {
+    const onSeekToSegment = vi.fn();
+    render(<AnnotationsPanel {...props({ onSeekToSegment, notes: [note('n1', 'seg-2', 'Playback target note')] })} />);
 
-    render(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId="seg-1"
-        onSeekToSegment={vi.fn()}
-        lineNumberById={lineNumberById}
-      />
-    );
+    fireEvent.click(screen.getByText('Playback target note'));
 
-    expect(screen.getByText('Delete this note')).toBeInTheDocument();
-
-    const deleteBtn = screen.getByRole('button', { name: /Delete note/i });
-    fireEvent.click(deleteBtn);
-
-    expect(screen.queryByText('Delete this note')).not.toBeInTheDocument();
+    expect(onSeekToSegment).toHaveBeenCalledWith('seg-2');
   });
 
-  it('never renders a raw internal segment id — only the human-readable ordinal', () => {
-    saveAnnotation('chapter-1', 'seg-2', 'A note');
+  it('sends a note\'s line to render again, and shows it was sent in place of the button', () => {
+    const onRerenderNote = vi.fn().mockResolvedValue(true);
+    render(<AnnotationsPanel {...props({ onRerenderNote, notes: [
+      note('n1', 'seg-2', 'Again, slower'),
+      note('n2', 'seg-3', 'Already asked', { rerender_job_id: 'job-1', rerender_requested_at: 5 }),
+    ] })} />);
 
-    const { container } = render(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId="seg-1"
-        onSeekToSegment={vi.fn()}
-        lineNumberById={lineNumberById}
-      />
-    );
+    expect(within(screen.getByTestId('note-n2')).getByText('Sent to render')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Render line 3 again' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Render line 2 again' }));
 
-    expect(screen.getByText('Line 2', { selector: '.listen-list__title' })).toBeInTheDocument();
-    expect(screen.getByText(/Note on line/i)).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/seg-1/);
-    expect(container.textContent).not.toMatch(/seg-2/);
+    expect(onRerenderNote).toHaveBeenCalledTimes(1);
+    expect(onRerenderNote).toHaveBeenCalledWith('n1');
   });
 
-  it('does NOT wipe the note being typed when activeSegmentId changes underneath it, and saves against the pinned segment', async () => {
-    const { rerender } = render(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId="seg-1"
-        onSeekToSegment={vi.fn()}
-        lineNumberById={lineNumberById}
-      />
-    );
+  it('a note whose line is gone can be deleted but not rendered or jumped to', () => {
+    const onDeleteNote = vi.fn().mockResolvedValue(true);
+    const onSeekToSegment = vi.fn();
+    render(<AnnotationsPanel {...props({ onDeleteNote, onSeekToSegment, notes: [note('n1', 'seg-9', 'Orphan')] })} />);
 
-    const textarea = screen.getByPlaceholderText(/Add a note for this line/i);
-
-    // User focuses and starts typing on segment 1 (pins notingSegmentId).
-    fireEvent.focus(textarea);
-    fireEvent.change(textarea, { target: { value: 'Half-typed note about the villain' } });
-
-    // Playback moves the karaoke playhead on to segment 2 mid-sentence.
-    rerender(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId="seg-2"
-        onSeekToSegment={vi.fn()}
-        lineNumberById={lineNumberById}
-      />
-    );
-
-    // The textarea must still hold what the user typed — not cleared, not
-    // replaced by segment 2's (empty) note.
-    expect(
-      screen.getByPlaceholderText(/Add a note for this line/i)
-    ).toHaveValue('Half-typed note about the villain');
-
-    // The panel must show which segment is being noted — the pinned one
-    // (segment 1), not the now-active segment 2.
-    expect(screen.getByText(/Note for line/i)).toBeInTheDocument();
-    expect(screen.getByText('Note for line 1')).toBeInTheDocument();
-
-    // Continue typing, then save — must persist against segment 1 (the
-    // pinned target), not segment 2 (active at save time).
-    fireEvent.change(screen.getByPlaceholderText(/Add a note for this line/i), {
-      target: { value: 'Half-typed note about the villain, finished.' },
-    });
-    fireEvent.click(await screen.findByRole('button', { name: /Save Note/i }));
-
-    expect(await screen.findByText('Half-typed note about the villain, finished.', { selector: '.listen-list__subtitle' })).toBeInTheDocument();
-    expect(screen.getByText('Line 1', { selector: '.listen-list__title' })).toBeInTheDocument();
+    expect(screen.getByText('Line removed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /again/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Orphan'));
+    expect(onSeekToSegment).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete note on a line no longer in the chapter' }));
+    expect(onDeleteNote).toHaveBeenCalledWith('n1');
   });
 
-  it('releases the pin on blur when the note is empty', async () => {
-    const { rerender } = render(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId="seg-1"
-        onSeekToSegment={vi.fn()}
-        lineNumberById={lineNumberById}
-      />
-    );
+  it('keeps the note being typed, its line and its time when playback moves on', async () => {
+    const onAddNote = vi.fn().mockResolvedValue(true);
+    const { rerender } = render(<AnnotationsPanel {...props({ onAddNote, currentPosition: 12 })} />);
 
-    const textarea = screen.getByPlaceholderText(/Add a note for this line/i);
-    fireEvent.focus(textarea);
-    expect(await screen.findByText(/Note for line/i)).toBeInTheDocument();
+    fireEvent.focus(field());
+    fireEvent.change(field(), { target: { value: 'Half-typed note about the villain' } });
+    rerender(<AnnotationsPanel {...props({ onAddNote, activeSegmentId: 'seg-2', currentPosition: 30 })} />);
 
-    // Blur with no text typed — pin releases.
-    fireEvent.blur(textarea);
+    expect(field()).toHaveValue('Half-typed note about the villain');
+    expect(screen.getByText('Note for line 1 at 0:12')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save note' }));
+    await waitFor(() => expect(onAddNote).toHaveBeenCalledWith('seg-1', 'Half-typed note about the villain', 12));
+  });
 
-    rerender(
-      <AnnotationsPanel
-        chapterId="chapter-1"
-        activeSegmentId="seg-2"
-        onSeekToSegment={vi.fn()}
-        lineNumberById={lineNumberById}
-      />
-    );
+  it('releases the line on blur when nothing was typed', async () => {
+    const { rerender } = render(<AnnotationsPanel {...props()} />);
 
-    // No longer pinned — label should reflect the (now active) segment 2 again.
-    expect(screen.getByText(/Note on line/i)).toBeInTheDocument();
+    fireEvent.focus(field());
+    expect(await screen.findByText(/Note for line 1/)).toBeInTheDocument();
+    fireEvent.blur(field());
+    rerender(<AnnotationsPanel {...props({ activeSegmentId: 'seg-2' })} />);
+
+    expect(await screen.findByText(/Note on line 2/)).toBeInTheDocument();
   });
 });

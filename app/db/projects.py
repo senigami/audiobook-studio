@@ -193,6 +193,7 @@ def delete_project(project_id: str) -> bool:
             # Delete related characters
             cursor.execute("DELETE FROM characters WHERE project_id = ?", (project_id,))
             # Delete related segments implicitly if we delete chapters, or explicitly
+            cursor.execute("DELETE FROM chapter_notes WHERE chapter_id IN (SELECT id FROM chapters WHERE project_id = ?)", (project_id,))
             cursor.execute("DELETE FROM chapter_segments WHERE chapter_id IN (SELECT id FROM chapters WHERE project_id = ?)", (project_id,))
             cursor.execute("DELETE FROM processing_queue WHERE project_id = ?", (project_id,))
             cursor.execute("DELETE FROM chapters WHERE project_id = ?", (project_id,))

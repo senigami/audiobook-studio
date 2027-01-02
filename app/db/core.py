@@ -290,6 +290,12 @@ def init_db():
                 )
             """)
 
+            # Listening notes (#450). The same statements as migration 6, which
+            # adds the table to a database from before notes.
+            from .migrations.steps.chapter_notes import CHAPTER_NOTES_TABLE_SQL, CHAPTER_NOTES_INDEX_SQL
+            cursor.execute(CHAPTER_NOTES_TABLE_SQL)
+            cursor.execute(CHAPTER_NOTES_INDEX_SQL)
+
             # Non-unique indexes on hot lookup/join columns (PERF-3: the
             # queue/history correlated-subquery cliff). CREATE INDEX IF NOT
             # EXISTS is idempotent and runs on every boot, so this also

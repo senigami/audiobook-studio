@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (listening notes)
+
+- **Notes keep their line and time, and can render a line again.** A note written in **Listen** is now saved with the book instead of in the browser, with the line it is about and the time in the audio. Each note has **Render again**, which sends just that line to the queue. A line can hold more than one note. Notes you wrote before move over by themselves the first time you open the chapter in Listen.
+
 ### [Fixed] - 2027-01-01 (new voice window)
 
 - **The player no longer covers the Create Voice button.** Playing a voice preview in Create New Voice used to put the player bar over the window's buttons on a small screen. The window now stays above the bar and scrolls if it has to.

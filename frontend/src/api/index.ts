@@ -130,6 +130,20 @@ const failCapSave = async (res: Response): Promise<never> => {
   throw error;
 };
 
+/** A listening note: what was written about a line, and when in the audio. */
+export interface ChapterNote {
+  id: string;
+  chapter_id: string;
+  segment_id: string | null;
+  /** Seconds into the chapter audio when the note was started; null when no chapter audio was loaded. */
+  position_seconds: number | null;
+  text: string;
+  created_at: number;
+  /** The job that renders the note's line again, once one was asked for. */
+  rerender_job_id: string | null;
+  rerender_requested_at: number | null;
+}
+
 /** One scratch render started by an audition. */
 export interface AuditionResult {
   voice: string;
@@ -188,6 +202,28 @@ export const api = {
     return parseApiResponse(res);
   },
   /** Render one line in several voices. A cloud voice is only sent once allowCloud is true. */
+  fetchChapterNotes: async (chapterId: string): Promise<ChapterNote[]> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/notes`, { cache: 'no-store' });
+    const data = await parseApiResponse(res);
+    return Array.isArray(data?.notes) ? data.notes : [];
+  },
+  addChapterNote: async (chapterId: string, note: { segment_id: string; text: string; position_seconds: number | null }): Promise<ChapterNote> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(note),
+    });
+    return (await parseApiResponse(res)).note;
+  },
+  deleteChapterNote: async (chapterId: string, noteId: string): Promise<void> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' });
+    await parseApiResponse(res);
+  },
+  /** Queue the note's line to render again, through the line render route. */
+  rerenderChapterNote: async (chapterId: string, noteId: string): Promise<ChapterNote> => {
+    const res = await fetch(`/api/chapters/${encodeURIComponent(chapterId)}/notes/${encodeURIComponent(noteId)}/rerender`, { method: 'POST' });
+    return (await parseApiResponse(res)).note;
+  },
   auditionLine: async (text: string, voices: string[], allowCloud: boolean): Promise<AuditionAnswer> => {
     const res = await fetch('/api/audition', {
       method: 'POST',

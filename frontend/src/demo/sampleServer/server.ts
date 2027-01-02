@@ -68,6 +68,8 @@ export const createSampleServer = () => {
     if (usage) return { status: 200, body: { engine_id: usage[1], usage: null } };
     // The tour never restarts mid-job, so nothing is ever held for a resume-or-discard answer.
     if (path === '/api/processing_queue/interrupted') return { status: 200, body: { jobs: [] } };
+    // The sample books carry no listening notes.
+    if (/^\/api\/chapters\/[^/]+\/notes$/.test(path)) return { status: 200, body: { version: 1, notes: [] } };
     // Recorded as the real server answers while outside access is off.
     if (path === '/api/v1/tts/engines') return { status: 403, body: answers[path] };
     if (path in answers) return { status: 200, body: answers[path] };

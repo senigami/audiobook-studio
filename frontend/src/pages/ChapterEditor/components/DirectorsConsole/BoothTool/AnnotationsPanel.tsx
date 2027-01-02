@@ -1,132 +1,168 @@
-import { useState, useEffect } from 'react';
-import { useAnnotations, saveAnnotation, deleteAnnotation } from '@/store/annotations';
+import { useState } from 'react';
+import type { ChapterNote } from '@/api';
+import { StatusCapsule } from '@/components/ui/StatusCapsule';
 
 /**
  * Listen's notes, shown in the inspector: the saved notes as an inset list
  * (click one to jump to its line) and a note field for the current line.
- * Notes live in `@/store/annotations` (this browser's storage, no server).
+ * Each note keeps its line and the time it was started at, and can send that
+ * line to render again. Studio keeps the notes; see useChapterNotes.
  */
 export interface AnnotationsPanelProps {
   pinnedRows?: React.ReactNode;
-  chapterId: string | null;
+  notes: ChapterNote[];
+  /** Why the last load or change failed, in words for the listener. */
+  error?: string | null;
   activeSegmentId: string | null;
+  /** Seconds into the chapter audio right now; null when no chapter audio is loaded. */
+  currentPosition?: number | null;
   onSeekToSegment: (segmentId: string) => void;
+  onAddNote: (segmentId: string, text: string, positionSeconds: number | null) => Promise<boolean>;
+  onDeleteNote: (noteId: string) => Promise<boolean>;
+  onRerenderNote: (noteId: string) => Promise<boolean>;
   /** Line number (1-based) by line id, so a note never shows a raw id. */
   lineNumberById: Map<string, number>;
 }
 
+export function clockTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = String(whole % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+}
+
 export function AnnotationsPanel({
-  chapterId,
   pinnedRows,
+  notes,
+  error,
   activeSegmentId,
+  currentPosition = null,
   onSeekToSegment,
+  onAddNote,
+  onDeleteNote,
+  onRerenderNote,
   lineNumberById,
 }: AnnotationsPanelProps) {
-  const annotations = useAnnotations(chapterId || '');
   const [noteText, setNoteText] = useState('');
-  // Pinned target for the note currently being composed. Distinct from
-  // `activeSegmentId` (which is playback-driven and changes every few
-  // seconds) so that typing a note doesn't get wiped out or re-targeted
-  // mid-sentence by the karaoke playhead moving on. Set on textarea
-  // focus/first keystroke; cleared on save, cancel, or blur-with-empty-text.
-  const [notingSegmentId, setNotingSegmentId] = useState<string | null>(null);
+  // The line and time the note being written belongs to. Playback moves the
+  // active line on every few seconds; a note keeps the line and time it was
+  // started at. Set on focus or first keystroke; cleared on save, cancel, or
+  // blur with nothing typed.
+  const [noting, setNoting] = useState<{ segmentId: string; position: number | null } | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const segmentOrdinal = (segmentId: string | null): number | null => {
-    if (!segmentId) return null;
-    return lineNumberById.get(segmentId) ?? null;
-  };
+  const lineNumber = (segmentId: string | null): number | null =>
+    (segmentId ? lineNumberById.get(segmentId) ?? null : null);
 
-  // Find the note for the currently active (playback) segment — used only to
-  // seed `noteText` while no note is pinned.
-  const activeSegmentAnnotation = annotations.find(
-    (a) => a.segmentId === activeSegmentId && a.chapterId === chapterId
-  );
-
-  useEffect(() => {
-    // While a note is pinned, the active segment moving on (playback) must
-    // NOT overwrite what the user is typing — that's the bug this pin exists
-    // to fix. Only sync from storage when nothing is pinned.
-    if (notingSegmentId) return;
-    setNoteText(activeSegmentAnnotation?.notes || '');
-  }, [activeSegmentId, activeSegmentAnnotation?.notes, notingSegmentId]);
-
-  const pinNotingSegment = () => {
-    if (!notingSegmentId && activeSegmentId) {
-      setNotingSegmentId(activeSegmentId);
-    }
-  };
-
-  const handleFocus = () => {
-    pinNotingSegment();
-  };
-
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    // First-keystroke fallback in case focus wasn't the trigger (e.g. paste
-    // via a programmatic focus that skipped the focus event in some browsers).
-    pinNotingSegment();
-    setNoteText(e.target.value);
+  const pinNoting = () => {
+    if (!noting && activeSegmentId) setNoting({ segmentId: activeSegmentId, position: currentPosition });
   };
 
   const handleBlur = () => {
-    if (!noteText.trim()) {
-      setNotingSegmentId(null);
-    }
+    if (!noteText.trim()) setNoting(null);
   };
 
-  const notingTargetId = notingSegmentId ?? activeSegmentId;
+  const target = noting ?? (activeSegmentId ? { segmentId: activeSegmentId, position: currentPosition } : null);
 
-  const handleSave = () => {
-    if (!chapterId || !notingTargetId) return;
-    saveAnnotation(chapterId, notingTargetId, noteText.trim());
-    setNotingSegmentId(null);
+  const handleSave = async () => {
+    if (!target || !noteText.trim()) return;
+    setBusy(true);
+    const saved = await onAddNote(target.segmentId, noteText.trim(), target.position);
+    setBusy(false);
+    if (!saved) return;
+    setNoteText('');
+    setNoting(null);
   };
 
   const handleCancel = () => {
-    setNoteText(activeSegmentAnnotation?.notes || '');
-    setNotingSegmentId(null);
+    setNoteText('');
+    setNoting(null);
   };
 
-  const handleDelete = (segmentId: string) => {
-    if (!chapterId) return;
-    deleteAnnotation(chapterId, segmentId);
+  const act = async (action: () => Promise<boolean>) => {
+    setBusy(true);
+    await action();
+    setBusy(false);
   };
 
   return (
     <section className="listen-notes" aria-label="Notes">
       <ul className="listen-list" data-testid="pin-list">
         {pinnedRows}
-        {annotations.map((anno) => (
-          <li key={`note-${anno.segmentId}`} className="listen-list__row">
-            <button type="button" className="listen-list__main" onClick={() => onSeekToSegment(anno.segmentId)}>
-              <span className="listen-list__title">Line {segmentOrdinal(anno.segmentId) ?? '?'}</span>
-              <span className="listen-list__subtitle listen-list__subtitle--wrap">{anno.notes}</span>
-            </button>
-            <button type="button" className="listen-list__trailing-btn" onClick={() => handleDelete(anno.segmentId)}
-              aria-label={`Delete note on line ${segmentOrdinal(anno.segmentId) ?? ''}`.trim()} title="Delete note">Delete</button>
-          </li>
-        ))}
+        {notes.map((note) => {
+          const number = lineNumber(note.segment_id);
+          const where = number ? `line ${number}` : 'a line no longer in the chapter';
+          return (
+            <li key={`note-${note.id}`} className="listen-list__row listen-list__row--note" data-testid={`note-${note.id}`}>
+              <button
+                type="button"
+                className="listen-list__main"
+                disabled={!number}
+                onClick={() => note.segment_id && onSeekToSegment(note.segment_id)}
+              >
+                <span className="listen-list__title">
+                  {number ? `Line ${number}` : 'Line removed'}
+                  {note.position_seconds !== null ? ` · ${clockTime(note.position_seconds)}` : ''}
+                </span>
+                <span className="listen-list__subtitle listen-list__subtitle--wrap">{note.text}</span>
+              </button>
+              <span className="listen-list__actions">
+                {note.rerender_job_id ? (
+                  <StatusCapsule tone="neutral">Sent to render</StatusCapsule>
+                ) : number ? (
+                  <button
+                    type="button"
+                    className="listen-list__trailing-btn"
+                    disabled={busy}
+                    onClick={() => void act(() => onRerenderNote(note.id))}
+                    aria-label={`Render line ${number} again`}
+                  >
+                    Render again
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="listen-list__trailing-btn"
+                  disabled={busy}
+                  onClick={() => void act(() => onDeleteNote(note.id))}
+                  aria-label={`Delete note on ${where}`}
+                  title="Delete note"
+                >
+                  Delete
+                </button>
+              </span>
+            </li>
+          );
+        })}
       </ul>
+      {error ? <p className="listen-inspector__error" role="status">{error}</p> : null}
 
-      {activeSegmentId ? (
+      {activeSegmentId || noting ? (
         <div className="listen-notes__editor">
           <label className="listen-notes__label" htmlFor="listen-note-field">
-            {notingSegmentId ? 'Note for line' : 'Note on line'} {segmentOrdinal(notingTargetId) ?? '?'}
+            {noting ? 'Note for line' : 'Note on line'} {lineNumber(target?.segmentId ?? null) ?? '?'}
+            {noting && noting.position !== null ? ` at ${clockTime(noting.position)}` : ''}
           </label>
           <textarea
             id="listen-note-field"
             className="listen-notes__field"
             value={noteText}
-            onFocus={handleFocus}
-            onChange={handleChange}
+            onFocus={pinNoting}
+            onChange={(event) => {
+              // A paste can arrive without a focus event first.
+              pinNoting();
+              setNoteText(event.target.value);
+            }}
             onBlur={handleBlur}
             placeholder="Add a note for this line"
             rows={3}
           />
           <div className="listen-notes__actions">
-            <button type="button" className="inspector-btn" onClick={handleSave} disabled={!noteText.trim()}>
+            <button type="button" className="inspector-btn" onClick={() => void handleSave()} disabled={busy || !noteText.trim()}>
               Save note
             </button>
-            {notingSegmentId && (
+            {noting && (
               <button type="button" className="inspector-btn inspector-btn--plain" onClick={handleCancel}>
                 Cancel
               </button>

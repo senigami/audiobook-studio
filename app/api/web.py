@@ -21,6 +21,7 @@ from .routers import projects, chapters, voices, queue, settings, generation, sy
 from .routers.projects_lexicon import router as lexicon_router
 from .routers.projects_templates import router as templates_router
 from .routers.audition import router as audition_router
+from .routers.chapter_notes import router as chapter_notes_router
 from .ws import manager, broadcast_job_updated
 from .tts_api import tts_app
 from .routers.analysis import AnalysisError
@@ -625,6 +626,7 @@ app.include_router(engines.router)
 app.include_router(lexicon_router, prefix="/api")
 app.include_router(templates_router)
 app.include_router(audition_router)
+app.include_router(chapter_notes_router)
 
 # --- External TTS API ---
 app.mount("/api/v1/tts", tts_app)
