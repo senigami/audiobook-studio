@@ -65,6 +65,16 @@ const AuditionToolBody: React.FC = () => {
     return Boolean(engines.find((engine) => engine.engine_id === engineId)?.cloud);
   };
 
+  // The takes belong to the line they were rendered from, so they go with it.
+  const pickLine = (id: string) => {
+    if (id !== lineId) {
+      stopPolling();
+      setTakes([]);
+    }
+    setLineId(id);
+    setMessage(null);
+  };
+
   const toggleVoice = (name: string) => {
     setChosen((current) => {
       if (current.includes(name)) return current.filter((item) => item !== name);
@@ -161,7 +171,7 @@ const AuditionToolBody: React.FC = () => {
               type="button"
               className="audition-tool__line"
               aria-pressed={span.id === lineId}
-              onClick={() => { setLineId(span.id); setMessage(null); }}
+              onClick={() => pickLine(span.id)}
             >
               <span className="audition-tool__line-number" aria-hidden="true">{index + 1}</span>
               <span>{span.text}</span>

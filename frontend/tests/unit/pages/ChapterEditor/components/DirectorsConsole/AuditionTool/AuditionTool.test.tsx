@@ -129,6 +129,23 @@ describe('Audition tool', () => {
     expect(screen.getByText(/Line 2 now uses Bram/)).toBeTruthy();
   });
 
+  it('drops the takes when another line is picked, so Use cannot land on a line that was not heard', async () => {
+    vi.mocked(api.auditionLine).mockResolvedValue({ status: 'ok', results: [take('Aria', 1), take('Bram', 2)] });
+    await open();
+    await pickLineAndVoices(['Aria', 'Bram']);
+    await click(screen.getByRole('button', { name: 'Audition line 2' }));
+    vi.mocked(api.getProcessingQueue).mockResolvedValue([
+      { id: 'abtest-00000001', status: 'done' }, { id: 'abtest-00000002', status: 'done' },
+    ]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(screen.getByRole('button', { name: 'Use Bram for this line' })).toBeTruthy();
+
+    await click(screen.getByRole('button', { name: /It was a dark night\./ }));
+
+    expect(screen.queryByRole('region', { name: 'Takes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use Bram for this line' })).toBeNull();
+  });
+
   it('marks a voice that failed and offers no Play for it', async () => {
     vi.mocked(api.auditionLine).mockResolvedValue({ status: 'ok', results: [take('Aria', 1), take('Bram', 2)] });
     await open();
