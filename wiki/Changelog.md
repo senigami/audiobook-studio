@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2027-01-02 (the speaker you chose stays)
+
+- **Casting Call only assigns the name you saw.** If the text changed in another window first, that suggestion is skipped.
+- **Another app can't replace a speaker you chose** unless it says a person made the change.
+
 ### [Fixed] - 2027-01-02 (publishing a voice with no sample)
 
 - **Publishing makes one voice sample, not several.** While the sample was being made, Studio started another every few seconds, which a cloud engine could charge for.

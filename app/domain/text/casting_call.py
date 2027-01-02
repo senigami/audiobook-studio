@@ -9,6 +9,7 @@ Everything returned is a suggestion; nothing here writes anything.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -97,7 +98,10 @@ class CastingSuggestion:
 
     @property
     def id(self) -> str:
-        return f"{self.line_id}:{self.start}:{self.end}"
+        # The name is part of it: an id shown for Ann must not accept Ben
+        # after the tag is rewritten in another window.
+        name = hashlib.sha256((self.name or "").encode()).hexdigest()[:8]
+        return f"{self.line_id}:{self.start}:{self.end}:{name}"
 
 
 @dataclass

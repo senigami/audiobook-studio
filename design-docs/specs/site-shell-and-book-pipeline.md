@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.36.1
+spec_version: 1.36.2
 status: active
 created: 2026-06-13
 updated: 2027-01-02
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.36.2 | 2027-01-02 | **A Casting Call suggestion id carries its name (#429).** When the tag is rewritten elsewhere before Accept, the old suggestion is skipped instead of assigning a speaker the person never saw. |
 | 1.36.1 | 2027-01-02 | **Done on a margin note can be undone (#450).** Section 3.2: the note leaves at once and is deleted when the Undo toast closes. |
 | 1.36.0 | 2027-01-01 | **Listening notes sit in the margin (#450).** Section 3.2: the notes list leaves the inspector, which keeps the pins and the note field. When the canvas is at least 720 px wide each note is a card level with its line (pushed down so cards never overlap); narrower, the cards are a list under the text with no line. Choosing a card marks its sentence (tint and underline), jumps the audio there and, beside the text, joins sentence and card with a smooth red cubic curve. The chosen card holds "Render again" and "Done" (which removes the note); Escape lets go. Noted lines are tinted and their accessible name ends "has a note". No API change. |
 | 1.35.0 | 2027-01-01 | **Casting Call is shown in the chapter text (#429, #810).** The checkbox lists are replaced by the chapter's lines with each suggested quotation marked in its speaker's colour; a quotation that needs review has a dashed outline and the word "Unsure" and is left out of Accept. Activating a quotation opens a dialog with the likely speakers first (`likely`, at most three), "No one", and "Other…" (the rest of the cast, or a typed name). The inspector lists speakers with line counts and holds Accept, "Next unsure line" and Cancel (back to Cast). Casting Call is offered at phone width too. The suggestions payload is `version: 2`: `basis` is `text` or `pronoun` (or the stored value for an unsettled line with no tag), `unsure` is now `needs_review`, `name` is null for such a line, and `pronoun` and `likely` are added. Accept takes `choices` (`{ suggestion_id: { character_id } or { name } }`, name 80 characters at most); a suggestion that needs review and has no choice is skipped, accepted lines are stored with basis `you`, and a line whose stored basis is `you` is never offered. A line stored as needing review is listed even without a dialogue tag. |

@@ -177,6 +177,20 @@ def test_an_accept_that_names_nothing_is_refused(client, chapter, body):
     assert response.status_code == 400
 
 
+def test_a_suggestion_seen_for_one_name_never_assigns_another(client, chapter):
+    from app.db.core import get_connection
+
+    seen = _by_quote(_suggestions(client, chapter))["\u201cWho goes there?\u201d"]
+    with get_connection() as conn:
+        conn.execute("UPDATE chapter_segments SET text_content = REPLACE(text_content, 'Marcus', 'Martin')")
+        conn.commit()
+
+    response = _accept(client, chapter, [seen["id"]])
+
+    assert response.status_code == 200, response.text
+    assert {name for _, name in _rows(chapter)} == {None}
+
+
 def test_a_chapter_that_changes_between_reading_and_saving_is_left_alone(client, chapter):
     from unittest.mock import patch
 

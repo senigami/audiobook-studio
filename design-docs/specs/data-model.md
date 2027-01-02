@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.42.1
+spec_version: 1.42.2
 status: active
 updated: 2027-01-02
 sources:
@@ -44,6 +44,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.42.2 | 2027-01-02 | **An unlabelled record write cannot replace a person's choice (#810).** A write that sends `needs_review` without `basis: "you"` counts as automatic, so it leaves a `you` line alone. |
 | 1.42.1 | 2027-01-02 | **Joining lines keeps notes and, for a record-only write, audio (#450, #810).** A note on a line that is joined into the one before it moves to the joined line. A range that only records how a line was decided no longer joins rendered lines. |
 | 1.42.0 | 2027-01-01 | **Who says each line, shared with Storyteller Stage (#810).** `speaker_basis` and `needs_review` on `chapter_segments`, additive columns that existed unread since 1.11.0, are now written and read (`app/domain/chapters/speaker_record.py`). No migration: existing rows read as an empty basis that needs no review. See Speaker record. |
 | 1.41.0 | 2027-01-01 | **`chapter_notes` table (#450).** Listening notes, one row per note: the chapter, the line (`segment_id`), the time in the chapter audio (`position_seconds`, null when none was loaded), the text, and the job that renders the line again once one was asked for. Additive: `init_db` creates it with `CREATE TABLE IF NOT EXISTS` on every boot, so a fresh database and an existing one both have it and no runner version is added (the shipped demo library stays at the versions it records). The notes payload carries `version: 1`. Deleting a chapter or a book deletes its notes. |
@@ -251,7 +252,7 @@ Managed by `app/db/`. The DB MUST NOT auto-migrate on import — callers invoke 
 
 - An entry that sends neither field is a person's choice: naming or changing a speaker stores `you`, taking the speaker away stores nothing, and either clears `needs_review`. A cue edit that repeats the line's speaker keeps the record. `PUT /api/segments/{id}` and `POST /api/segments/bulk-update` follow the same rule.
 - A line with no speaker needs review when `needs_review` is sent true, or when `basis` `empty`, `pronoun` or `ai` is sent without `needs_review`. A line with a speaker, or one the audiobook does not read, never does.
-- A write that sends a basis other than `you`, or `needs_review: true`, is automatic and MUST NOT change a line whose basis is `you`: that line keeps its speaker and record. A range that touches such a line is skipped whole.
+- A write that sends either field without `basis: "you"`, or sends `needs_review: true`, is automatic and MUST NOT change a line whose basis is `you`: that line keeps its speaker and record. A range that touches such a line is skipped whole.
 - A change to the record alone MUST NOT drop audio. A range that only records and covers rendered text is applied to the whole rows instead of splitting them, and never joins a rendered row to its neighbour.
 - Splitting a line, by hand or by a text edit, copies the record to both halves; quotation-free words left beside a quotation that was given a speaker stop needing review. A row whose text is edited keeps its record; new text starts empty. Rows with different `needs_review` are never merged, and a merged row is `you` if either half was. Deleting a character clears the record of its lines.
 

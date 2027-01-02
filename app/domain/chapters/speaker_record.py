@@ -57,10 +57,8 @@ def sends_record(entry: Mapping[str, Any]) -> bool:
 
 
 def is_automatic(entry: Mapping[str, Any]) -> bool:
-    """Whether a write says something other than a person made it."""
-    if "basis" in entry and stored_basis(entry["basis"]) != BASIS_YOU:
-        return True
-    return bool(entry.get("needs_review"))
+    """Whether a write sends a record without saying a person made it."""
+    return sends_record(entry) and (entry.get("basis") != BASIS_YOU or bool(entry.get("needs_review")))
 
 
 def is_protected(entry: Mapping[str, Any], row: Mapping[str, Any]) -> bool:

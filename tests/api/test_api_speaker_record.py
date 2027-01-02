@@ -116,7 +116,11 @@ def test_something_automatic_never_replaces_a_persons_choice(client, book):
     _put(client, book, "Who goes", character_id=book["ann"])
     _give_audio(book, "Who goes")
 
-    for sent in ({"character_id": book["ben"], "basis": "ai"}, {"basis": "empty", "needs_review": True}):
+    for sent in (
+        {"character_id": book["ben"], "basis": "ai"},
+        {"basis": "empty", "needs_review": True},
+        {"character_id": book["ben"], "needs_review": False},
+    ):
         assert _put(client, book, "Who goes", **sent).status_code == 200
 
     assert _record(client, book, "Who goes") == (book["ann"], "you", False)

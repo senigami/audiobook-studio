@@ -39,7 +39,8 @@ def test_the_offsets_cover_the_quotation_marks_and_nothing_else():
     assert text[first.start:first.end] == "\u201cStop,\u201d"
     assert text[second.start:second.end] == "\u201cright there.\u201d"
     assert (first.name, second.name) == ("Marcus", "Marcus")
-    assert first.id == f"l1:{first.start}:{first.end}" != second.id
+    assert first.id.startswith(f"l1:{first.start}:{first.end}:")
+    assert first.id != second.id
 
 
 def test_the_tag_may_be_the_next_line_or_the_one_before():
