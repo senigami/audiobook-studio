@@ -126,6 +126,10 @@ def _revision_segment_entry(row: dict[str, Any]) -> dict[str, Any]:
     # identical across the upgrade (no spurious 409 for an open editor).
     if row.get("performance_data"):
         entry["performance_data"] = row["performance_data"]
+    # Joins the digest only when set, for the same reason as above.
+    if row.get("speaker_basis") or row.get("needs_review"):
+        entry["basis"] = row.get("speaker_basis")
+        entry["needs_review"] = bool(row.get("needs_review"))
     return entry
 
 

@@ -33,6 +33,11 @@ def _assignment_dict(model) -> dict:
     data = model.model_dump()
     if "performance_data" not in model.model_fields_set:
         data.pop("performance_data", None)
+    # Likewise basis: sent-as-null means "nobody knows", omitted means a person.
+    if "basis" not in model.model_fields_set:
+        data.pop("basis", None)
+    if data.get("needs_review") is None:
+        data.pop("needs_review", None)
     return data
 
 

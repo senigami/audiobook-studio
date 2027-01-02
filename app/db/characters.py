@@ -62,6 +62,8 @@ def delete_character(character_id: str) -> bool:
                 UPDATE chapter_segments
                 SET character_id = NULL,
                     speaker_profile_name = NULL,
+                    speaker_basis = NULL,
+                    needs_review = 0,
                     audio_status = CASE WHEN audio_status = 'done' THEN 'unprocessed' ELSE audio_status END,
                     audio_file_path = CASE WHEN audio_status = 'done' THEN NULL ELSE audio_file_path END,
                     audio_generated_at = CASE WHEN audio_status = 'done' THEN NULL ELSE audio_generated_at END

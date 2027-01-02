@@ -108,6 +108,26 @@ def _encode_segment_updates(updates: Dict[str, Any]) -> Dict[str, Any]:
     return encoded
 
 
+def _record_hand_choice(cursor, segment_ids: List[str], updates: Dict[str, Any]) -> None:
+    """A speaker set through the line routes was set by a person (#810)."""
+    if "character_id" not in updates and "speaker_profile_name" not in updates:
+        return
+    if "speaker_basis" not in {row[1] for row in cursor.execute("PRAGMA table_info(chapter_segments)")}:
+        return
+    placeholders = ",".join(["?"] * len(segment_ids))
+    cursor.execute(
+        f"""
+        UPDATE chapter_segments
+           SET needs_review = 0,
+               speaker_basis = CASE
+                   WHEN character_id IS NOT NULL OR IFNULL(speaker_profile_name, '') != '' THEN 'you'
+               END
+         WHERE id IN ({placeholders})
+        """,
+        segment_ids,
+    )
+
+
 def get_chapter_segments(chapter_id: str) -> List[Dict[str, Any]]:
     request_started_at = time.perf_counter()
     with _db_lock:
@@ -409,8 +429,9 @@ def update_segment(segment_id: str, broadcast: bool = True, **updates) -> bool:
                 values.append(v)
             values.append(segment_id)
             cursor.execute(f"UPDATE chapter_segments SET {', '.join(fields)} WHERE id = ?", values)
-            conn.commit()
             changed = cursor.rowcount > 0
+            _record_hand_choice(cursor, [segment_id], updates)
+            conn.commit()
             trace(
                 "segments.update_segment.db",
                 segment_id=segment_id,
@@ -526,12 +547,14 @@ def update_segments_bulk(segment_ids: List[str], **updates) -> bool:
             placeholders = ",".join(["?"] * len(segment_ids))
             query = f"UPDATE chapter_segments SET {', '.join(fields)} WHERE id IN ({placeholders})"
             cursor.execute(query, values + segment_ids)
+            updated = cursor.rowcount > 0
+            _record_hand_choice(cursor, segment_ids, updates)
             conn.commit()
 
             # A line write never touches chapters.audio_generated_at: that is
             # the chapter audio's own render time, set by the stitch. Moving it
             # here hid a stale chapter once a single line rendered (#528).
-            return cursor.rowcount > 0
+            return updated
 
 def write_back_segment_audio_guarded(
     fingerprints: Dict[str, Dict[str, Any]],
@@ -818,6 +841,8 @@ def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
                             "audio_file_path": None,
                             "audio_generated_at": None,
                             "preserved": False,
+                            # A new half of an edited line keeps how its speaker was decided.
+                            "speaker_record": (row.get("speaker_basis"), row.get("needs_review") or 0),
                         })
                 if not any_kept:
                     deleted_ids.add(outcome.row_id)
@@ -1002,6 +1027,11 @@ def sync_chapter_segments(chapter_id: str, text_content: str, conn=None):
                             r["character_id"], r["speaker_profile_name"], r["audio_status"],
                             r["audio_file_path"], r["audio_generated_at"],
                         ),
+                    )
+                if any(r.get("speaker_record", ())):
+                    cursor.execute(
+                        "UPDATE chapter_segments SET speaker_basis = ?, needs_review = ? WHERE id = ?",
+                        (*r["speaker_record"], r["id"]),
                     )
                 continue
 

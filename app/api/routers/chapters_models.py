@@ -1,6 +1,6 @@
 from __future__ import annotations
 from typing import Optional, List, Literal, get_args
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 
 # The audio_status values a segment row can hold (#531). Every route that
@@ -36,6 +36,9 @@ class ScriptSpan(BaseModel):
     char_count: int
     sanitized_char_count: int
     performance_data: Optional[dict] = None
+    # How the speaker was decided, and whether the line is still unsettled (#810).
+    basis: str = ""
+    needs_review: bool = False
 
 
 class ScriptParagraph(BaseModel):
@@ -58,7 +61,26 @@ class ScriptViewResponse(BaseModel):
     render_batches: List[ScriptRenderBatch]
 
 
-class ScriptAssignment(BaseModel):
+SpeakerBasis = Literal["you", "text", "ai", "pronoun", "empty", ""]
+
+
+class _SpeakerRecord(BaseModel):
+    # Left out = Studio decides: naming or changing a speaker is a person's choice.
+    basis: Optional[SpeakerBasis] = None
+    needs_review: Optional[bool] = None
+
+    @model_validator(mode="after")
+    def _only_a_line_without_a_speaker_needs_review(self):
+        if not self.needs_review:
+            return self
+        if getattr(self, "character_id", None) or getattr(self, "speaker_profile_name", None):
+            raise ValueError("A line that needs review has no speaker.")
+        if self.basis == "you":
+            raise ValueError("A line a person decided does not need review.")
+        return self
+
+
+class ScriptAssignment(_SpeakerRecord):
     span_ids: List[str]
     character_id: Optional[str] = None
     speaker_profile_name: Optional[str] = None
@@ -67,7 +89,7 @@ class ScriptAssignment(BaseModel):
     performance_data: Optional[dict] = None
 
 
-class ScriptRangeAssignment(BaseModel):
+class ScriptRangeAssignment(_SpeakerRecord):
     start_span_id: str
     start_offset: int
     end_span_id: str

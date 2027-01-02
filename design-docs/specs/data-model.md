@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.41.0
+spec_version: 1.42.0
 status: active
 updated: 2027-01-01
 sources:
@@ -44,6 +44,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.42.0 | 2027-01-01 | **Who says each line, shared with Storyteller Stage (#810).** `speaker_basis` and `needs_review` on `chapter_segments`, additive columns that existed unread since 1.11.0, are now written and read (`app/domain/chapters/speaker_record.py`). No migration: existing rows read as an empty basis that needs no review. See Speaker record. |
 | 1.41.0 | 2027-01-01 | **`chapter_notes` table (#450).** Listening notes, one row per note: the chapter, the line (`segment_id`), the time in the chapter audio (`position_seconds`, null when none was loaded), the text, and the job that renders the line again once one was asked for. Additive: `init_db` creates it with `CREATE TABLE IF NOT EXISTS` on every boot, so a fresh database and an existing one both have it and no runner version is added (the shipped demo library stays at the versions it records). The notes payload carries `version: 1`. Deleting a chapter or a book deletes its notes. |
 | 1.40.0 | 2027-01-01 | **`lexicon` entries for a series or every book (#428).** Two additive nullable columns, `scope` (`book` \| `series` \| `global`; null reads as `book`) and `series` (the series name a series entry belongs to). `get_lexicon(project_id)` now returns what a render substitutes: the book's entries, its series' and the global ones, one per word with the most specific scope winning. `list_lexicon(project_id)` returns all of them with `active`. Every render path already reads `get_lexicon`, so precedence is decided in one place. The unused `app/domain/text/pronunciation.py` stub is removed. |
 | 1.39.0 | 2027-01-01 | **Book templates (#446).** New section: one versioned JSON file per template in the templates folder, holding chapter titles, book-wide cast and settings, never text or audio. No database change. |
@@ -233,15 +234,25 @@ Managed by `app/db/`. The DB MUST NOT auto-migrate on import — callers invoke 
 | `audio_generated_at` | REAL | Unix epoch seconds |
 | `performance_data` | TEXT (JSON) | W-PERF: sparse performance-script annotation blob, nullable; validated shape defined in `app/domain/chapters/performance_schema.py`. NULL on most rows and unread by any code path yet. |
 | `speaker_confidence` | REAL | W-PERF: 0.0–1.0 AI speaker-assignment confidence; NULL = human-assigned. Unread by any code path yet. |
-| `speaker_basis` | TEXT | W-PERF: `explicit_source` \| `inferred_from_context` \| `studio_override`, etc. Unread by any code path yet. |
+| `speaker_basis` | TEXT | How the speaker was decided: `you`, `text`, `ai`, `pronoun`, or NULL (nobody knows). The API calls it `basis`. See Speaker record. |
 | `speaker_evidence` | TEXT (JSON) | W-PERF: array of evidence quotes from AI extraction, nullable. Unread by any code path yet. |
-| `needs_review` | INTEGER | W-PERF: boolean flag, default 0. Unread by any code path yet. |
+| `needs_review` | INTEGER | 1 while a spoken line has no speaker and was sent or found as unresolved, else 0. See Speaker record. |
 | `review_reasons` | TEXT (JSON) | W-PERF: array of reason strings, nullable. Unread by any code path yet. |
 | `locked` | INTEGER | W-PERF: boolean, default 0 — human has confirmed, AI must not overwrite. Unread by any code path yet. |
 | `ai_suggested` | INTEGER | W-PERF: boolean, default 0 — row was AI-seeded, not yet confirmed. Unread by any code path yet. |
 | `start_offset` | INTEGER | #232 Task 005: Unicode code-point offset into `chapters.text_content` where this row's text begins. Populated for every row by migration version 2 (`ux_seg_start` unique per `chapter_id`); NULL only on a schema between migration 1 and 2. |
 | `end_offset` | INTEGER | #232 Task 005: Unicode code-point offset where this row's text ends (exclusive). Same population/uniqueness story as `start_offset` (`ux_seg_end`). No DB-level `end_offset > start_offset` CHECK yet — see the 1.15.0 changelog row for why. |
 | `text_hash` | TEXT | #232 Task 001/005: `segment_text_hash(text_content)` (`sha256(text_content.strip())`), the write-back fingerprint guard's (Task 003) comparison key. Never NULL from migration 1 onward. |
+
+#### Speaker record (#810)
+
+`PUT /api/chapters/{id}/script-view/assignments` takes optional `basis` (`you`, `text`, `ai`, `pronoun`, and `empty`, `""` or null for nobody knows) and `needs_review` on each assignment and range assignment; `script-view` returns both on every span (`basis` is `""` when empty). An unknown value, or `needs_review: true` with a character, a voice or `basis: "you"`, is refused (422) before anything is written.
+
+- An entry that sends neither field is a person's choice: naming or changing a speaker stores `you`, taking the speaker away stores nothing, and either clears `needs_review`. A cue edit that repeats the line's speaker keeps the record. `PUT /api/segments/{id}` and `POST /api/segments/bulk-update` follow the same rule.
+- A line with no speaker needs review when `needs_review` is sent true, or when `basis` `empty`, `pronoun` or `ai` is sent without `needs_review`. A line with a speaker, or one the audiobook does not read, never does.
+- A write that sends a basis other than `you`, or `needs_review: true`, is automatic and MUST NOT change a line whose basis is `you`: that line keeps its speaker and record. A range that touches such a line is skipped whole.
+- A change to the record alone MUST NOT drop audio. A range that only records and covers rendered text is applied to the whole rows instead of splitting them.
+- Splitting a line, by hand or by a text edit, copies the record to both halves; quotation-free words left beside a quotation that was given a speaker stop needing review. A row whose text is edited keeps its record; new text starts empty. Rows with different `needs_review` are never merged, and a merged row is `you` if either half was. Deleting a character clears the record of its lines.
 
 #### Rows and chapter text stay in step
 
