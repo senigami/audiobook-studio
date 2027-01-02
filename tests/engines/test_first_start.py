@@ -512,7 +512,7 @@ def test_first_start_waits_longer_than_five_minutes_for_the_download():
     def get(url, **_kwargs):
         return reply("GET", url, [_xtts()])
 
-    def post(url, *, json, timeout):
+    def post(url, *, json, timeout, **_kwargs):
         timeouts["verify"] = timeout
         if timeout < 20 * 60:
             raise httpx.ReadTimeout("still downloading")
@@ -536,7 +536,7 @@ def test_an_ordinary_verify_keeps_the_five_minute_limit():
 
     seen = []
 
-    def post(url, *, json, timeout):
+    def post(url, *, json, timeout, **_kwargs):
         seen.append(timeout)
         return httpx.Response(200, json={"ok": True}, request=httpx.Request("POST", url))
 

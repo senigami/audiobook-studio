@@ -1,13 +1,14 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.30.0
+spec_version: 1.31.0
 updated: 2027-01-01
 status: active
 sources:
   - app/tts_server/server.py
   - app/tts_server/plugin_loader.py
   - app/engines/watchdog.py
+  - app/engines/tts_auth.py
   - app/engines/bridge.py
   - app/engines/test_metadata.py
   - app/engines/registry.py
@@ -31,6 +32,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.31.0 | 2027-01-01 | **The TTS Server needs a token on every request (#808).** The watchdog makes one per spawn and passes it on stdin; see `security.md`, TTS Server Access Token. |
 | 1.30.0 | 2027-01-01 | **Account usage on the Engines page, and a plain "used up" failure (#806).** `GET /api/engines/{id}/usage` asks the TTS Server (`GET /engines/{id}/usage`), which asks an engine that declares the `account_usage` feature (plugin-contract 1.33.0, SDK 1.8). It answers `{engine_id, usage}`, where `usage` is the validated answer or null; 404 when the engine does not report usage; a failed lookup is 502 or 503 with the fixed message "Could not check the allowance." and nothing from the engine or the key. Studio keeps the answer for 60 seconds per engine; `?refresh=true` skips that, and saving the engine's settings or updating the plugin clears it. Nothing calls it in the background: the Engines page asks once per row that declares the feature (and is past `needs_setup`) and again on **Refresh**. The row and its open settings show one line: "2,500 of 10,000 characters used · resets 14 January"; under 10 percent left it is prefixed "Running low:" in the warning colour; with nothing left it reads "Your characters for this period are used up"; a failed lookup reads "Could not check your allowance." Engines without the feature show nothing. A render or preview that fails because the allowance is gone carries the code `quota_exceeded` (security.md 1.10.0). No route, queue code or UI names an engine. Not built: a warning before a cloud render whose text is longer than what is left (there is no confirmation step for a cloud render to put it in). |
 | 1.29.0 | 2027-01-01 | **A registry entry can say which systems it works on (#805).** Optional `platforms`: a non-empty list from `macos`, `windows`, `linux`, checked when the registry is read; without it the entry works everywhere. `GET /api/engines/registry` leaves out entries the computer running Studio cannot use. `registry_version` stays `"1.0"`; a system-specific entry must set `min_studio` to the first Studio that reads the field. See "Official registry file". Tests: `tests/engines/test_official_registry.py`. |
 | 1.28.0 | 2027-01-01 | **Logos for official registry entries (#484).** A registry entry may name a `logo`, a file Studio ships in `app/engines/registry_logos/`. A logo that fails its checks is dropped and the entry stays. New route `GET /api/engines/registry/{id}/logo`; `GET /api/engines/registry` adds `logo_url` to an entry that has one. The Engines page shows the plugin's own manifest logo first, then the registry logo, then the letter tile, always in an `img` tag. `registry_version` stays `"1.0"`: the field is optional and older Studios ignore it. See "Official registry file". Tests: `tests/engines/test_official_registry.py`, `frontend/tests/unit/pages/Engines/EngineLogoTile.test.tsx`. |
@@ -448,8 +450,8 @@ registry in force pins, and MUST NOT run while a synthesis is running.
 
 | Phase | Behaviour |
 |-------|-----------|
-| Spawn | Starts `tts_server.py` as a subprocess; waits for `READY:{port}` line on stdout |
-| Heartbeat | Polls `GET /ready` on a fixed interval; failure increments circuit-breaker counter |
+| Spawn | Starts `tts_server.py` as a subprocess with a new access token on stdin (`security.md`); waits for `READY:{port}` line on stdout |
+| Heartbeat | Polls `GET /ready` on a fixed interval, with the access token; failure increments circuit-breaker counter |
 | Restart | On failure, watchdog restarts the process after a back-off delay; circuit-breaker halts restart after a threshold |
 | First-spawn failure | The watchdog is registered before the first spawn, so a failed spawn is retried by the loop on the restart schedule and `stop_watchdog()` can still reach it |
 | Manual restart | `restart()` sets the loop's stop Event, waits for the old thread, then starts a fresh loop and server; the restart cannot be mistaken for "already running" |

@@ -1,10 +1,10 @@
 # SP9 — System Architecture Spec
 
 ```
-spec_version: 1.13.2
+spec_version: 1.14.0
 status: active
 created: 2026-06-10
-updated: 2026-12-27
+updated: 2027-01-01
 sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_file.py,
          app/engines/watchdog.py, app/engines/bridge.py,
          app/engines/bridge_remote.py, app/engines/tts_client.py,
@@ -21,6 +21,7 @@ sources: run.py, tts_server.py, app/api/web.py, app/core/boot.py, app/core/log_f
 ## Changelog
 
 | Version | Date       | Summary                                                    |
+| 1.14.0 | 2027-01-01 | **The TTS Server needs a token on every request (#808).** See `security.md` 1.12.0. |
 | 1.13.2 | 2026-12-27 | Corrections: live cap clamp, boot steps, router list, warm-worker polling. |
 | 1.13.1  | 2026-12-23 | API priority is the `api_priority_mode` setting alone; the `TTS_API_PRIORITY` env fallback was removed (#519). |
 | 1.13.0  | 2026-12-23 | **§3.1: the XTTS warm-worker pool shrinks when the Studio cap is lowered (#250).** The pool is sized by the manifest ceiling, so a cap lowered mid-render (say 3 to 1) left the extra workers, each holding a loaded model, alive until the render ended: the FIFO free-list rotated one-at-a-time jobs through every worker, so none went unused and the whole-pool idle timer (restarted after each job) never fired. The free-list is now LIFO, so one-at-a-time work reuses the same worker, and a pooled worker unused for `surplus_idle_seconds` (default 60) while another worker exists is retired when the next job finishes. The last worker still waits for the whole-pool idle timeout. The orchestrator-side live limit already gated admission without a restart; this frees the memory too. |
@@ -98,6 +99,9 @@ server is not blocked from accepting connections.
    auto-selected port.
 3. Prints `READY:{port}` to stdout when it is accepting connections.
 
+Every request must carry the access token Studio passed on stdin at start
+(`security.md`, TTS Server Access Token).
+
 The TTS Server exposes:
 
 - `GET /health` — full per-engine status payload.
@@ -107,7 +111,7 @@ The TTS Server exposes:
 
 The TTS Server MUST NOT be started manually in production; it is always
 launched by the watchdog (§5).  Direct invocation is permitted only for
-isolated development or plugin testing.
+isolated development or plugin testing, with `STUDIO_TTS_SERVER_TOKEN` set.
 
 ### 3.1 Concurrent Inference Model (W-PAR 004)
 

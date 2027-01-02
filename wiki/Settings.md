@@ -105,7 +105,7 @@ Only install plugins from sources you trust.
 
 ## Outside apps
 
-The outside TTS API (`/api/v1/tts`) lets your own scripts and apps use Studio's engines.
+The outside TTS API (`/api/v1/tts`) lets your own scripts and apps use Studio's engines. It is the way in for other apps: use it with the key from this page, so you can see what they ask for and switch them off. Studio's voice server (port 7862) answers only Studio and refuses everything else. A program running as you on this computer could still go through Studio's own pages, which ask for no key.
 
 - **Allow outside apps:** the API is off until you turn this on. Turning it on makes an access key.
 - **Access key:** hidden until you press **Show**, with **Copy key**. **Reset key** makes a new key and stops the old one working (it asks first). There's no keyless mode, and only the computer running Studio can show or change the key.

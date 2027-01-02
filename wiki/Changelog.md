@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Changed] - 2027-01-01 (voice server)
+
+- **The voice server answers only Studio.** Any program on your computer could use it without a key, paid cloud voices included. It now refuses every request except Studio's own. If you built an app that called port 7862 directly, switch it to the outside TTS API (`/api/v1/tts`) with the key from Settings, on Integrations. Studio's own pages still ask for no key on your computer, so a program running as you could still go through those.
+
 ### [Changed] - 2027-01-01 (Hugging Face sharing)
 
 - **Publishing asks first.** Before anything is uploaded, Studio shows the destination repo, whether it is public or private, and every file that would be sent, including whether a voice sample is among them. Nothing leaves your computer until you press **Publish**.

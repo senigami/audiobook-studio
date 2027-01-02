@@ -27,6 +27,7 @@ class FakeProc:
         FakeProc._next_pid += 1
         self.pid = FakeProc._next_pid
         self.returncode: int | None = None
+        self.stdin = io.StringIO()
         self.stdout = io.StringIO("READY:7862\n" if ready else "")
         self.stderr = io.StringIO("")
 

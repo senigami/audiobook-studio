@@ -10,6 +10,7 @@ Callers from Studio should go through the VoiceBridge HTTP client
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import hmac
 import logging
 import os
 import threading
@@ -36,6 +37,7 @@ from app.tts_server.health import (
     engine_status,
 )
 from app.engines.enablement import can_enable_engine
+from app.engines.tts_auth import TOKEN_HEADER
 from app.engines.engine_ids import PLUGIN_FOLDER_RE, is_built_in
 from app.tts_server.plugin_loader import LoadedPlugin, discover_plugins
 from app.tts_server.settings_store import (
@@ -140,12 +142,21 @@ app = FastAPI(
 )
 
 
+# Set by the entry point before the server listens; empty refuses everyone.
+_auth_token = ""
+
+
+def set_auth_token(token: str) -> None:
+    global _auth_token
+    _auth_token = token
+
+
 @app.middleware("http")
 async def request_origin_middleware(request: Request, call_next):
-    """Refuse cross-site writes and unexpected Host headers.
+    """Refuse cross-site writes, unexpected Host headers and callers without the token.
 
-    Studio's own client sends no Origin and a loopback Host, so it passes; a
-    browser page on another site cannot reach the plugin routes through here.
+    Studio's own client sends no Origin, a loopback Host and the start-up token.
+    No route is open, health included: nothing outside Studio reads it (#808).
     """
     host_header = request.headers.get("host", "")
     if not host_allowed(host_header) and not (
@@ -159,6 +170,9 @@ async def request_origin_middleware(request: Request, call_next):
         host_header,
     ):
         return JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
+    sent = request.headers.get(TOKEN_HEADER, "").encode("utf-8")
+    if not _auth_token or not hmac.compare_digest(sent, _auth_token.encode("utf-8")):
+        return JSONResponse(status_code=401, content={"detail": "This voice server only answers Audiobook Studio."})
     return await call_next(request)
 
 

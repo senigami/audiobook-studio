@@ -38,6 +38,7 @@ from app.engines.proc_utils import (
     clear_tts_server_runtime_marker,
     write_tts_server_runtime_marker,
 )
+from app.engines.tts_auth import issue_token
 from app.engines.tts_client import TtsClient
 
 logger = logging.getLogger(__name__)
@@ -373,7 +374,9 @@ class TtsServerWatchdog:
             "--port-range", str(_PORT_RANGE),
             "--host", self._host,
             "--plugins-dir", str(self.plugins_dir.resolve()),
+            "--token-stdin",
         ]
+        token = issue_token()
 
         logger.info("Spawning TTS Server: %s", " ".join(cmd))
         try:
@@ -381,6 +384,7 @@ class TtsServerWatchdog:
             # We must drain them in background threads IMMEDIATELY to prevent deadlocks.
             proc = subprocess.Popen(
                 cmd,
+                stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
@@ -410,6 +414,12 @@ class TtsServerWatchdog:
             except OSError:
                 pass
             raise WatchdogError("Watchdog stopped while the TTS Server was starting.")
+
+        try:
+            proc.stdin.write(f"{token}\n")
+            proc.stdin.close()
+        except OSError:
+            pass  # The server already exited; waiting for READY reports why.
 
         # Drain stdout and stderr immediately to prevent deadlocks if pipes fill up during discovery
         threading.Thread(
