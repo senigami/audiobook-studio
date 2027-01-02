@@ -1,7 +1,7 @@
 # Data Model
 
 ```
-spec_version: 1.42.4
+spec_version: 1.42.5
 status: active
 updated: 2027-01-02
 sources:
@@ -44,6 +44,7 @@ sources:
 
 | Version | Date       | Change             |
 |---------|------------|--------------------|
+| 1.42.5 | 2027-01-02 | **Cast saves (#810).** Joining painted words judges each pair of rows once. Casting Call removes the characters it made only when the save did not commit. Any route that finds the chapter lock held answers 409. |
 | 1.42.4 | 2027-01-02 | **A cast save is one transaction, and a plugin write never leaves a stale basis (#810).** `save_script_assignments` commits all of its splits, paints and joins once, under one `chapter_lock`, with one contiguity check and one `render_epoch` bump; any error rolls back every row. A plugin SDK write that changes a line's speaker clears `speaker_basis`. |
 | 1.42.3 | 2027-01-02 | **Only a real speaker choice is stored as `you` (#810); `state.json` holds unanswered interrupted jobs.** A cue edit that repeats the speaker and a plugin SDK write record nothing; an empty `character_id` is stored as NULL; later entries in one batch are judged against earlier ones; a protected automatic entry leaves `performance_data` alone. |
 | 1.42.2 | 2027-01-02 | **An unlabelled record write cannot replace a person's choice (#810).** A write that sends `needs_review` without `basis: "you"` counts as automatic, so it leaves a `you` line alone. |
@@ -259,6 +260,7 @@ Managed by `app/db/`. The DB MUST NOT auto-migrate on import — callers invoke 
 - A line with no speaker needs review when `needs_review` is sent true, or when `basis` `empty`, `pronoun` or `ai` is sent without `needs_review`. A line with a speaker, or one the audiobook does not read, never does.
 - A write that sends either field without `basis: "you"`, or sends `needs_review: true`, is automatic and MUST NOT change a line whose basis is `you`: that line keeps its speaker, record and `performance_data`. A range that touches such a line is skipped whole. Entries in one request are judged in order, each against the result of the ones before it.
 - A change to the record alone MUST NOT drop audio. A range that only records and covers rendered text is applied to the whole rows instead of splitting them, and never joins a rendered row to its neighbour.
+- A chapter whose lock row is held answers 409 ("This chapter is busy with another change. Try again in a moment.") on the script-view save, compact, Casting Call accept, segment edit and split routes; nothing is written.
 - Splitting a line, by hand or by a text edit, copies the record to both halves; quotation-free words left beside a quotation that was given a speaker stop needing review. A row whose text is edited keeps its record; new text starts empty. Rows with different `needs_review` are never merged, and a merged row is `you` if either half was. Deleting a character clears the record of its lines.
 
 #### Rows and chapter text stay in step

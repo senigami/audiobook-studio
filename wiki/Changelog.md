@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Fixed] - 2027-01-02 (second pass on the release review fixes)
+
+- **Closing Studio part way through undoing a failed engine update no longer loses the engine.**
+- **Painting words next to a blank stretch keeps the same lines apart as before,** so a later choice in the same save is not lost.
+- **Saving the cast while the chapter is busy says so** and asks you to try again.
+- **The resume question no longer comes back after you answer it,** and it keeps jobs through a failed save. Jobs for deleted chapters are left out.
+- **A failed voice list or engine setup check no longer writes the engine's error text to the log.**
+
 ### [Fixed] - 2027-01-02 (fixes from the release review)
 
 - **Jobs waiting for your Resume or Discard survive another restart,** and the question also appears when Studio is still starting.

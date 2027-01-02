@@ -1,7 +1,7 @@
 # Engines and Plugin Lifecycle
 
 ```
-spec_version: 1.34.0
+spec_version: 1.34.1
 updated: 2027-01-02
 status: active
 sources:
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.34.1 | 2027-01-02 | **A bad plugin folder is renamed away before it is deleted; a failed keyed call logs no vendor text.** Rollback and startup recovery move the new folder to a `.preview_<hex>` scratch name, put the backup in place, then delete. A linked backup is unlinked, never followed. Voice listing and `check_env` failures log the exception type, HTTP status and correlation id only. |
 | 1.34.0 | 2027-01-02 | **Safer plugin updates.** Any error after the engine is unlisted puts the old folder back, loaded and listed; a new install is marked unverified until it loads; updates honour the entry's `platforms`, requirement version specifiers and markers, and must hold the promised, newer version. |
 | 1.33.0 | 2027-01-01 | **Mac voices is in the official registry (#805).** `tts_macvoices` "Mac voices (Beta)", macOS only, `min_studio` 2.1.0, pinned to its 1.0.0 commit. `min_studio` on a shipped entry does not hide it; it keeps an older Studio that downloads the list from taking it. |
 | 1.32.0 | 2027-01-01 | **The allowance is also drawn as a bar (#806).** On the engine's row and in its settings: fill is the share used, the percentage is written beside it, and when the answer has both `period_starts_at` and a later `resets_at` a thin marker shows today's place in the period (no marker otherwise). The bar is a `meter` whose name carries the counts, reset date, period and low or used-up state; there is no bar when the plan has no limit. |
@@ -346,6 +347,7 @@ An `.update_backup_<folder>` directory left by an interrupted update is resolved
 plugins load (and again in the same sweep): when the plugin folder has no `manifest.json`, or
 still carries the `.studio_unverified` marker (it never loaded), the backup is renamed back;
 otherwise the backup is deleted. A backup without a `manifest.json` is never swapped in.
+A backup that is a symlink is unlinked, and what it points at is left alone.
 
 ### Official registry file
 
@@ -437,7 +439,9 @@ shuts the old engine down, renames its folder to `.update_backup_<folder>`, rena
 staged checkout into place and loads it. The staged folder carries `.studio_unverified`,
 removed once it has loaded, and the backup is deleted only after that. If the new version does not
 load, or anything else fails after the engine was unlisted, the new
-folder is removed, the backup is renamed back and the old version is loaded again
+folder is renamed to a `.preview_<hex>` scratch name, the backup is renamed back, the scratch folder is
+deleted and the old version is loaded again (startup recovery uses the same order, so a process killed at
+any step leaves a folder the next start can load; that name is never loaded and is swept at startup)
 (500, "The update failed, so the version you had was put back."). If the backup
 cannot be renamed back or loaded, the engine's place in the list is still released and
 the answer is 500, "The update failed and the version you had could not be put back.

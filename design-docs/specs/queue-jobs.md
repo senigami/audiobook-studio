@@ -1,7 +1,7 @@
 # SP4 — Queue & Job Lifecycle Spec
 
 ```
-spec_version: 1.49.0
+spec_version: 1.49.1
 status: active
 updated: 2027-01-02
 created: 2026-06-10
@@ -91,6 +91,7 @@ sources: app/db/lock_order.py, app/db/models.py, app/db/job_kind.py, app/db/stat
 | 1.13.2  | 2026-08-26 | **Two live bugs (owner-reported, live screenshot): a chapter's progress card showing the raw per-sentence segment count instead of the real render-batch count, and chapters admitted out of submission order (a later-queued "Part 19" chapter started rendering before an earlier-queued "Part 9" chapter, right after "Part 8" finished).** Root cause 1: `ChapterSynthesisTask._publish_progress` (the W-PAR parallel chapter-fanout path — `is_chapter_fanout=True`, which bypasses `orchestrator_helpers.py`'s generic `_dispatch_segment` entirely) never passed `render_group_count`/`completed_render_groups` to `ProgressService.publish`, even though it already computed both (`total`/`completed`, the same numbers `progress` derives from) — so the frontend's real-batch-count display (`progress-presentation.md`, shipped in this same file's 1.13.1-era `SegmentRenderMonitor` fix, #231) fell back to the raw `segments.length` for every chapter dispatched through this path. Fixed: `_publish_progress` now passes `render_group_count=total, completed_render_groups=completed`. Root cause 2: `EngineClassSemaphore.try_acquire` (§7.2) had no concept of arrival order — every waiting task polled it independently roughly once per second, and whichever poll happened to land right after a slot freed won, regardless of which task had been queued (and polling) longest. With several chapters sharing one `CHAPTER_ADMISSION_ENGINE_CLASS` pool (§ResourceClaim.chapter_admission), this let a later-queued chapter jump ahead of earlier-queued ones still waiting. Fixed: §7.2 now enforces FIFO waiter fairness at the semaphore level (see §7.2 for the mechanism and its explicit non-goal: it does not implement §6's priority-bucket ordering — see the new drift note under §6). Also discovered and recorded, not fixed here: `choose_next_task`/`_task_sort_key` (§6) are dead code — never called from the live admission path — so §6's priority-bucket behavior is currently aspirational for real dispatch. Regression tests: `tests/orchestration/test_chapter_render_group_counts_published.py`, `tests/orchestration/test_engine_semaphore_fifo_fairness.py` (both R1 revert-checked — red on pre-fix code, green after). |
 | Version | Date       | Summary                         |
 |---------|------------|---------------------------------|
+| 1.49.1 | 2027-01-02 | **Held jobs (§5.3a).** A failed write of the record keeps the earlier held jobs; a held job whose chapter was deleted is dropped with a log line. The prompt ignores a list that arrives after an answer and backs off from 2 to 30 seconds while the request fails. |
 | 1.46.1 | 2026-12-29 | **Queueing a line keeps a chapter's error.** `POST /api/segments/generate` no longer moves an errored chapter to unprocessed; a finished line job does, once no line is failed. |
 | 1.46.0 | 2026-12-29 | **A line retry lifts a chapter error.** A finished line job sets an `error`/`failed` chapter back to `unprocessed` only when no line in it is failed; it never marks it rendered. Queueing before the engine server has reported its engines answers 503 "Engines are still starting. Try again in a moment." |
 | 1.27.0  | 2026-12-22 | **A forced update never lifts a terminal job back out of its terminal state except through a reset (#249 hardening).** In-dispatch telemetry is published with `force`, and `force_broadcast` bypassed every terminal guard, so one late forced `running` frame moved a finished job, its `processing_queue` row and its `chapters.audio_status` back to running until a restart re-ran the job. A known source: a registry-handler render writes `done` while its log listener, which accepts every line without a task id, is still registered. Now `should_drop_terminal_update` drops a forced update whose status is neither terminal nor a reset (`queued`/`preparing`), and the ProgressService emit gate applies the same rule to forced frames (treating the task's own `completed` frame as terminal). Forced status-less and terminal-to-terminal updates still apply. I14/I15 amended. The cause of the owner's #249 observation is not confirmed: chapter fan-out renders register no parent listener. |
@@ -815,8 +816,12 @@ last step of §5.3. Off, `run_startup_recovery` calls `recover()` as above. On, 
   setting turned off in between, the held jobs are recovered with the rest and the record is cleared.
   `STUDIO_RECOVER_ON_STARTUP=0` neither reads nor writes it. A record that cannot be read is logged and
   ignored; it never stops startup.
+- A failed write of the record never shortens it: the merged list is still held, and `hold_recovery` merges the
+  stored jobs back in before it writes. A held job whose chapter no longer exists is logged, dropped and
+  removed from the record; it is never offered.
 
-The frontend asks on load and on reconnect, and every 2 seconds while `ready` is false. It shows
+The frontend asks on load and on reconnect, and every 2 seconds while `ready` is false. A request that fails
+is retried after 2 seconds, doubling to at most 30. A list that arrives after Resume or Discard is ignored. It shows
 `InterruptedJobsPrompt` (a modal dialog mounted in `App.tsx`) when the list is not
 empty: each job's title, kind and recorded progress, with **Discard** and **Resume**. Escape does not
 close it. The setting is the **Ask before resuming jobs** row in Settings, General.
