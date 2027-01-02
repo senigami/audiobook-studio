@@ -395,18 +395,14 @@ def _is_untouched(env) -> None:
 
 
 @pytest.mark.parametrize("step", [
-    "remove-stale-backup", "mark", "move-old-aside", "move-new-in", "load", "unmark",
+    "mark", "move-old-aside", "move-new-in", "load", "unmark",
 ])
 def test_an_error_at_any_step_leaves_the_old_version_loaded_and_listed(installed, monkeypatch, step):
-    import shutil
-
     from app.tts_server import plugin_staging
 
     env = installed
     env.release("1.1.0")
     backup = env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"
-    if step == "remove-stale-backup":
-        backup.mkdir()
     fired = []
 
     def fail_once(owner, name, matches):
@@ -420,9 +416,7 @@ def test_an_error_at_any_step_leaves_the_old_version_loaded_and_listed(installed
 
         monkeypatch.setattr(owner, name, faked)
 
-    if step == "remove-stale-backup":
-        fail_once(shutil, "rmtree", lambda path, *_: Path(path) == backup)
-    elif step == "mark":
+    if step == "mark":
         fail_once(Path, "write_text", lambda self, *_: self.name == ".studio_unverified")
     elif step == "move-old-aside":
         fail_once(Path, "rename", lambda self, target: Path(target) == backup)
@@ -438,8 +432,6 @@ def test_an_error_at_any_step_leaves_the_old_version_loaded_and_listed(installed
     assert fired == [step]
     assert failed.status_code == 500
     assert failed.json()["message"] == "The update failed, so the version you had was put back."
-    if step == "remove-stale-backup":
-        shutil.rmtree(backup)
     _is_untouched(env)
 
 
@@ -626,3 +618,97 @@ def test_a_linked_backup_is_unlinked_and_never_deleted_through(installed):
 
     assert not backup.is_symlink()
     assert (elsewhere / "precious.txt").read_text(encoding="utf-8") == "keep"
+
+
+def _refuse_read_only(monkeypatch, refuses=None):
+    """Make unlink and rmdir refuse a read-only entry, as Windows does."""
+    import os
+    import stat
+
+    for name in ("unlink", "rmdir"):
+        def faked(path, *, dir_fd=None, _real=getattr(os, name)):
+            mode = os.stat(path, dir_fd=dir_fd, follow_symlinks=False).st_mode
+            if not mode & stat.S_IWRITE or (refuses and refuses(path)):
+                raise PermissionError(13, "Access is denied", str(path))
+            _real(path, dir_fd=dir_fd)
+
+        monkeypatch.setattr(os, name, faked)
+
+
+def _add_read_only_file(folder: Path, name: str = "object") -> None:
+    (folder / "objects").mkdir(exist_ok=True)
+    (folder / "objects" / name).write_text("x", encoding="utf-8")
+    (folder / "objects" / name).chmod(0o444)
+
+
+def test_read_only_files_do_not_stop_an_update_or_an_uninstall(installed, monkeypatch):
+    env = installed
+    env.release("1.1.0")
+    _add_read_only_file(env.folder)
+    _refuse_read_only(monkeypatch)
+
+    assert env.studio.post("/api/engines/updfix/update").status_code == 200
+    assert _no_scratch_left(env)
+
+    _add_read_only_file(env.folder)
+    assert env.server.delete("/engines/updfix").status_code == 200
+    assert not env.folder.exists()
+
+
+def test_startup_deletes_leftovers_that_hold_read_only_files(installed, monkeypatch):
+    from app.tts_server import plugin_staging
+
+    env = installed
+    for name in (".preview_left", f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"):
+        (env.plugins / name).mkdir()
+        _add_read_only_file(env.plugins / name)
+    _refuse_read_only(monkeypatch)
+
+    plugin_staging.sweep_orphaned_staging_dirs(env.plugins)
+
+    assert _no_scratch_left(env)
+
+
+def test_a_backup_that_cannot_be_deleted_does_not_stop_later_updates(installed, monkeypatch):
+    from app.tts_server import plugin_staging
+
+    env = installed
+    env.release("1.1.0")
+    backup = env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"
+    backup.mkdir()
+    (backup / "locked").write_text("x", encoding="utf-8")
+    _refuse_read_only(monkeypatch, refuses=lambda path: Path(path).name == "locked")
+
+    assert env.studio.post("/api/engines/updfix/update").status_code == 200
+
+    assert not backup.exists()
+    assert [p.name.startswith(".preview_") for p in env.plugins.glob(".*")] == [True]
+
+
+def test_deleting_a_folder_never_changes_permissions_outside_it(tmp_path, monkeypatch):
+    import os
+    import stat
+
+    from app.tts_server import plugin_staging
+
+    outside = tmp_path / "outside"
+    outside.write_text("keep", encoding="utf-8")
+    outside.chmod(0o444)
+    doomed = tmp_path / "doomed"
+    doomed.mkdir()
+    (doomed / "link").symlink_to(outside)
+    real_unlink = os.unlink
+    refused = []
+
+    def refuse_the_link_once(path, *, dir_fd=None):
+        if not refused:
+            refused.append(path)
+            raise PermissionError(13, "Access is denied", str(path))
+        real_unlink(path, dir_fd=dir_fd)
+
+    monkeypatch.setattr(os, "unlink", refuse_the_link_once)
+
+    plugin_staging.delete_tree(doomed)
+
+    assert refused and not doomed.exists()
+    assert stat.S_IMODE(outside.stat().st_mode) == 0o444

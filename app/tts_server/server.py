@@ -699,10 +699,10 @@ def delete_engine(engine_id: str, delete_data: bool = False) -> dict[str, Any]:
             logger.warning("Shutdown failed during deletion for %s: %s", engine_id, exc)
 
     # 2. Delete the directory.
-    import shutil
+    from app.tts_server.plugin_staging import delete_tree  # noqa: PLC0415
     try:
         if plugin.plugin_dir.exists():
-            shutil.rmtree(plugin.plugin_dir)
+            delete_tree(plugin.plugin_dir)
             logger.info("Deleted plugin directory: %s", plugin.plugin_dir)
     except OSError as exc:
         logger.error("Failed to delete plugin directory %s: %s", plugin.plugin_dir, exc)
