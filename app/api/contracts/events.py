@@ -394,7 +394,7 @@ def build_queue_item_status_event(
     indeterminate: bool | None = None,
     loading_elapsed_seconds: float | None = None,
     active_segments_map: dict | None = None,
-    updated_at: float | None = None,
+    eta_updated_at: float | None = None,
 ) -> dict:
     """Build a queue.items status envelope.
 
@@ -402,7 +402,7 @@ def build_queue_item_status_event(
     A frame always carries a kind: when the producer has none, the legacy kind
     value in ``engine`` is read back through ``resolve_job_kind``.
 
-    ``updated_at`` (#807) is when ``eta_seconds`` was made; it is sent only
+    ``eta_updated_at`` (#807) is when ``eta_seconds`` was made; it is sent only
     beside an estimate.
     """
     from app.db.job_kind import resolve_job_kind  # noqa: PLC0415
@@ -437,8 +437,8 @@ def build_queue_item_status_event(
         "producedChars": produced_chars,
         "producedSegmentCount": produced_segment_count,
     }
-    if eta_seconds is not None and updated_at is not None:
-        payload["updatedAt"] = updated_at
+    if eta_seconds is not None and eta_updated_at is not None:
+        payload["etaUpdatedAt"] = eta_updated_at
     if indeterminate is not None:
         payload["indeterminate"] = bool(indeterminate)
     if loading_elapsed_seconds is not None:

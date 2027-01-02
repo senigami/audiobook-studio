@@ -30,7 +30,9 @@ def test_queue_frame_dates_its_estimate_and_only_its_estimate():
 
     queue = [f["payload"] for f in frames if f.get("eventKind") == "queue_item_status"]
     assert queue[-1]["etaSeconds"] is not None
-    assert started < queue[-1]["updatedAt"] <= time.time()
+    assert started < queue[-1]["etaUpdatedAt"] <= time.time()
     assert queue[0]["etaSeconds"] is None
-    assert "updatedAt" not in queue[0]
+    assert "etaUpdatedAt" not in queue[0]
+    # `updatedAt` would be read as the row's update time by the client.
+    assert "updatedAt" not in queue[-1]
     clear_all_jobs()

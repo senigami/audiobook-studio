@@ -1,5 +1,5 @@
 /**
- * #807: `updatedAt` on a queue.items frame dates the estimate, so a late first
+ * #807: `etaUpdatedAt` on a queue.items frame dates the estimate, so a late first
  * estimate is not counted from the job's old update time.
  */
 import { act, render } from '@testing-library/react';
@@ -40,7 +40,7 @@ describe('the time of a queue frame estimate (#807)', () => {
     it('is not read as a newer run, so progress still cannot go back', () => {
         const start = Date.now() / 1000;
         const running: any = { id: 'j', status: 'running', progress: 0.5, started_at: start, updated_at: start };
-        const updates = queueFrame(start + 30, { status: 'running', progress: 0.25, etaSeconds: 9, startedAt: start, updatedAt: start + 30 });
+        const updates = queueFrame(start + 30, { status: 'running', progress: 0.25, etaSeconds: 9, startedAt: start, etaUpdatedAt: start + 30 });
 
         expect(updates.eta_updated_at).toBe(start + 30);
         expect(updates.updated_at).toBeUndefined();
@@ -72,7 +72,7 @@ describe('the time of a queue frame estimate (#807)', () => {
         for (const [time, progress, eta] of TRACE) {
             advanceTo(time);
             const now = Date.now() / 1000;
-            jobs = applyJobUpdated(jobs, 'j', queueFrame(now, { status: 'running', progress, etaSeconds: eta, startedAt: start, updatedAt: now }))!;
+            jobs = applyJobUpdated(jobs, 'j', queueFrame(now, { status: 'running', progress, etaSeconds: eta, startedAt: start, etaUpdatedAt: now }))!;
             view.rerender(row({ ...job, status: 'running', progress, eta_seconds: eta }));
         }
         advanceTo(29);
