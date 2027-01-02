@@ -122,7 +122,7 @@ describe('Casting Call', () => {
     );
     expect(within(likely).getByRole('button', { name: 'Marcus' })).toHaveFocus();
     pick('Other…');
-    expect(within(choices()).getByRole('button', { name: 'Captain Hale' })).toBeInTheDocument();
+    expect(await within(choices()).findByRole('button', { name: 'Captain Hale' })).toBeInTheDocument();
   });
 
   it('counts an unsure line once a speaker is chosen for it', async () => {
