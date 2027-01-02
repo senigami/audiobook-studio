@@ -389,6 +389,20 @@ npm -C frontend run lint -- --ext .tsx,.ts
 npm -C frontend run build
 ```
 
+## Sponsors
+
+Audiobook Studio is free and open source. Companies that want to help pay for its upkeep can sponsor it through [GitHub Sponsors](https://github.com/sponsors/senigami).
+
+| Level | Each month | What you get |
+| --- | --- | --- |
+| Supporter | $25 | Your company's name in this README |
+| Backer | $100 | A small logo in this README |
+| Sponsor | $500 | A large logo in this README and on the website |
+
+Sponsors get a thank-you and a place to be seen. They get no say over the app, its roadmap or which voice engines it lists.
+
+No company sponsors Audiobook Studio yet. [Be the first.](https://github.com/sponsors/senigami)
+
 ## Credits
 
 Audiobook Studio is made by Steven L. Dunn and published by [Bright Oddity Press](https://brightodditypress.com/audiobook-studio/).
