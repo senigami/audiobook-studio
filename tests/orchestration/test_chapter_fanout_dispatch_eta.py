@@ -395,7 +395,7 @@ def test_chapter_eta_decays_as_groups_complete_instead_of_staying_frozen(tmp_pat
     )
 
 
-def test_cold_engine_with_no_load_time_on_record_gets_no_countdown_until_a_line_finishes(tmp_path):
+def test_cold_engine_with_no_load_time_on_record_reports_progress_with_no_countdown(tmp_path):
     """Regression (#770): a cold engine with render speed on record but no model
     load time got the synthesis-only dispatch ETA. The countdown ran out during
     the load, so the row read 100% with no finished lines.
@@ -407,20 +407,13 @@ def test_cold_engine_with_no_load_time_on_record_gets_no_countdown_until_a_line_
     assert result.status == "completed", f"expected completed, got {result}"
 
     payloads = [f.get("payload") or {} for f in _parent_frames(orc, task_id)]
-    before_first_line = [
-        p for p in payloads
-        if p.get("status") in ("preparing", "running") and not p.get("progress")
-    ]
-    assert before_first_line, f"expected parent frames before the first finished line; got {payloads}"
-    counting_down_early = [p for p in before_first_line if (p.get("etaSeconds") or 0) > 0]
-    assert counting_down_early == [], (
-        f"no countdown may start while the model load time is unknown; got {counting_down_early}"
+    in_flight = [p for p in payloads if p.get("status") in ("preparing", "running")]
+    assert in_flight, f"expected parent frames while the chapter rendered; got {payloads}"
+    counting_down = [p for p in in_flight if (p.get("etaSeconds") or 0) > 0]
+    assert counting_down == [], (
+        f"no countdown may run when the model load time is unknown; got {counting_down}"
     )
-    after_first_line = [
-        p for p in payloads
-        if p.get("status") == "running" and 0 < (p.get("progress") or 0) < 1 and (p.get("etaSeconds") or 0) > 0
-    ]
-    assert after_first_line, (
-        "the countdown from the speed on record must appear once a line has finished; "
-        f"got {[(p.get('status'), p.get('progress'), p.get('etaSeconds')) for p in payloads]}"
+    assert any(0 < (p.get("progress") or 0) < 1 for p in in_flight), (
+        "finished lines must still move the parent's progress; "
+        f"got {[(p.get('status'), p.get('progress')) for p in in_flight]}"
     )

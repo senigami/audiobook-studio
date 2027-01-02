@@ -435,9 +435,9 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             # value for the whole render.
             if hasattr(task, "_dispatch_eta_seconds"):
                 task._dispatch_eta_seconds = dispatch_eta_seconds
-            if load_time_unknown and hasattr(task, "_hold_eta_until_first_group"):
-                # #770: a countdown started now would run out during the load.
-                task._hold_eta_until_first_group = True
+            if load_time_unknown and hasattr(task, "_withhold_eta"):
+                # A countdown started now would run out during the load.
+                task._withhold_eta = True
                 return
             self._publish(
                 context=context,
@@ -509,9 +509,8 @@ class OrchestratorHelpersMixin(OrchestratorEtaMixin, OrchestratorPublishMixin):
             task._dispatch_eta_seconds = dispatch_eta_seconds
         if hasattr(task, "_dispatch_eta_seconds_per_char"):
             task._dispatch_eta_seconds_per_char = seconds_per_char
-        if load_time_unknown and hasattr(task, "_hold_eta_until_first_group"):
-            # #770: as for a single engine, no countdown through a load of unknown length.
-            task._hold_eta_until_first_group = True
+        if load_time_unknown and hasattr(task, "_withhold_eta"):
+            task._withhold_eta = True
             return
         self._publish(
             context=context,
