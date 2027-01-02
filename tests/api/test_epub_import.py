@@ -334,3 +334,48 @@ def test_a_chunked_upload_with_no_declared_length_is_refused_by_the_route(client
 
     assert "content-length" not in {k.lower() for k in response.request.headers}
     assert response.status_code == 413
+
+
+UNUSABLE_HREFS = ["../../secret.xhtml", "/abs.xhtml", "file:///etc/passwd", "https://example.invalid/x.png", "http://[bad"]
+
+
+@pytest.mark.parametrize("href", UNUSABLE_HREFS)
+def test_an_unusable_link_the_book_does_not_read_is_skipped(href):
+    package = opf({"one.xhtml": ""}, nav="nav.xhtml").replace(
+        "</manifest>", f'<item id="extra" href="{href}" media-type="image/png"/></manifest>')
+    files = {
+        "OEBPS/content.opf": package,
+        "OEBPS/one.xhtml": xhtml("<p>The text.</p>"),
+        "OEBPS/nav.xhtml": nav_doc([("Gone", href), ("One", "one.xhtml")]),
+        "secret.xhtml": xhtml("<p>secret</p>"),
+    }
+
+    book = epub_to_chapters(make_epub(files))
+
+    assert [(c.title, c.text) for c in book.chapters] == [("One", "The text.")]
+
+
+def test_a_chapter_list_the_archive_does_not_hold_is_skipped():
+    files = {
+        "OEBPS/content.opf": opf({"one.xhtml": ""}, nav="missing-nav.xhtml", ncx="missing.ncx"),
+        "OEBPS/one.xhtml": xhtml("<h1>One</h1><p>The text.</p>"),
+    }
+
+    assert [c.title for c in epub_to_chapters(make_epub(files)).chapters] == ["One"]
+
+
+def _with_aside(main: str) -> bytes:
+    package = opf({"one.xhtml": "", "ad.xhtml": ""}).replace('<itemref idref="i1"/>', '<itemref idref="i1" linear="no"/>')
+    return make_epub({
+        "OEBPS/content.opf": package,
+        "OEBPS/one.xhtml": xhtml(main),
+        "OEBPS/ad.xhtml": xhtml("<p>Buy more books.</p>"),
+    })
+
+
+def test_items_outside_the_reading_order_are_left_out():
+    assert [c.text for c in epub_to_chapters(_with_aside("<p>The story.</p>")).chapters] == ["The story."]
+
+
+def test_items_outside_the_reading_order_are_read_when_nothing_else_has_text():
+    assert [c.text for c in epub_to_chapters(_with_aside("")).chapters] == ["Buy more books."]

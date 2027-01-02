@@ -127,6 +127,14 @@ def _resolve(base_file: str, href: str) -> tuple[str, str]:
     return joined, unquote(fragment)
 
 
+def _usable(base_file: str, href: str) -> tuple[str, str] | None:
+    """``_resolve``, or None for a link that can't name a member of this archive."""
+    try:
+        return _resolve(base_file, href)
+    except (UnreadableManuscriptError, ValueError):
+        return None
+
+
 _DOCTYPE_WITH_SUBSET = re.compile(rb"<!DOCTYPE[^>]*\[")
 
 
@@ -156,42 +164,68 @@ def _read_book(archive: _Archive) -> EpubBook:
     package = _parse_xml(archive.read(opf_path, MAX_EPUB_XML_BYTES))
 
     manifest: dict[str, tuple[str, str, str]] = {}
+    unusable: set[str] = set()
     for item in package.iter(f"{_OPF_NS}item"):
         item_id, href = item.get("id"), item.get("href")
         if not item_id or not href:
             continue
-        path, _ = _resolve(opf_path, href)
-        manifest[item_id] = (path, item.get("media-type") or "", item.get("properties") or "")
+        target = _usable(opf_path, href)
+        if target is None:
+            unusable.add(item_id)
+            continue
+        manifest[item_id] = (target[0], item.get("media-type") or "", item.get("properties") or "")
 
     spine_element = package.find(f"{_OPF_NS}spine")
     spine: list[str] = []
+    linear: set[str] = set()
     for itemref in (spine_element if spine_element is not None else []):
-        entry = manifest.get(itemref.get("idref") or "")
-        if entry and entry[1] in _XHTML_TYPES and entry[0] not in spine:
-            spine.append(entry[0])
+        idref = itemref.get("idref") or ""
+        # Part of the book itself, so a link that can't be followed refuses the file.
+        if idref in unusable:
+            raise UnreadableManuscriptError(_READ_FAILED)
+        entry = manifest.get(idref)
+        if entry and entry[1] in _XHTML_TYPES:
+            if entry[0] not in spine:
+                spine.append(entry[0])
+            if itemref.get("linear") != "no":
+                linear.add(entry[0])
     if not spine:
         raise UnreadableManuscriptError(_NO_TEXT)
 
-    nav_path = next((path for path, _type, props in manifest.values() if "nav" in props.split()), None)
+    # A chapter list the archive doesn't hold is as unusable as a bad link to one.
+    nav_path = next(
+        (path for path, _type, props in manifest.values() if "nav" in props.split() and archive.has(path)), None)
     ncx_id = spine_element.get("toc") if spine_element is not None else None
     ncx_path = manifest[ncx_id][0] if ncx_id in manifest else next(
         (path for path, media_type, _props in manifest.values() if media_type == "application/x-dtbncx+xml"), None)
+    if ncx_path and not archive.has(ncx_path):
+        ncx_path = None
 
     entries: list[tuple[str, str, str]] = []
     if nav_path:
         entries = _nav_entries(archive, nav_path)
     if not entries and ncx_path:
         entries = _ncx_entries(archive, ncx_path)
+
+    def parse(paths: list[str]) -> dict[str, _Document]:
+        return {
+            path: _parse_document(archive.read(path, MAX_EPUB_DOCUMENT_BYTES, counts_as_text=True))
+            for path in paths
+        }
+
+    # Items marked linear="no" (notes, ads) are read only when nothing else has text.
+    reading = [path for path in spine if path in linear]
+    documents = parse(reading)
+    if not any(document.text() for document in documents.values()):
+        documents.update(parse([path for path in spine if path not in documents]))
+        reading = spine
+    spine = reading
+
     in_spine = set(spine)
     entries = [entry for entry in entries if entry[1] in in_spine]
-    # Checked before any text is read or cut, so a hostile list costs nothing.
+    # Checked before any text is cut, so a hostile list costs nothing.
     if len(entries) > MAX_EPUB_CHAPTERS:
         raise UnreadableManuscriptError(_TOO_LARGE)
-
-    documents = {
-        path: _parse_document(archive.read(path, MAX_EPUB_DOCUMENT_BYTES, counts_as_text=True))
-        for path in spine
-    }
     title_element = package.find(f".//{_DC_NS}title")
     book_title = " ".join((title_element.text or "").split()) if title_element is not None else ""
 
@@ -380,8 +414,9 @@ def _resolved_entries(base_file: str, links: list[tuple[str, str]]) -> list[tupl
     for label, href in links:
         if "://" in href or href.lower().startswith(("mailto:", "data:", "javascript:")):
             continue
-        path, fragment = _resolve(base_file, href)
-        entries.append((label, path, fragment))
+        target = _usable(base_file, href)
+        if target is not None:
+            entries.append((label, *target))
     return entries
 
 
