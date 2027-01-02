@@ -1,7 +1,7 @@
 # Voice Bundle & Voice Directory Contract
 
 ```
-spec_version: 1.19.0
+spec_version: 1.20.0
 status: active
 sources:
   - app/domain/voices/manifest.py
@@ -20,6 +20,7 @@ sources:
 
 ## Changelog
 
+| 1.20.0  | 2027-01-01 | §11.3: the stock voice picker gets a language menu and language headings, driven only by the voices' `language` label (#805). |
 | 1.19.0 | 2027-01-01 | **Hub consent, provenance and search limits (#115).** New §6.6: publishing is preview then confirm, `POST /upload` requires `consent: true`, search returns `{version, results, has_more}` capped at 50 with the author taken from the repo id, and import downloads the revision it records. §8.1: optional `provenance.hub` (version 1). |
 | 1.18.0 | 2026-12-30 | New §6.5 "Hugging Face repo layout". §11.2: the icon prompt's home is `iconPrompt.ts`. Removed pointers to the deleted planning folder. |
 | 1.17.0 | 2026-12-29 | **Voices made in Studio export (#713).** §6.1/§6.3/§6.4: export works out `spec`, `spec_version`, `image` and `samples` when the stored `voice.json` lacks them, names the missing tags in its error, and carries `icon.png`. Import accepts `icon.png` and gives the copy a new `id` when the id is taken. |
@@ -410,6 +411,15 @@ never on its id:
   is a valid id that no list shows. A failed list shows the server's plain message, and
   the paste field keeps working.
 - **Otherwise** (cloud engine or `voice_asset_id` capability): the plain id box, unchanged.
+
+When any voice states `labels.language` (a BCP-47 tag; `_` is read as `-`), the picker adds
+a native **Language** menu of plain names (`Intl.DisplayNames`, "English (United Kingdom)")
+with **All languages**, groups the rows under language headings (voices that state none under
+"Language not stated") and shows the name in place of the tag in each row. It starts on the
+saved voice's language, else the browser's when the list has it, else all languages. Search
+works within the choice. With no `language` label on any voice there is no menu or heading.
+Accent and other labels never count as a language. The listbox has one tab stop; Up, Down,
+Home and End move between voices, Enter or Space chooses.
 
 Either way the value saves as the variant's `voice_asset_id` and reaches synthesis through
 the usual synthesis-settings path.

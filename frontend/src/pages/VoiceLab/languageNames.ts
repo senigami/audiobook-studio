@@ -10,19 +10,24 @@ const COMMON_LANGUAGE_TAGS = [
     'tr-TR', 'ru-RU', 'nl-NL', 'cs-CZ', 'ar', 'zh-CN', 'ja-JP', 'ko-KR', 'hi-IN', 'hu-HU',
 ];
 
-let displayNames: Intl.DisplayNames | null | undefined;
+const displayNames = new Map<string, Intl.DisplayNames | null>();
 
-/** "en-US" -> "English (United States)"; an unknown tag comes back as typed. */
-export function languageName(tag: string): string {
-    if (displayNames === undefined) {
+/**
+ * "en-US" -> "American English", or "English (United States)" with `standard`;
+ * an unknown tag comes back as typed.
+ */
+export function languageName(tag: string, languageDisplay: 'dialect' | 'standard' = 'dialect'): string {
+    let names = displayNames.get(languageDisplay);
+    if (names === undefined) {
         try {
-            displayNames = new Intl.DisplayNames(['en'], { type: 'language' });
+            names = new Intl.DisplayNames(['en'], { type: 'language', languageDisplay });
         } catch {
-            displayNames = null;
+            names = null;
         }
+        displayNames.set(languageDisplay, names);
     }
     try {
-        return displayNames?.of(tag) ?? tag;
+        return names?.of(tag) ?? tag;
     } catch {
         return tag;
     }

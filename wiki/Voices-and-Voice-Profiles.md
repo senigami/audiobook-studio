@@ -24,7 +24,7 @@ The **Discover** tab searches Hugging Face for shared voices (see [Sharing on Hu
 1. Click **New voice**, name it, and pick an engine.
 2. Give it something to sound like:
    - **XTTS:** add clean samples (the in-app guide suggests 10 to 15 clips), or record takes in the app with the on-screen cue cards. The [[Recording Guide]] has tips and practice lines.
-   - **An engine with a voice list (ElevenLabs):** pick one of the engine's ready-made voices from a searchable list, with a play button on each. You can also paste a voice id.
+   - **An engine with a voice list (ElevenLabs):** pick one of the engine's ready-made voices from a searchable list, with a play button on each. When the engine says what language each voice speaks, a **Language** menu appears and the voices are grouped by language. You can also paste a voice id.
    - **Voxtral:** use reference audio or a saved voice id.
 3. **Build** the voice (XTTS turns the samples into a speaker profile), then **Test** it on a passage to hear the result.
 4. Add more variants for other moods or styles.

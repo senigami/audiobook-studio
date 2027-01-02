@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Added] - 2027-01-01 (voice languages)
+
+- **Pick voices by language.** When an engine says what language each voice speaks, the voice list has a **Language** menu with plain names such as "English (United Kingdom)" and an **All languages** choice, and groups the voices under language headings. It starts on your browser's language when the list has it.
+
 ### [Added] - 2027-01-01 (allowance bar)
 
 - **The allowance is drawn as a bar.** The bar fills with the share used, with the percentage beside it. When the service says how long its period is, a thin mark shows where today falls between the start and the reset. ElevenLabs needs the next update of its plugin, which needs Studio 2.1.0.
