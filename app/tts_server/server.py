@@ -49,6 +49,7 @@ from app.tts_server.settings_store import (
 )
 from app.tts_server.verification import verify_plugin
 from app.tts_server.stock_voices import StockVoicesNotOffered, list_stock_voices
+from app.tts_server.vendor_errors import log_vendor_failure
 from app.tts_server import account_usage, plugin_staging
 
 logger = logging.getLogger(__name__)
@@ -381,16 +382,15 @@ def get_engine_voices(engine_id: str) -> dict[str, Any]:
     """List the engine's own voices (engines declaring the ``stock_voices`` feature).
 
     A plain ``def`` so FastAPI runs the engine's network call in its threadpool.
-    The engine's error text is logged, never returned (Status Payload Rule).
+    The engine's error text is neither returned nor logged: it may hold the key.
     """
     plugin = _plugin_by_id(engine_id)
     try:
         voices = list_stock_voices(plugin, load_settings(plugin.plugin_dir))
     except StockVoicesNotOffered:
         raise HTTPException(status_code=404, detail="This engine does not offer stock voices.") from None
-    except Exception:
-        correlation_id = uuid.uuid4().hex[:12]
-        logger.error("Listing voices failed for engine %s [correlation_id=%s]", engine_id, correlation_id, exc_info=True)
+    except Exception as exc:
+        correlation_id = log_vendor_failure(logger, "Listing voices", engine_id, exc)
         raise HTTPException(
             status_code=502,
             detail={
@@ -637,7 +637,8 @@ def install_dependencies(engine_id: str) -> dict[str, Any]:
                     else:
                         plugin.setup_message = str(msg or "Setup required.")
                 except Exception as exc:
-                    plugin.setup_message = f"check_env() crashed: {exc}"
+                    log_vendor_failure(logger, "check_env()", engine_id, exc)
+                    plugin.setup_message = "check_env() crashed (see server logs)."
             elif plugin.load_error:
                 # Attempt to reload the plugin entirely.
                 from app.tts_server.plugin_loader import _load_plugin  # noqa: PLC0415

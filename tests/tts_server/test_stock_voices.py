@@ -126,3 +126,32 @@ def test_the_loader_checks_the_list_voices_signature():
     _validate_engine_signatures(_Good, "Good", "tts_good")
     with pytest.raises(PluginLoadError, match="list_voices"):
         _validate_engine_signatures(_Bad, "Bad", "tts_bad")
+
+
+def test_a_failed_listing_never_logs_the_engines_text_or_a_traceback(tmp_path, caplog):
+    class VendorError(RuntimeError):
+        response = type("Response", (), {"status_code": 401})()
+
+    with caplog.at_level(logging.DEBUG):
+        resp = _get(tmp_path, _VoiceEngine(raises=VendorError(f"bad key {SECRET}")))
+
+    assert resp.status_code == 502
+    assert SECRET not in caplog.text and "Traceback" not in caplog.text
+    logged = next(r.getMessage() for r in caplog.records if resp.json()["detail"]["correlation_id"] in r.getMessage())
+    assert "VendorError" in logged and "401" in logged
+
+
+def test_a_crashing_settings_check_never_logs_the_engines_text_or_a_traceback(tmp_path, caplog):
+    from app.tts_server.health import engine_status
+
+    class _Crashing:
+        def check_env(self):
+            raise RuntimeError(f"bad key {SECRET}")
+
+    plugin = _make_verified_plugin("voicey", _Crashing(), tmp_path / "tts_voicey")
+
+    with caplog.at_level(logging.DEBUG):
+        assert engine_status(plugin) == "needs_setup"
+
+    assert "RuntimeError" in caplog.text
+    assert SECRET not in caplog.text and "Traceback" not in caplog.text

@@ -12,12 +12,12 @@ import logging
 import math
 import re
 import time
-import uuid
 from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException
 
 from app.tts_server.settings_store import load_settings
+from app.tts_server.vendor_errors import log_vendor_failure
 
 logger = logging.getLogger(__name__)
 
@@ -39,15 +39,6 @@ class AccountUsageNotOffered(Exception):
 
 class AccountUsageInvalid(ValueError):
     """The engine answered something that is not an account usage answer."""
-
-
-def _http_status(exc: Exception) -> int | None:
-    """The status code a vendor's HTTP error carries, when it carries one."""
-    for source in (exc, getattr(exc, "response", None)):
-        status = getattr(source, "status_code", None)
-        if isinstance(status, int):
-            return status
-    return None
 
 
 def offers_account_usage(plugin: Any) -> bool:
@@ -122,13 +113,7 @@ def build_router(plugin_by_id: Callable[[str], Any]) -> APIRouter:
         except AccountUsageNotOffered:
             raise HTTPException(status_code=404, detail=NOT_OFFERED) from None
         except Exception as exc:
-            # The engine's own text may hold the account or its key, so neither
-            # it nor the traceback is logged or returned.
-            correlation_id = uuid.uuid4().hex[:12]
-            logger.error(
-                "Reading account usage failed for engine %s: %s, HTTP status %s [correlation_id=%s]",
-                engine_id, type(exc).__name__, _http_status(exc), correlation_id,
-            )
+            correlation_id = log_vendor_failure(logger, "Reading account usage", engine_id, exc)
             raise HTTPException(
                 status_code=502,
                 detail={"code": "usage_unavailable", "message": UNAVAILABLE, "correlation_id": correlation_id},

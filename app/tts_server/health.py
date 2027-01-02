@@ -15,6 +15,7 @@ from app.engines.behavior import cue_support
 from app.engines.enablement import can_enable_engine
 from app.engines.engine_ids import is_built_in
 from app.tts_server.settings_store import load_settings, redact_secret_settings, _load_settings_schema
+from app.tts_server.vendor_errors import log_vendor_failure
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ def engine_status(
             settings=current_settings,
         )
     except Exception as exc:
-        logger.exception("Plugin %s check_env() crashed", plugin.engine_id)
+        log_vendor_failure(logger, "check_env()", plugin.engine_id, exc)
         plugin.setup_message = "check_env() crashed (see server logs)."
         return STATUS_NEEDS_SETUP
 
