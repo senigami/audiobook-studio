@@ -5,6 +5,8 @@ import type { InterruptedJob } from '@/types';
 
 // The server is still settling what the restart interrupted.
 const ASK_AGAIN_MS = 2000;
+// A request that keeps failing is tried less and less often, up to this.
+const MAX_RETRY_MS = 30000;
 
 const KIND_LABEL: Record<string, string> = {
   synthesis: 'Render',
@@ -29,6 +31,7 @@ export function InterruptedJobsPrompt() {
   const [failed, setFailed] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const askedRef = useRef(false);
+  const answersRef = useRef(0);
   const titleId = useId();
 
   // Asked on load and again each time the connection comes back: a tab left
@@ -39,15 +42,23 @@ export function InterruptedJobsPrompt() {
     askedRef.current = true;
     let current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const askLater = () => { timer = setTimeout(ask, ASK_AGAIN_MS); };
+    let retryMs = ASK_AGAIN_MS;
+    // A list that arrives after Resume or Discard is out of date.
+    const answers = answersRef.current;
+    const stale = () => !current || answersRef.current !== answers;
     const ask = () => {
       api.getInterruptedJobs().then(
         (found) => {
-          if (!current) return;
+          if (stale()) return;
+          retryMs = ASK_AGAIN_MS;
           setJobs(found.jobs);
-          if (!found.ready) askLater();
+          if (!found.ready) timer = setTimeout(ask, ASK_AGAIN_MS);
         },
-        () => { if (current) askLater(); },
+        () => {
+          if (stale()) return;
+          timer = setTimeout(ask, retryMs);
+          retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
+        },
       );
     };
     ask();
@@ -70,6 +81,7 @@ export function InterruptedJobsPrompt() {
   const answer = async (action: 'resume' | 'discard') => {
     setBusy(action);
     setFailed(false);
+    answersRef.current += 1;
     try {
       await api.answerInterruptedJobs(action);
       setJobs([]);

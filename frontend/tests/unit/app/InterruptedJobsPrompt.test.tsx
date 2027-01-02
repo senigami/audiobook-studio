@@ -115,4 +115,43 @@ describe('InterruptedJobsPrompt', () => {
       vi.useRealTimers();
     }
   });
+
+  it('ignores a list that arrives after the jobs were answered', async () => {
+    vi.useFakeTimers();
+    try {
+      let late: (value: ReturnType<typeof answerOf>) => void = () => {};
+      vi.spyOn(api, 'getInterruptedJobs')
+        .mockResolvedValueOnce(answerOf([job()], false))
+        .mockImplementation(() => new Promise((resolve) => { late = resolve; }));
+      vi.spyOn(api, 'answerInterruptedJobs').mockResolvedValue({ job_ids: ['j1'] });
+      render(<InterruptedJobsPrompt />);
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resume' })); });
+      await act(async () => { late(answerOf([job()])); });
+
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks less and less often while the request fails, never more than 30 seconds apart', async () => {
+    vi.useFakeTimers();
+    try {
+      const load = vi.spyOn(api, 'getInterruptedJobs').mockRejectedValue(new Error('offline'));
+      render(<InterruptedJobsPrompt />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+
+      // The gap before each further request: 2, 4, 8, 16, then 30 seconds.
+      for (const [index, gap] of [2000, 4000, 8000, 16000, 30000, 30000].entries()) {
+        await act(() => vi.advanceTimersByTimeAsync(gap - 1));
+        expect(load).toHaveBeenCalledTimes(index + 1);
+        await act(() => vi.advanceTimersByTimeAsync(1));
+        expect(load).toHaveBeenCalledTimes(index + 2);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
