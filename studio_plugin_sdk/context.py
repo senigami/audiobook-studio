@@ -510,7 +510,10 @@ class StudioPluginContext:
         """Update one segment row."""
         from app.db.segments import update_segment  # noqa: PLC0415
         # A plugin is not a person: its writes never count as a speaker choice.
-        update_segment(segment_id, record_choice=False, **fields)
+        if "character_id" in fields or "speaker_profile_name" in fields:
+            update_segment(segment_id, record_choice=False, **fields)
+        else:
+            update_segment(segment_id, **fields)
 
     def update_segments_status_bulk(self, segment_ids: list[str], status: str) -> None:
         """Bulk status update for multiple segments."""
