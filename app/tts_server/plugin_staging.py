@@ -370,12 +370,14 @@ def _finish_interrupted_update(plugins_dir: Path, backup: Path) -> None:
             return
         if not backup.is_dir():
             return
+        if not (backup / "manifest.json").is_file():
+            # What a cut-short delete leaves: never put in place.
+            _discard_folder(plugins_dir, backup)
+            logger.warning("Deleted the incomplete backup of %s", folder)
+            return
         if (target / "manifest.json").is_file() and not target.is_symlink():
             if not (target / UPDATE_UNVERIFIED_MARKER).exists():
                 _discard_folder(plugins_dir, backup)
-                return
-            if not (backup / "manifest.json").is_file():
-                logger.warning("Kept %s and its backup: the backup is not a complete install", folder)
                 return
             _swap_in_backup(plugins_dir, target, backup)
         else:

@@ -712,3 +712,27 @@ def test_deleting_a_folder_never_changes_permissions_outside_it(tmp_path, monkey
 
     assert refused and not doomed.exists()
     assert stat.S_IMODE(outside.stat().st_mode) == 0o444
+
+
+@pytest.mark.parametrize("target", ["missing", "leftover", "unverified"])
+def test_a_partial_backup_is_never_put_in_place_and_is_deleted(installed, target):
+    import shutil
+
+    from app.tts_server import plugin_staging
+
+    env = installed
+    backup = env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"
+    backup.mkdir()
+    (backup / "engine.py").write_text("half", encoding="utf-8")
+    if target == "unverified":
+        (env.folder / ".studio_unverified").write_text("", encoding="utf-8")
+    else:
+        shutil.rmtree(env.folder)
+        if target == "leftover":
+            (env.folder / "__pycache__").mkdir(parents=True)
+
+    plugin_staging.settle_interrupted_updates(env.plugins)
+
+    assert not backup.exists()
+    assert not (env.folder / "engine.py").exists() or (env.folder / "manifest.json").is_file()
+    assert (env.folder / "manifest.json").is_file() == (target == "unverified")
