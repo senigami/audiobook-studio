@@ -1,7 +1,7 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.8
+spec_version: 1.17.9
 updated: 2027-01-01
 status: active
 sources:
@@ -43,6 +43,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.9 | 2027-01-01 | **The Contents row names a job in progress in the queue row's words (#770).** `ChapterTable` passed the raw status (`running`, `preparing`, `finalizing`) as the bar label. It now shows "Processing...", "Preparing..." and "Finalizing...", as `QueueItem` does. The bar's status and state are unchanged. |
 | 1.17.8 | 2027-01-01 | **No countdown through a model load of unknown length (#770).** When the TTS server reports an engine cold and no load time is on record, a chapter's dispatch estimate is kept but not published: the `pre_load_eta` frame is skipped and `running` frames carry no `eta_seconds` until the first line finishes. The estimate, less the finished work, is published from then on. Before, the synthesis-only countdown ran out during the load and the row read 100% with no finished lines. Mixed chapters follow the same rule when any engine with lines left is in that state (§2.6). |
 | 1.17.7 | 2027-01-01 | **A line with nothing to say counts as done (#802).** In a job for chosen lines, a line that is only punctuation is saved as silence with no `[START_SEGMENT]`. Its `[SEGMENT_SAVED]` is credited by its file name (the line id), once, so the job's progress reaches its total. |
 | 1.17.6 | 2026-12-31 | **Progress of a job for chosen lines (#762).** The server weighs the job's own lines by length and credits each at `[SEGMENT_SAVED]`; one line's percent is never published as the job's. That progress reaches the page on `chapters.progress`, which a segment-scoped job sends only when it carries `total_render_weight`. It never sends a render group count, so the page does not take it for a chapter render. |

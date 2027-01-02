@@ -374,6 +374,31 @@ describe('ChapterTable', () => {
     expect(screen.getByTestId('chapter-list-progress-bar-chapter-b').getAttribute('data-show-label')).toBe('true');
   });
 
+  it.each([
+    ['running', 'Processing...'],
+    ['preparing', 'Preparing...'],
+    ['finalizing', 'Finalizing...'],
+  ])('labels a %s job in the queue row\'s words, not the raw status (#770)', (status, label) => {
+    const job = { id: 'job-1', project_id: 'book-1', chapter_id: 'chapter-b', status, progress: 0.2, created_at: 1000 } as unknown as Job;
+    render(
+      <ChapterTable
+        chapters={chapters}
+        jobs={{ [job.id]: job }}
+        selectedChapterId={null}
+        onSelectChapter={vi.fn()}
+        onReorder={vi.fn()}
+        onRenameChapter={vi.fn()}
+        onQueueChapter={vi.fn()}
+        onResetAudio={vi.fn()}
+        onDeleteChapter={vi.fn()}
+        onExportSample={vi.fn()}
+      />,
+    );
+    const bar = screen.getByTestId('chapter-list-progress-bar-chapter-b');
+    expect(bar.getAttribute('data-label')).toBe(label);
+    expect(bar.getAttribute('data-status')).toBe(status);
+  });
+
   // ---------------------------------------------------------------------------
   // RST-2: play button drives global player
   // ---------------------------------------------------------------------------

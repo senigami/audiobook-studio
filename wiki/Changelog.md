@@ -53,6 +53,7 @@ All notable changes to this project will be documented in this file.
 
 ### [Fixed] - 2027-01-01 (progress and queue)
 
+- **A rendering chapter reads "Processing..." on Contents,** as it does in the queue, in place of the word "running".
 - **No countdown while a voice model loads for the first time.** A chapter no longer reads 100% with an ETA of 0:00 before its first line is done. The countdown starts when the first line finishes.
 
 ### [Fixed] - 2027-01-01 (small fixes after 2.0.1)

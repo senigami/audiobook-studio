@@ -89,6 +89,13 @@ const CAPSULES: Partial<Record<ChapterLifecycle, { label: string; tone: string }
   Error: { label: 'Error', tone: 'error' },
 };
 
+/** The queue row's words for a job in progress. */
+const BAR_LABELS: Record<string, string> = {
+  running: 'Processing...',
+  preparing: 'Preparing...',
+  finalizing: 'Finalizing...',
+};
+
 function formatLength(seconds: number): string {
   const total = Math.round(seconds);
   const hours = Math.floor(total / 3600);
@@ -324,7 +331,7 @@ export function ChapterTable({
                               ? (liveRenderBlockIsActive ? 'running' : 'processing')
                               : (displayStatus === 'error' ? 'failed' : displayStatus as any)
                       }
-                      label={displayStatus}
+                      label={BAR_LABELS[displayStatus ?? ''] ?? displayStatus}
                       // The bar's own right-hand text already says Queued; a second word is noise.
                       showLabel={!isPendingJobStatus(activeJob.status)}
                       predictive={true}
