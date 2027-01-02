@@ -947,9 +947,12 @@ def update_installed_plugin(
             have = None
         if offered is None or have is None or offered <= have or (version and offered != version_tuple(version)):
             raise HTTPException(status_code=409, detail="The repository does not hold the promised newer version.")
-        deps_ok, _missing = _check_dependencies(staging_dir, strict=True)
-        if not deps_ok:
-            raise HTTPException(status_code=409, detail=UPDATE_NEEDS_PACKAGES_DETAIL)
+        # As the loader does: an "external" engine's packages are not installed in this environment.
+        manifest = json.loads((staging_dir / "manifest.json").read_text(encoding="utf-8"))
+        if manifest.get("dependency_check") != "external":
+            deps_ok, _missing = _check_dependencies(staging_dir, strict=True)
+            if not deps_ok:
+                raise HTTPException(status_code=409, detail=UPDATE_NEEDS_PACKAGES_DETAIL)
         with _update_lock:
             old, others = _server.take_plugin_for_update(engine_id)
             if old is None:

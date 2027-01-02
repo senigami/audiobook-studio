@@ -94,9 +94,11 @@ def installed(tmp_path, monkeypatch):
     _git("init", "-q", "-b", "main", cwd=work)
     commits = {}
 
-    def commit(version: str, source: str = ENGINE_SOURCE, requirements: str | None = None) -> None:
+    def commit(
+        version: str, source: str = ENGINE_SOURCE, requirements: str | None = None, **manifest: str
+    ) -> None:
         (work / "engine.py").write_text(source, encoding="utf-8")
-        (work / "manifest.json").write_text(json.dumps(_manifest(version)), encoding="utf-8")
+        (work / "manifest.json").write_text(json.dumps({**_manifest(version), **manifest}), encoding="utf-8")
         if requirements is not None:
             (work / "requirements.txt").write_text(requirements, encoding="utf-8")
         _git("add", "-A", cwd=work)
@@ -107,6 +109,8 @@ def installed(tmp_path, monkeypatch):
     commit("1.1.0")
     commit("1.2.0", source="raise RuntimeError('this version does not import')\n")
     commit("1.3.0", requirements="studio-fixture-package-that-is-not-installed==1.0\n")
+    # Same requirements as 1.3.0, but its packages live in an environment of its own.
+    commit("1.4.0", dependency_check="external")
     bare_root = tmp_path / "remotes"
     bare_root.mkdir()
     _git("clone", "-q", "--bare", str(work), str(bare_root / "studio-tts-updfix.git"), cwd=tmp_path)
@@ -301,6 +305,16 @@ def test_an_update_that_needs_new_packages_is_refused_and_nothing_changes(instal
     assert _git("rev-parse", "HEAD", cwd=env.folder) == env.commits["1.0.0"]
     assert _engine_row(env)["version"] == "1.0.0"
     assert _no_scratch_left(env)
+
+
+def test_an_engine_with_its_own_environment_updates_without_a_package_check(installed):
+    env = installed
+    env.release("1.4.0")
+
+    updated = env.studio.post("/api/engines/updfix/update")
+
+    assert updated.status_code == 200, updated.text
+    assert _engine_row(env)["version"] == "1.4.0"
 
 
 def test_a_built_in_engine_is_never_updated_this_way(installed):

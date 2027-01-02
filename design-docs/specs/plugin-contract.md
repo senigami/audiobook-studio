@@ -1,7 +1,7 @@
 # Plugin Contract
 
 ```
-spec_version: 1.34.1
+spec_version: 1.34.2
 updated: 2027-01-02
 status: active
 sources:
@@ -37,6 +37,7 @@ sources:
 
 | Version | Date       | Change                 |
 |---------|------------|------------------------|
+| 1.34.2 | 2027-01-02 | **A plugin update skips the package check for `dependency_check: "external"`**, as the loader does, so such an engine is no longer refused for packages that belong to its own environment. |
 | 1.34.1 | 2027-01-02 | **A failed `account_usage` lookup logs only the exception type, HTTP status and correlation id**, never the engine's text or a traceback. |
 | 1.34.0 | 2027-01-01 | **SDK 1.9: `AccountUsage.period_starts_at` (#806).** Optional Unix time the current allowance period began, so the host can show where today falls between it and `resets_at`. An engine sets it only from a period length its service states, never a guess. The TTS Server drops it unless `resets_at` is present and later. Additive, answer `version` stays 1: an engine that leaves it out is unaffected; a plugin that sets it declares `sdk_version` `"1.9"` and `min_studio` of the first Studio that ships it (2.1.0). |
 | 1.33.0 | 2027-01-01 | **SDK 1.8: optional account usage, and a typed "allowance used up" failure (#806).** (1) An engine that can say how much of its account's allowance is spent declares the `account_usage` feature and implements `account_usage(settings) -> AccountUsage \| None` (default on the ABC: `None`). `AccountUsage` (`studio_plugin_sdk.types`) is `{used, limit, unit, resets_at, plan, fetched_at, version}` with `version` = `ACCOUNT_USAGE_VERSION` = 1; a plain dict of the same keys is accepted. The TTS Server validates the answer before it leaves (`app/tts_server/account_usage.py`): `used` and `limit` are finite, non-negative numbers (`limit` may be null for "no cap"), `unit` matches `^[a-z][a-z ]{0,23}$`, `plan` keeps letters, digits, space and `-_.` up to 40 characters, `resets_at` and `fetched_at` are Unix seconds or dropped (the server fills `fetched_at`), unknown keys are dropped, and any other version or shape is a failed lookup. The method is only called from `GET /engines/{id}/usage`, which a person triggers; nothing polls. (2) `studio_plugin_sdk.errors.AllowanceExhaustedError`: an engine puts it in `TTSResult.exception` when the account has nothing left, and `/synthesize` and `/preview` answer with the new code `quota_exceeded` and a fixed sentence (security.md 1.10.0). Additive: an engine that does neither is unaffected, and `sdk_version` values up to `"1.8"` load. Tests: `tests/tts_server/test_account_usage.py`, `tests/tts_server/test_synthesize_error_detail.py`. |
@@ -498,9 +499,10 @@ A manifest MAY carry a top-level `dependency_check` string, valid values
 explicitly is accepted but has no effect): the TTS Server checks every
 package in the plugin's `requirements.txt` against its OWN interpreter (the
 server venv) via `importlib.metadata`, and gates the engine `needs_setup` if
-any are missing.
+any are missing. An engine update runs the same check on the staged version and is
+refused when a package is missing.
 
-`"external"` opts a plugin out of that check entirely — for an engine whose
+`"external"` opts a plugin out of that check entirely (at load and on update) — for an engine whose
 heavy inference deps are installed into a separate, plugin-managed
 environment and never expected in the server venv (`tts_xtts`: torch/
 coqui-tts/transformers live only in `~/xtts-env`, provisioned by `run.sh`,
