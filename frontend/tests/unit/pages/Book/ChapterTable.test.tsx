@@ -399,6 +399,30 @@ describe('ChapterTable', () => {
     expect(bar.getAttribute('data-status')).toBe(status);
   });
 
+  it('says "Ready to stitch", as the ring does, when every line is rendered and only the chapter file is missing (#778)', () => {
+    const linesReady: Chapter = { ...chapters[0], total_segments_count: 2, done_segments_count: 2 };
+    const partly: Chapter = { ...chapters[0], id: 'chapter-c', title: 'Gamma', total_segments_count: 2, done_segments_count: 1 };
+    render(
+      <ChapterTable
+        chapters={[linesReady, partly]}
+        jobs={{}}
+        selectedChapterId={null}
+        onSelectChapter={vi.fn()}
+        onReorder={vi.fn()}
+        onRenameChapter={vi.fn()}
+        onQueueChapter={vi.fn()}
+        onResetAudio={vi.fn()}
+        onDeleteChapter={vi.fn()}
+        onExportSample={vi.fn()}
+      />,
+    );
+    const ready = screen.getByTestId('chapter-table-row-chapter-b');
+    expect(within(ready).getByRole('img')).toHaveAccessibleName('All segments rendered. Ready to stitch final audio.');
+    expect(within(ready).getByText('Ready to stitch')).toBeInTheDocument();
+    expect(ready).not.toHaveTextContent('Not rendered');
+    expect(within(screen.getByTestId('chapter-table-row-chapter-c')).getByText('Not rendered')).toBeInTheDocument();
+  });
+
   // ---------------------------------------------------------------------------
   // RST-2: play button drives global player
   // ---------------------------------------------------------------------------

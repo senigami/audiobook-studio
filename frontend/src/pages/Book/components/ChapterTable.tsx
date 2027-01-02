@@ -221,6 +221,11 @@ export function ChapterTable({
           // Only stands in for "Not rendered"; data that says more wins.
           const standIn = !CAPSULES[lifecycle] && justRendered.has(chapter.id);
           const capsule = standIn ? CAPSULES.Rendered : CAPSULES[lifecycle];
+          // The ring reads "All segments rendered. Ready to stitch final audio." in this state.
+          const linesReady = !capsule && chapter.audio_status !== 'processing' && !chapter.has_m4a
+            && (chapter.total_segments_count ?? 0) > 0
+            && (chapter.done_segments_count ?? 0) >= (chapter.total_segments_count ?? 0);
+          const plainStatus = linesReady ? 'Ready to stitch' : 'Not rendered';
           const subtitleId = `chapter-subtitle-${chapter.id}`;
           // A row that opens its chapter leaves nothing selected behind.
           const selected = !onOpenChapter && selectedChapterId === chapter.id;
@@ -303,7 +308,7 @@ export function ChapterTable({
                   {/* Phone width hides the capsule, so the subtitle says it instead. */}
                   {!activeJob && (
                     <span className={`chapter-table__subtitle-status${capsule ? ` chapter-table__subtitle-status--${capsule.tone}` : ''}`}>
-                      {` · ${capsule?.label ?? 'Not rendered'}`}
+                      {` · ${capsule?.label ?? plainStatus}`}
                     </span>
                   )}
                 </span>
@@ -356,7 +361,7 @@ export function ChapterTable({
                   {capsule ? (
                     <span className={`chapter-table__capsule chapter-table__capsule--${capsule.tone}`}>{capsule.label}</span>
                   ) : (
-                    <span className="chapter-table__capsule">Not rendered</span>
+                    <span className="chapter-table__capsule">{plainStatus}</span>
                   )}
                   {/* Shown in dev mode only until the Contents design is reviewed. */}
                   {devMode && hasChapterAudio && <AcxStatusCapsule chapter={chapter} />}
