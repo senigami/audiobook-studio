@@ -129,8 +129,11 @@ def main() -> None:
     # Import the app here (after arg parsing) to avoid unnecessary import-time
     # side effects during --help or argument errors.
     from app.tts_server.server import app, load_plugins, set_auth_token, set_ready_port  # noqa: PLC0415
+    from app.tts_server.plugin_staging import settle_interrupted_updates  # noqa: PLC0415
 
     set_auth_token(token)
+    # Before loading: an update the last run left unfinished is undone first.
+    settle_interrupted_updates(plugins_dir)
 
     if not args.no_verify:
         load_plugins(plugins_dir)

@@ -490,11 +490,57 @@ def _load_optional_json(path: Path) -> dict[str, Any]:
     return data
 
 
-def _check_dependencies(plugin_dir: Path) -> tuple[bool, list[str]]:
-    """Check whether all packages in requirements.txt are installed.
+def _unmet_requirement(line: str) -> str | None:
+    """The part of one requirement line this environment does not meet, or None.
+
+    Honours environment markers and version specifiers. A line ``packaging``
+    cannot read is judged by package name alone.
+    """
+    import importlib.metadata  # noqa: PLC0415
+
+    from packaging.requirements import InvalidRequirement, Requirement  # noqa: PLC0415
+    from packaging.version import InvalidVersion, Version  # noqa: PLC0415
+
+    # Drop trailing comments and pip's per-line options (--hash and friends).
+    line = re.split(r"\s+(?:#|--)", line)[0].strip()
+    specifier = None
+    if line.startswith("git+"):
+        fragment = parse_qs(urlparse(line).fragment)
+        name = (fragment.get("egg") or [""])[0].strip()
+    else:
+        try:
+            requirement = Requirement(line)
+        except InvalidRequirement:
+            name = line.split(" @ ", 1)[0] if " @ " in line else re.split(r"[<>=!~;\[]", line)[0]
+            name = name.strip()
+        else:
+            if requirement.marker is not None and not requirement.marker.evaluate():
+                return None
+            name, specifier = requirement.name, requirement.specifier
+    if not name:
+        return None
+    try:
+        installed = importlib.metadata.distribution(name)
+    except importlib.metadata.PackageNotFoundError:
+        return name
+    version = getattr(installed, "version", None)
+    if specifier and version:
+        try:
+            Version(version)
+        except InvalidVersion:
+            return None
+        if not specifier.contains(version, prereleases=True):
+            return f"{name}{specifier}"
+    return None
+
+
+def _check_dependencies(plugin_dir: Path, *, strict: bool = False) -> tuple[bool, list[str]]:
+    """Check whether the packages in requirements.txt are installed at a version it allows.
 
     Args:
         plugin_dir: Plugin folder path.
+        strict: A requirements file that cannot be read counts as unmet (the
+            update path); otherwise it is ignored so the plugin keeps loading.
 
     Returns:
         tuple[bool, list[str]]: (satisfied, missing_list)
@@ -504,8 +550,6 @@ def _check_dependencies(plugin_dir: Path) -> tuple[bool, list[str]]:
         return True, []
 
     missing = []
-    import importlib.metadata  # noqa: PLC0415
-
     try:
         content = req_file.read_text(encoding="utf-8")
         for line in content.splitlines():
@@ -513,28 +557,15 @@ def _check_dependencies(plugin_dir: Path) -> tuple[bool, list[str]]:
             # Skip comments, empty lines, links, and pip flags.
             if not line or line.startswith(("#", "-", "http://", "https://")):
                 continue
-
-            if line.startswith("git+"):
-                fragment = parse_qs(urlparse(line).fragment)
-                pkg_name = (fragment.get("egg") or [""])[0].strip()
-            elif " @ " in line:
-                pkg_name = line.split(" @ ", 1)[0].strip()
-            else:
-                # Simple split to get package name before any specifiers.
-                # Handles: pkg, pkg==1.0, pkg>=2.0, pkg[extra], pkg ; python_version > '3.7'
-                pkg_name = re.split(r"[<>=!~;\[]", line)[0].strip()
-
-            if not pkg_name:
-                continue
-
-            try:
-                importlib.metadata.distribution(pkg_name)
-            except importlib.metadata.PackageNotFoundError:
-                missing.append(pkg_name)
+            unmet = _unmet_requirement(line)
+            if unmet:
+                missing.append(unmet)
     except Exception as exc:
         logger.warning(
             "Failed to parse requirements.txt in %s: %s", plugin_dir.name, exc
         )
+        if strict:
+            return False, ["requirements.txt"]
         return True, []  # Fail safe
 
     return len(missing) == 0, missing

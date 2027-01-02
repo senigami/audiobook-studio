@@ -116,9 +116,9 @@ def check_for_updates(
 
 def available_updates(installed: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """One item per installed engine whose reviewed version is above the installed one."""
-    from app.engines.official_registry import get_official_registry  # noqa: PLC0415
+    from app.engines.official_registry import entries_for_this_system, get_official_registry  # noqa: PLC0415
 
-    by_id = {entry["id"]: entry for entry in get_official_registry()}
+    by_id = {entry["id"]: entry for entry in entries_for_this_system(get_official_registry())}
     updates = []
     for engine in installed:
         if not isinstance(engine, dict):
@@ -152,8 +152,9 @@ def update_status(installed: list[dict[str, Any]]) -> dict[str, Any]:
 
 def update_source(engine_id: str, installed: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The registry entry to update ``engine_id`` to, or None when it has no newer reviewed version."""
-    from app.engines.official_registry import get_official_registry  # noqa: PLC0415
+    from app.engines.official_registry import entries_for_this_system, get_official_registry  # noqa: PLC0415
 
     if not any(item["engine_id"] == engine_id for item in available_updates(installed)):
         return None
-    return next((e for e in get_official_registry() if e["id"] == f"tts_{engine_id}"), None)
+    entries = entries_for_this_system(get_official_registry())
+    return next((e for e in entries if e["id"] == f"tts_{engine_id}"), None)

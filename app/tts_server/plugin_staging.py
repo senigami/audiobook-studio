@@ -43,6 +43,8 @@ _staging: dict[str, dict] = {}
 
 # Where the replaced install waits while its update loads. Startup settles any left behind.
 UPDATE_BACKUP_PREFIX = ".update_backup_"
+# Inside a newly swapped-in folder until it has loaded once.
+UPDATE_UNVERIFIED_MARKER = ".studio_unverified"
 _update_lock = threading.Lock()
 
 UPDATE_BUSY_DETAIL = "A render is in progress. Update when it has finished."
@@ -293,7 +295,7 @@ def _parse_requirements(req_text: str) -> list[str]:
 
 
 def _finish_interrupted_update(plugins_dir: Path, backup: Path) -> None:
-    """Settle an update that stopped mid-swap: keep a complete new install, else put the old one back."""
+    """Settle an update that stopped mid-swap: keep a new install that loaded, else put the old one back."""
     import shutil as _shutil
 
     folder = backup.name[len(UPDATE_BACKUP_PREFIX):]
@@ -302,26 +304,42 @@ def _finish_interrupted_update(plugins_dir: Path, backup: Path) -> None:
     target = plugins_dir / folder
     try:
         if (target / "manifest.json").is_file() and not target.is_symlink():
-            _shutil.rmtree(backup)
-            return
-        clear_leftover_folder(plugins_dir, target)
+            if not (target / UPDATE_UNVERIFIED_MARKER).exists():
+                _shutil.rmtree(backup)
+                return
+            if not (backup / "manifest.json").is_file():
+                logger.warning("Kept %s and its backup: the backup is not a complete install", folder)
+                return
+            _shutil.rmtree(target)
+        else:
+            clear_leftover_folder(plugins_dir, target)
         backup.rename(target)
         logger.warning("Put back %s after an update that did not finish", folder)
     except (OSError, HTTPException) as exc:
         logger.warning("Could not settle the interrupted update of %s: %s", folder, exc)
 
 
-def sweep_orphaned_staging_dirs(plugins_dir: Path) -> None:
-    """Reclaim staging directories whose import or preview ended at shutdown."""
-    import shutil as _shutil
-
+def settle_interrupted_updates(plugins_dir: Path) -> None:
+    """Finish or undo any update the last run left mid-swap. Runs before plugins load."""
     try:
         if not plugins_dir.exists():
             return
         for entry in plugins_dir.iterdir():
             if entry.name.startswith(UPDATE_BACKUP_PREFIX):
                 _finish_interrupted_update(plugins_dir, entry)
-                continue
+    except OSError as exc:
+        logger.warning("Failed to enumerate plugins dir for interrupted updates: %s", exc)
+
+
+def sweep_orphaned_staging_dirs(plugins_dir: Path) -> None:
+    """Reclaim staging directories whose import or preview ended at shutdown."""
+    import shutil as _shutil
+
+    settle_interrupted_updates(plugins_dir)
+    try:
+        if not plugins_dir.exists():
+            return
+        for entry in plugins_dir.iterdir():
             is_scratch = entry.name.startswith(".preview_") or re.fullmatch(r"\.import_[a-f0-9]{32}", entry.name)
             if is_scratch and not entry.is_symlink() and entry.is_dir():
                 try:
@@ -863,15 +881,32 @@ def _shutdown_quietly(plugin: Any) -> None:
         logger.debug("shutdown() raised for %s", plugin.folder_name)
 
 
-def update_installed_plugin(*, engine_id: str, git_url: str, commit: str, plugins_dir: Path) -> dict[str, Any]:
+def _restore_previous(
+    plugins_dir: Path, folder: str, target: Path, backup: Path, others: dict[str, str], *, moved: bool
+) -> Any | None:
+    """Put the old folder back where the update took it from, and load it."""
+    import shutil
+
+    if moved:
+        # The old install is the backup, so whatever is at the target is the new one.
+        shutil.rmtree(target, ignore_errors=True)
+        backup.rename(target)
+    return _load_one(plugins_dir, folder, others)
+
+
+def update_installed_plugin(
+    *, engine_id: str, git_url: str, commit: str, plugins_dir: Path, version: str | None = None
+) -> dict[str, Any]:
     """Replace an installed plugin with ``commit`` of its repository, keeping the old one until the new one loads.
 
     Settings, keys and other plugin data live outside the plugin folder and are
     not touched. Refused while a render runs. When the new version does not
     load, the old folder is put back and loaded again.
     """
+    import json
     import shutil
 
+    from app.engines.official_registry import version_tuple
     from app.tts_server import server as _server
     from app.tts_server.plugin_manifest import _check_dependencies
 
@@ -894,6 +929,10 @@ def update_installed_plugin(*, engine_id: str, git_url: str, commit: str, plugin
     if _server.is_rendering():
         raise HTTPException(status_code=409, detail=UPDATE_BUSY_DETAIL)
 
+    # An install that never loaded, with its backup still here: the backup is the only good copy.
+    if (target / UPDATE_UNVERIFIED_MARKER).exists() and backup.exists():
+        raise HTTPException(status_code=500, detail=UPDATE_NOT_RESTORED_DETAIL)
+
     staged = _clone_and_stage(url, plugins_dir, commit=commit, replacing=True)
     with _staging_lock:
         entry = _staging.pop(staged["staging_token"])
@@ -901,40 +940,53 @@ def update_installed_plugin(*, engine_id: str, git_url: str, commit: str, plugin
     try:
         if staged["engine_id"] != engine_id:
             raise HTTPException(status_code=400, detail="That repository holds a different engine.")
-        deps_ok, _missing = _check_dependencies(staging_dir)
+        offered = version_tuple(staged["version"])
+        try:
+            have = version_tuple(json.loads((target / "manifest.json").read_text(encoding="utf-8")).get("version"))
+        except (OSError, ValueError, AttributeError):
+            have = None
+        if offered is None or have is None or offered <= have or (version and offered != version_tuple(version)):
+            raise HTTPException(status_code=409, detail="The repository does not hold the promised newer version.")
+        deps_ok, _missing = _check_dependencies(staging_dir, strict=True)
         if not deps_ok:
             raise HTTPException(status_code=409, detail=UPDATE_NEEDS_PACKAGES_DETAIL)
         with _update_lock:
             old, others = _server.take_plugin_for_update(engine_id)
             if old is None:
                 raise HTTPException(status_code=409, detail=UPDATE_BUSY_DETAIL)
-            _shutdown_quietly(old)
-            if backup.exists() and not backup.is_symlink():
-                shutil.rmtree(backup)
-            target.rename(backup)
+            listed = None
+            new = None
+            moved = False
+            updated = False
             try:
-                staging_dir.rename(target)
-                new = _load_one(plugins_dir, folder, others)
-            except Exception:
-                logger.exception("Update of %s raised while loading the new version", engine_id)
-                new = None
-            if new is None or new.engine_id != engine_id:
-                _shutdown_quietly(new)
-                restored = None
                 try:
-                    shutil.rmtree(target, ignore_errors=True)
-                    backup.rename(target)
-                    restored = _load_one(plugins_dir, folder, others)
-                except Exception as exc:
-                    logger.exception("Update of %s failed and the old version could not be put back", engine_id)
-                    raise HTTPException(status_code=500, detail=UPDATE_NOT_RESTORED_DETAIL) from exc
-                finally:
-                    # Also when the restore raised: a slot left behind keeps the engine unlisted until a restart.
-                    _server.put_plugin_back(old, restored)
-                if restored is None:
+                    _shutdown_quietly(old)
+                    if backup.exists() and not backup.is_symlink():
+                        shutil.rmtree(backup)
+                    (staging_dir / UPDATE_UNVERIFIED_MARKER).write_text("", encoding="utf-8")
+                    target.rename(backup)
+                    moved = True
+                    staging_dir.rename(target)
+                    new = _load_one(plugins_dir, folder, others)
+                    if new is not None and new.engine_id == engine_id:
+                        (target / UPDATE_UNVERIFIED_MARKER).unlink()
+                        listed, updated = new, True
+                except Exception:
+                    logger.exception("Update of %s failed", engine_id)
+                if not updated:
+                    _shutdown_quietly(new)
+                    try:
+                        listed = _restore_previous(plugins_dir, folder, target, backup, others, moved=moved)
+                    except Exception as exc:
+                        logger.exception("Update of %s failed and the old version could not be put back", engine_id)
+                        raise HTTPException(status_code=500, detail=UPDATE_NOT_RESTORED_DETAIL) from exc
+            finally:
+                # Always: a slot left behind keeps the engine unlisted until a restart.
+                _server.put_plugin_back(old, listed)
+            if not updated:
+                if listed is None:
                     raise HTTPException(status_code=500, detail=UPDATE_NOT_RESTORED_DETAIL)
                 raise HTTPException(status_code=500, detail=UPDATE_FAILED_DETAIL)
-            _server.put_plugin_back(old, new)
             shutil.rmtree(backup, ignore_errors=True)
     finally:
         if staging_dir.exists():
@@ -943,7 +995,7 @@ def update_installed_plugin(*, engine_id: str, git_url: str, commit: str, plugin
     return {
         "ok": True,
         "engine_id": engine_id,
-        "version": str(new.manifest.get("version") or ""),
+        "version": str(listed.manifest.get("version") or ""),
         "previous_version": str(old.manifest.get("version") or ""),
         "commit": commit,
     }

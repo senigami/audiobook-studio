@@ -1219,13 +1219,16 @@ class UpdatePluginRequest(BaseModel):
     engine_id: str
     git_url: str
     commit: str
+    # The reviewed version the commit was promised to hold.
+    version: str | None = None
 
 
 @app.post("/plugins/update")
 def update_plugin(body: UpdatePluginRequest) -> dict[str, Any]:
     """Replace an installed plugin with a pinned commit; the old version returns if the new one fails."""
     return plugin_staging.update_installed_plugin(
-        engine_id=body.engine_id, git_url=body.git_url, commit=body.commit, plugins_dir=_plugins_dir
+        engine_id=body.engine_id, git_url=body.git_url, commit=body.commit, plugins_dir=_plugins_dir,
+        version=body.version,
     )
 
 

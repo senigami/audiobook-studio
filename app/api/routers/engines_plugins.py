@@ -158,7 +158,7 @@ def _run_plugin_update(bridge, engine_id: str):
         entry = plugin_updates.update_source(engine_id, bridge.describe_registry())
         if entry is None:
             return JSONResponse({"status": "error", "message": "This engine has no update."}, status_code=404)
-        result = bridge.update_plugin(engine_id, entry["repo_url"], entry["commit"])
+        result = bridge.update_plugin(engine_id, entry["repo_url"], entry["commit"], entry["version"])
         _forget_cached_manifests()
         from .engines_voices import clear_voice_cache
         clear_voice_cache(engine_id)

@@ -368,3 +368,141 @@ def test_the_app_passes_on_exactly_the_servers_update_messages():
         plugin_staging.UPDATE_NOT_RESTORED_DETAIL,
         plugin_staging.UPDATE_NEEDS_PACKAGES_DETAIL,
     }
+
+
+def _is_untouched(env) -> None:
+    assert _git("rev-parse", "HEAD", cwd=env.folder) == env.commits["1.0.0"]
+    row = _engine_row(env)
+    assert row["version"] == "1.0.0"
+    assert row["status"] not in {"not_loaded", "invalid_config"}
+    assert not (env.folder / ".studio_unverified").exists()
+    assert env.server_mod._update_slots == {}
+    assert _no_scratch_left(env)
+
+
+@pytest.mark.parametrize("step", [
+    "remove-stale-backup", "mark", "move-old-aside", "move-new-in", "load", "unmark",
+])
+def test_an_error_at_any_step_leaves_the_old_version_loaded_and_listed(installed, monkeypatch, step):
+    import shutil
+
+    from app.tts_server import plugin_staging
+
+    env = installed
+    env.release("1.1.0")
+    backup = env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"
+    if step == "remove-stale-backup":
+        backup.mkdir()
+    fired = []
+
+    def fail_once(owner, name, matches):
+        real = getattr(owner, name)
+
+        def faked(*args, **kwargs):
+            if not fired and matches(*args):
+                fired.append(step)
+                raise OSError(f"injected at {step}")
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(owner, name, faked)
+
+    if step == "remove-stale-backup":
+        fail_once(shutil, "rmtree", lambda path, *_: Path(path) == backup)
+    elif step == "mark":
+        fail_once(Path, "write_text", lambda self, *_: self.name == ".studio_unverified")
+    elif step == "move-old-aside":
+        fail_once(Path, "rename", lambda self, target: Path(target) == backup)
+    elif step == "move-new-in":
+        fail_once(Path, "rename", lambda self, target: self.name.startswith(".preview_"))
+    elif step == "load":
+        fail_once(plugin_staging, "_load_one", lambda *_: True)
+    else:
+        fail_once(Path, "unlink", lambda self, *_: self.name == ".studio_unverified")
+
+    failed = env.studio.post("/api/engines/updfix/update")
+
+    assert fired == [step]
+    assert failed.status_code == 500
+    assert failed.json()["message"] == "The update failed, so the version you had was put back."
+    if step == "remove-stale-backup":
+        shutil.rmtree(backup)
+    _is_untouched(env)
+
+
+def test_startup_puts_the_backup_back_over_an_install_that_never_loaded(installed):
+    import shutil
+
+    from app.tts_server import plugin_staging
+
+    env = installed
+    backup = env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"
+    env.folder.rename(backup)
+    shutil.copytree(backup, env.folder)
+    (env.folder / "engine.py").write_text("raise RuntimeError('never loaded')\n", encoding="utf-8")
+    (env.folder / ".studio_unverified").write_text("", encoding="utf-8")
+
+    plugin_staging.settle_interrupted_updates(env.plugins)
+    env.server_mod.load_plugins(env.plugins)
+
+    assert not backup.exists()
+    _is_untouched(env)
+
+
+def test_an_update_is_refused_while_the_backup_is_the_only_good_copy(installed):
+    import shutil
+
+    from app.tts_server import plugin_staging
+
+    env = installed
+    env.release("1.1.0")
+    backup = env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"
+    shutil.copytree(env.folder, backup)
+    (env.folder / ".studio_unverified").write_text("", encoding="utf-8")
+
+    refused = env.studio.post("/api/engines/updfix/update")
+
+    assert refused.status_code == 500
+    assert "could not be put back" in refused.json()["message"]
+    assert (backup / "manifest.json").is_file()
+
+
+def test_the_server_settles_an_interrupted_update_before_loading_plugins(installed, monkeypatch):
+    import shutil
+    import signal
+    import sys
+
+    import uvicorn
+
+    import tts_server
+    from app.tts_server import plugin_staging
+
+    env = installed
+    backup = env.plugins / f"{plugin_staging.UPDATE_BACKUP_PREFIX}tts_updfix"
+    env.folder.rename(backup)
+    shutil.copytree(backup, env.folder)
+    (env.folder / "manifest.json").write_text(json.dumps(_manifest("9.9.9")), encoding="utf-8")
+    (env.folder / ".studio_unverified").write_text("", encoding="utf-8")
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: None)
+    monkeypatch.setattr(signal, "signal", lambda *a: None)
+    monkeypatch.setattr(sys, "argv", ["tts_server.py", "--plugins-dir", str(env.plugins)])
+    monkeypatch.setattr(env.server_mod, "set_auth_token", lambda token: None)
+    monkeypatch.setattr(env.server_mod, "set_ready_port", lambda port: None)
+    monkeypatch.setattr(tts_server, "read_startup_token", lambda *a: "token")
+
+    tts_server.main()
+
+    assert _engine_row(env)["version"] == "1.0.0"
+
+
+@pytest.mark.parametrize("staged", ["1.0.0", "1.3.0"])
+def test_a_staged_version_that_is_not_the_promised_newer_one_is_refused(installed, staged):
+    env = installed
+    # The list promises 1.1.0 but names a commit holding something else.
+    commit = env.commits[staged]
+    refused = env.server.post("/plugins/update", json={
+        "engine_id": "updfix", "git_url": REPO_URL, "commit": commit, "version": "1.1.0",
+    })
+
+    assert refused.status_code == 409
+    assert "promised newer version" in refused.json()["detail"]
+    _is_untouched(env)
