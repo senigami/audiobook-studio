@@ -54,6 +54,10 @@ def _clean_name(name: Any) -> str:
     return cleaned
 
 
+def _text(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
 def validate_template(data: Any) -> dict[str, Any]:
     """Return a clean template built from ``data``; TemplateError when it is not one this version reads."""
     if not isinstance(data, dict) or data.get("template_version") != TEMPLATE_VERSION:
@@ -68,19 +72,22 @@ def validate_template(data: Any) -> dict[str, Any]:
         if isinstance(chapter, dict) and str(chapter.get("title") or "").strip()
     ]
     cast = [
-        {field: member.get(field) for field in _CAST_FIELDS}
+        {field: member.get(field) if isinstance(member.get(field), str) else None for field in _CAST_FIELDS}
         for member in data.get("cast") or []
-        if isinstance(member, dict) and str(member.get("name") or "").strip()
+        if isinstance(member, dict) and isinstance(member.get("name"), str) and member["name"].strip()
     ]
+    created_at = data.get("created_at") or 0.0
+    if isinstance(created_at, bool) or not isinstance(created_at, (int, float)):
+        raise TemplateError("Invalid template date")
     return {
         "template_version": TEMPLATE_VERSION,
         "id": template_id,
         "name": _clean_name(data.get("name")),
-        "created_at": float(data.get("created_at") or 0.0),
+        "created_at": float(created_at),
         "settings": {
-            "series": settings.get("series") or None,
-            "author": settings.get("author") or None,
-            "speaker_profile_name": settings.get("speaker_profile_name") or None,
+            "series": _text(settings.get("series")),
+            "author": _text(settings.get("author")),
+            "speaker_profile_name": _text(settings.get("speaker_profile_name")),
             "finishing": settings.get("finishing") if isinstance(settings.get("finishing"), dict) else None,
         },
         "chapters": chapters,

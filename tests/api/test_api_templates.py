@@ -132,6 +132,32 @@ def test_a_file_from_another_version_is_not_listed_or_used(client, templates_dir
     assert client.post(f"/api/templates/{saved['id']}/projects", json={"name": "X"}).status_code == 404
 
 
+def test_a_damaged_file_is_skipped_and_the_good_ones_still_list(client, templates_dir, book):
+    good = _save(client, book, "Good")
+    bad = _save(client, book, "Bad")
+    path = templates_dir / f"{bad['id']}.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["created_at"] = {"not": "a time"}
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    assert [t["id"] for t in client.get("/api/templates").json()["templates"]] == [good["id"]]
+    assert client.post(f"/api/templates/{bad['id']}/projects", json={"name": "X"}).status_code == 404
+
+
+def test_a_cast_value_that_is_not_text_is_left_out_of_the_new_book(client, templates_dir, book):
+    saved = _save(client, book)
+    path = templates_dir / f"{saved['id']}.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["cast"][0]["role"] = {"not": "text"}
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    response = client.post(f"/api/templates/{saved['id']}/projects", json={"name": "Book Two"})
+
+    assert response.status_code == 200, response.text
+    [hero] = get_characters(response.json()["project_id"])
+    assert hero["name"] == "Hero" and hero["role"] is None
+
+
 def test_deleting_a_template_removes_it_and_leaves_the_book(client, templates_dir, book):
     saved = _save(client, book)
 
