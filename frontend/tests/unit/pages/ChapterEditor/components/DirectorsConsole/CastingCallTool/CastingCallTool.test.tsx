@@ -116,13 +116,13 @@ describe('Casting Call', () => {
     await open();
     fireEvent.click(quote(HEARD));
 
-    const likely = within(choices()).getByRole('group', { name: 'Likely speakers' });
+    const likely = await screen.findByRole('group', { name: 'Likely speakers' });
     expect(within(likely).getAllByRole('button').map((button) => button.textContent)).toEqual(
       ['Marcus', 'Jane', 'No one', 'Other…'],
     );
     expect(within(likely).getByRole('button', { name: 'Marcus' })).toHaveFocus();
     pick('Other…');
-    expect(await within(choices()).findByRole('button', { name: 'Captain Hale' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Captain Hale' })).toBeInTheDocument();
   });
 
   it('counts an unsure line once a speaker is chosen for it', async () => {

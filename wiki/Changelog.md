@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### [Changed] - 2027-01-01 (notes in the margin)
+
+- **Listening notes sit beside their lines.** Click one and a red curve joins it to its sentence, which is highlighted. **Render again** and **Done** are on the note. On a narrow screen the notes are listed under the text.
+
 ### [Changed] - 2027-01-01 (Casting Call in the chapter text)
 
 - **Casting Call shows its suggestions inside the chapter.** Each quotation is marked in its speaker's colour, and clicking it offers the likely speakers, **No one** and **Other…**. The tick boxes are gone. It now works on a phone too.

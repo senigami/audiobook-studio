@@ -1,6 +1,5 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import type { ChapterNote } from '@/api';
 import { AnnotationsPanel, type AnnotationsPanelProps } from '@/pages/ChapterEditor/components/DirectorsConsole/BoothTool/AnnotationsPanel';
 
 const lineNumberById = new Map<string, number>([
@@ -9,21 +8,10 @@ const lineNumberById = new Map<string, number>([
   ['seg-3', 3],
 ]);
 
-function note(id: string, segmentId: string | null, text: string, extra: Partial<ChapterNote> = {}): ChapterNote {
-  return {
-    id, chapter_id: 'chapter-1', segment_id: segmentId, position_seconds: null, text, created_at: 1,
-    rerender_job_id: null, rerender_requested_at: null, ...extra,
-  };
-}
-
 function props(overrides: Partial<AnnotationsPanelProps> = {}): AnnotationsPanelProps {
   return {
-    notes: [],
     activeSegmentId: 'seg-1',
-    onSeekToSegment: vi.fn(),
     onAddNote: vi.fn().mockResolvedValue(true),
-    onDeleteNote: vi.fn().mockResolvedValue(true),
-    onRerenderNote: vi.fn().mockResolvedValue(true),
     lineNumberById,
     ...overrides,
   };
@@ -53,56 +41,6 @@ describe('AnnotationsPanel', () => {
     await waitFor(() => expect(onAddNote).toHaveBeenCalled());
     expect(field()).toHaveValue('Keep me');
     expect(screen.getByRole('status')).toHaveTextContent('The note could not be saved.');
-  });
-
-  it('lists each note with its line number and time, never a raw line id', () => {
-    const { container } = render(<AnnotationsPanel {...props({ notes: [
-      note('n1', 'seg-2', 'Mispronounced', { position_seconds: 75 }),
-      note('n2', 'seg-2', 'No time on this one'),
-      note('n3', 'seg-3', 'An hour in', { position_seconds: 3725 }),
-    ] })} />);
-
-    expect(within(screen.getByTestId('note-n1')).getByText('Line 2 · 1:15')).toBeInTheDocument();
-    expect(within(screen.getByTestId('note-n2')).getByText('Line 2')).toBeInTheDocument();
-    expect(within(screen.getByTestId('note-n3')).getByText('Line 3 · 1:02:05')).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/seg-\d/);
-  });
-
-  it('jumps to the line of a clicked note', () => {
-    const onSeekToSegment = vi.fn();
-    render(<AnnotationsPanel {...props({ onSeekToSegment, notes: [note('n1', 'seg-2', 'Playback target note')] })} />);
-
-    fireEvent.click(screen.getByText('Playback target note'));
-
-    expect(onSeekToSegment).toHaveBeenCalledWith('seg-2');
-  });
-
-  it('sends a note\'s line to render again, and shows it was sent in place of the button', () => {
-    const onRerenderNote = vi.fn().mockResolvedValue(true);
-    render(<AnnotationsPanel {...props({ onRerenderNote, notes: [
-      note('n1', 'seg-2', 'Again, slower'),
-      note('n2', 'seg-3', 'Already asked', { rerender_job_id: 'job-1', rerender_requested_at: 5 }),
-    ] })} />);
-
-    expect(within(screen.getByTestId('note-n2')).getByText('Sent to render')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Render line 3 again' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Render line 2 again' }));
-
-    expect(onRerenderNote).toHaveBeenCalledTimes(1);
-    expect(onRerenderNote).toHaveBeenCalledWith('n1');
-  });
-
-  it('a note whose line is gone can be deleted but not rendered or jumped to', () => {
-    const onDeleteNote = vi.fn().mockResolvedValue(true);
-    const onSeekToSegment = vi.fn();
-    render(<AnnotationsPanel {...props({ onDeleteNote, onSeekToSegment, notes: [note('n1', 'seg-9', 'Orphan')] })} />);
-
-    expect(screen.getByText('Line removed')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /again/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('Orphan'));
-    expect(onSeekToSegment).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete note on a line no longer in the chapter' }));
-    expect(onDeleteNote).toHaveBeenCalledWith('n1');
   });
 
   it('keeps the note being typed, its line and its time when playback moves on', async () => {

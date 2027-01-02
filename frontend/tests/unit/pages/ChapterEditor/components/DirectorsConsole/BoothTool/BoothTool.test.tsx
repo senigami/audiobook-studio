@@ -302,10 +302,28 @@ describe('Listen', () => {
     expect(await screen.findByTestId('gutter-glyph-note-s3')).toBeInTheDocument();
   });
 
+  it('choosing a note marks its sentence and jumps the audio there; Escape lets go', async () => {
+    serverNotes = [{ id: 'n1', chapter_id: 'chap-1', segment_id: 's3', position_seconds: 7, text: 'Too fast here', created_at: 1, rerender_job_id: null, rerender_requested_at: null }];
+    await renderListenLoaded();
+    const card = await screen.findByRole('button', { name: /Too fast here/ });
+    expect(line('s3')).toHaveClass('chapter-lines__line--noted');
+    expect(line('s3')).toHaveAccessibleName(/, has a note$/);
+    expect(line('s3')).not.toHaveClass('chapter-lines__line--chosen');
+
+    fireEvent.click(card);
+
+    await waitFor(() => expect(line('s3')).toHaveClass('chapter-lines__line--chosen'));
+    expect(line('s3')).toHaveAttribute('aria-current', 'true');
+    fireEvent.keyDown(card, { key: 'Escape' });
+    await waitFor(() => expect(line('s3')).not.toHaveClass('chapter-lines__line--chosen'));
+    expect(screen.queryByRole('button', { name: /^Done/ })).not.toBeInTheDocument();
+  });
+
   it('a note sends only its own line to render, through the note route, and then says so', async () => {
     serverNotes = [{ id: 'n1', chapter_id: 'chap-1', segment_id: 's3', position_seconds: 7, text: 'Again', created_at: 1, rerender_job_id: null, rerender_requested_at: null }];
     await renderListenLoaded();
 
+    fireEvent.click(await screen.findByRole('button', { name: /Again/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Render line 2 again' }));
 
     expect(await screen.findByText('Sent to render')).toBeInTheDocument();
@@ -318,6 +336,7 @@ describe('Listen', () => {
     notesApi.rerenderChapterNote = vi.fn().mockRejectedValue(new Error('No voice available'));
     await renderListenLoaded();
 
+    fireEvent.click(await screen.findByRole('button', { name: /Again/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Render line 2 again' }));
 
     expect(await screen.findByText('No voice available')).toBeInTheDocument();
