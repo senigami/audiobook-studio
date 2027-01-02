@@ -196,12 +196,16 @@ def test_a_chapter_that_changes_between_reading_and_saving_is_left_alone(client,
             conn.commit()
         return state
 
-    # The only stand-in is the moment between the read and the save.
+    # The real read runs; the wrapper only adds another tab's edit at the one
+    # moment that matters, between the read and the save.
     with patch.object(casting_call, "_read", side_effect=read_then_someone_else_edits):
         response = _accept(client, chapter, [lines["\u201cStop,\u201d"]["id"]])
 
     assert response.status_code == 409
     assert all(name is None for _, name in _rows(chapter))
+    with get_connection() as conn:
+        left_behind = [row["name"] for row in conn.execute("SELECT name FROM characters")]
+    assert left_behind == [], "a refused accept must not add to the cast"
 
 
 def test_an_unknown_chapter_is_not_found(client, clean_db):

@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any, Sequence
 
-from app.db.characters import create_character, get_characters
+from app.db.characters import create_character, delete_character, get_characters
 from app.db.core import _db_lock, get_connection
 from app.domain.text.casting_call import (
     CASTING_CALL_VERSION,
@@ -110,6 +110,7 @@ def accept_casting_suggestions(chapter_id: str, suggestion_ids: Sequence[str]) -
         return result
 
     character_ids: dict[str, str] = {}
+    created_ids: list[str] = []
     for suggestion in chosen:
         key = suggestion.name.casefold()
         if key in character_ids:
@@ -119,6 +120,7 @@ def accept_casting_suggestions(chapter_id: str, suggestion_ids: Sequence[str]) -
             character_ids[key] = known["id"]
         else:
             character_ids[key] = create_character(state["project_id"], suggestion.name)
+            created_ids.append(character_ids[key])
             result["created_characters"].append(suggestion.name)
 
     order = {line.id: index for index, line in enumerate(state["lines"])}
@@ -140,7 +142,13 @@ def accept_casting_suggestions(chapter_id: str, suggestion_ids: Sequence[str]) -
                 "end_offset": suggestion.end,
                 "character_id": character_id,
             })
-    save_script_assignments(
-        chapter_id, assignments=whole, range_assignments=ranges, base_revision_id=state["revision"],
-    )
+    try:
+        save_script_assignments(
+            chapter_id, assignments=whole, range_assignments=ranges, base_revision_id=state["revision"],
+        )
+    except Exception:
+        # Nothing was assigned, so the characters made for it go too.
+        for character_id in created_ids:
+            delete_character(character_id)
+        raise
     return result
