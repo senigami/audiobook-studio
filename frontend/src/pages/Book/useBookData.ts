@@ -155,6 +155,42 @@ export function useBookData({
     void reload(isTransition);
   }, [bookId, refreshTrigger]);
 
+  // A finished line changes a row's line counts long before its job ends (#770).
+  const allChaptersRef = React.useRef(allChapters);
+  allChaptersRef.current = allChapters;
+  const countRefreshRef = React.useRef({ inFlight: new Set<string>(), askedAgain: new Set<string>() });
+  const refreshLineCounts = React.useCallback(async (chapterId: string) => {
+    const { inFlight, askedAgain } = countRefreshRef.current;
+    // One request at a time per chapter; lines that finish meanwhile share the next one.
+    if (inFlight.has(chapterId)) {
+      askedAgain.add(chapterId);
+      return;
+    }
+    inFlight.add(chapterId);
+    const shownBefore = shownReloadRef.current;
+    try {
+      const fresh = await api.fetchChapter(chapterId, bookId);
+      // A full reload that landed meanwhile is newer than this answer.
+      if (mountedRef.current && currentBookRef.current === bookId && shownReloadRef.current === shownBefore) {
+        setChapters((current) => current.map((chapter) => (chapter.id === chapterId
+          ? { ...chapter, done_segments_count: fresh.done_segments_count, total_segments_count: fresh.total_segments_count }
+          : chapter)));
+      }
+    } catch {
+      // The reload at job end brings the counts.
+    }
+    inFlight.delete(chapterId);
+    if (askedAgain.delete(chapterId) && mountedRef.current) void refreshLineCounts(chapterId);
+  }, [bookId]);
+
+  const segmentUpdateChapterId = segmentUpdate?.chapterId;
+  const segmentUpdateTick = segmentUpdate?.tick;
+  React.useEffect(() => {
+    if (!segmentUpdateChapterId || !segmentUpdateTick) return;
+    if (!allChaptersRef.current.some((chapter) => chapter.id === segmentUpdateChapterId)) return;
+    void refreshLineCounts(segmentUpdateChapterId);
+  }, [segmentUpdateChapterId, segmentUpdateTick, refreshLineCounts]);
+
   React.useEffect(() => {
     mountedRef.current = true;
     return () => {

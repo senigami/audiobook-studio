@@ -1,7 +1,7 @@
 # Site Shell & Book Pipeline
 
 ```
-spec_version: 1.32.1
+spec_version: 1.32.2
 status: active
 created: 2026-06-13
 updated: 2027-01-01
@@ -32,6 +32,7 @@ sources:
 
 | Version | Date       | Change |
 |---------|------------|--------|
+| 1.32.2 | 2027-01-01 | **The row ring moves during a render (#770).** On a `segments.lifecycle` frame for a chapter of the open book, the page fetches that chapter and takes only its finished and total line counts; one request at a time per chapter, and a full reload that lands first wins. The ring used to stay at its value from before the render until the job ended. |
 | 1.32.1 | 2027-01-01 | **The row capsule agrees with a full ring (#778).** When every line is rendered and the chapter has no finished file, the plain status reads "Ready to stitch", the ring's own words, in place of "Not rendered". The wording is the ring's, pending owner review. |
 | 1.32.0 | 2027-01-01 | **Render changes on a changed chapter (#475).** A chapter whose text is newer than its render (the Changed capsule) and that still has rendered lines gets **Render changes**: in the chapter row's menu on Contents above Render chapter, and in the chapter workspace's More menu while Cast is the mode and no render is active. It queues the chapter without force, with no confirmation, so the reuse gate (`queue-jobs.md` §3.7) renders only the lines that lost their audio. Render chapter and Rebuild are unchanged and still ask before they force a full render. The queue, its slide-out and the progress display are untouched. |
 | 1.31.0 | 2027-01-01 | **Pronunciation: scope, fix from the text, test render (#428).** The add form in the Pronunciation panel gains an **Applies to** menu (This book, This series when the book has a series, All books) and a **Hear it** button (also on a row being edited) that renders the respelling in the book's voice as a scratch preview and plays it; a cloud voice asks first. Rows from a wider scope carry a Series or All books capsule; a row a closer entry overrides is greyed with a note. In the chapter workspace, selecting a word or short name (40 characters at most, one line) in the text adds **Fix pronunciation of "word"** to More, which opens the panel with the word filled in and the respelling focused. Storage and precedence: `data-model.md` 1.40.0. |
@@ -270,7 +271,7 @@ The stages MUST be real routes. The route itself is authoritative for which stag
 Manuscript owns chapter organization and source-text editing:
 
 - Chapter list with reorder, rename, add/import, render, reset audio, delete, and export-sample actions. There are no column headers.
-- Each row shows the chapter number, its `StatusOrb` (state icon, and a ring for finished segments out of all of them; the counts come from the chapter list, so they do not move during a render, and phones drop the orb while the progress bar shows), the title over a subtitle (word count, and the audio length when there is audio), a status capsule ("Rendered", "Changed", "Error") or a plain status ("Not rendered", or "Ready to stitch" when the chapter list counts every line as rendered and there is no finished file, the state the ring names "All segments rendered. Ready to stitch final audio."), a Play button when there is audio, the row menu and a chevron. While a job is active the progress bar takes the capsule and Play place and the menu offers only Rename. At narrow widths (≤640px) the capsule is hidden.
+- Each row shows the chapter number, its `StatusOrb` (state icon, and a ring for finished segments out of all of them; the counts come from the chapter list and are refreshed for one chapter each time one of its lines changes state, so the ring moves during a render, and phones drop the orb while the progress bar shows), the title over a subtitle (word count, and the audio length when there is audio), a status capsule ("Rendered", "Changed", "Error") or a plain status ("Not rendered", or "Ready to stitch" when the chapter list counts every line as rendered and there is no finished file, the state the ring names "All segments rendered. Ready to stitch final audio."), a Play button when there is audio, the row menu and a chevron. While a job is active the progress bar takes the capsule and Play place and the menu offers only Rename. At narrow widths (≤640px) the capsule is hidden.
 - A click anywhere on the row opens the chapter; Play, the menu and the progress bar do not. The title is the row's one keyboard control for opening, so no button is nested in another. The pointer passes through it to the row, because a drag cannot start on a button.
 - Dragging any part of a row that is not a button or field reorders it. A drag never opens the chapter and selects no text.
 - Rename is in the row menu. The title becomes a field: Enter or leaving it saves, Escape cancels, and Enter and Escape return focus to the menu button.
