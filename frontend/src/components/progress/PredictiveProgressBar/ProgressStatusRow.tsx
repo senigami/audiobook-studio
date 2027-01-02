@@ -32,13 +32,17 @@ export const ProgressStatusRow: React.FC<ProgressStatusRowProps> = ({
 }) => {
     if (!(showLabel || showPercent || showEta)) return null;
 
+    // "100%" never sits beside "0:00": a job that cannot say "Finishing..."
+    // (paused, cancelling) shows its percent alone.
+    const spent = displayedRemaining === 0 && Math.round(localProgress * 100) === 100;
+
     return (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
                 {showLabel && <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', fontWeight: 600 }}>{label}</span>}
             </div>
             <div>
-                {showEta && !terminalStatusText && (finishing || (displayedRemaining !== null && (!busyStatusText || displayedRemaining > 0))) ? (
+                {showEta && !terminalStatusText && (finishing || (displayedRemaining !== null && !spent && (!busyStatusText || displayedRemaining > 0))) ? (
                     // Parallel-render model (§2.6 / I10 v1.8.0 amended): a real positive
                     // ETA renders its countdown in EVERY non-terminal state, including
                     // running+indeterminate (the model-load window).  The busy label

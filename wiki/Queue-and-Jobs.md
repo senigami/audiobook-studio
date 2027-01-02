@@ -42,7 +42,7 @@ Studio measures how fast each engine reads (characters per second) and uses it f
 - the predicted length of a chapter's audio
 - render details on finished rows (time taken, length, characters, segments) when the engine reports enough to work them out
 
-Progress bars keep moving smoothly between updates and ease toward each new estimate instead of jumping. The clock starts when the engine actually starts speaking, not while it loads its model, so a slow first load doesn't ruin the estimate. A finished job's bar reaches 100% before the row leaves the active list. When everything is rendered and only the last steps are left, the row and the queue total read **Finishing...** instead of a time of 0:00.
+Progress bars keep moving smoothly between updates and ease toward each new estimate instead of jumping. The clock starts when the engine actually starts speaking, not while it loads its model, so a slow first load doesn't ruin the estimate. A finished job's bar reaches 100% before the row leaves the active list. When a running job's bar reaches 100% and its time would read 0:00, the row reads **Finishing...** instead. The queue total says the same once it is the only job left.
 
 ## Job types
 

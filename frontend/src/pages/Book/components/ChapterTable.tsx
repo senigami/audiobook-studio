@@ -5,7 +5,6 @@ import { ActionMenu } from '@/components/ui/ActionMenu';
 import { StatusOrb } from '@/components/ui/StatusOrb';
 import { ConfirmModal } from '@/components/overlays/ConfirmModal';
 import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressBar/PredictiveProgressBar';
-import { isRenderComplete } from '@/components/progress/PredictiveProgressBar/predictiveProgressBarHelpers';
 import { usePlayerBus, loadAndPlay, play, pause } from '@/store/playerBus';
 import { REBUILD_CONFIRM } from '@/pages/ChapterEditor/components/DirectorsConsole/CastTool/renderAction';
 import { deriveChapterLifecycle, type ChapterLifecycle } from '@/pages/Book/lib/chapterLifecycle';
@@ -342,7 +341,6 @@ export function ChapterTable({
                       // The bar's own right-hand text already says Queued; a second word is noise.
                       showLabel={!isPendingJobStatus(activeJob.status)}
                       predictive={true}
-                      renderComplete={isRenderComplete(activeJob)}
                       allowBackwardProgress={!isGroupedChapterJob}
                       checkpointMode={
                         isGroupedChapterJob

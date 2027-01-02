@@ -1,6 +1,5 @@
 import React from 'react';
 import { Play, Pause, XCircle, Terminal } from 'lucide-react';
-import { isRenderComplete } from '@/components/progress/PredictiveProgressBar/predictiveProgressBarHelpers';
 import { setJobFinishing } from '@/components/queue/finishingStore';
 import { PredictiveProgressBar } from '@/components/progress/PredictiveProgressBar/PredictiveProgressBar';
 import { SegmentRenderMonitor, FULL_STRIP_MIN } from '@/components/progress/SegmentRenderMonitor/SegmentRenderMonitor';
@@ -639,7 +638,6 @@ export const QueueItem: React.FC<QueueItemProps> = ({
                     allowBackwardProgress={false}
                     onDebugSnapshot={handleDebugSnapshot}
                     onDisplayProgress={setVisualProgress}
-                    renderComplete={isRenderComplete(job, liveJob)}
                     onFinishingChange={handleFinishingChange}
                     checkpointMode={
                         (job.segment_ids?.length || liveJob?.segment_ids?.length || activeSegmentId)

@@ -1,7 +1,7 @@
 # Progress Presentation Contract
 
 ```
-spec_version: 1.17.14
+spec_version: 1.17.15
 updated: 2027-01-02
 status: active
 sources:
@@ -43,6 +43,7 @@ sources:
 
 | Version | Date       | Change                  |
 |---------|------------|-------------------------|
+| 1.17.15 | 2027-01-02 | **One condition for "Finishing..." (#807).** 100% displayed, 0:00, job running: the row no longer waits for the last line, and the header says it only for the last job left, never while a row is under 100% (§3.4a). |
 | 1.17.14 | 2027-01-02 | **A late first estimate is counted from when it was made (#807).** `queue_item_status` now carries `etaUpdatedAt`, which the client already reads into `eta_updated_at`; `updated_at` and the stale-frame and newer-run guards are unchanged. The Contents row anchors on the later of `updated_at` and `eta_updated_at`. Before, the row could read "ETA: 0:00" for the rest of the job. The 1.17.11 hold is unchanged. |
 | 1.17.13 | 2027-01-02 | **The last moment of a render reads "Finishing..." (#807).** In place of "ETA: 0:00" once nothing is left to render and the job has not ended; the queue header says it at the same time (§3.4a). |
 | 1.17.12 | 2027-01-01 | **1.17.10 withdrawn (#770).** In live renders the queue total still read "1m remaining" beside a row at "ETA: 0:00": the row's bar reaches its end before the server's estimate does, so counting the total on the estimate's own clock changed nothing a person could see. `QueueStats` is back to its earlier sums. |
@@ -250,9 +251,11 @@ When a lane reaches the `done` (completed) status and the previous `presentation
 
 ### 3.4a The last moment: "Finishing..."
 
-The status row shows "Finishing..." in place of the estimate, keeping the percent and fill, only when all of these hold: the caller passes `renderComplete` (`isRenderComplete`: job progress complete, or every render group done), the state is `running`, `processing` or `finalizing`, the queue is not paused, the bar is determinate, it displays 100%, and its countdown is 0:00. While lines are still being rendered the row is unchanged, even at 0:00. Once shown it stays through a later frame with no estimate, and ends when any other condition stops holding.
+One condition for every surface: the bar displays 100%, its countdown is 0:00, and the job is running (`running`, `processing` or `finalizing`, queue not paused). The row then shows "Finishing..." in place of the estimate, keeping the percent and fill, whether or not the server still counts lines to render. Once shown it stays through a later frame with no estimate. A failed line may read "Finishing..." briefly before the error.
 
-`QueueItem` records which jobs read this way (`finishingStore.ts`). `QueueStats` shows "Finishing..." when every job it counts is recorded, so the header and the row agree.
+"100%" never sits beside "0:00": a paused or cancelling job in that state shows its percent alone. Under 100% the row is unchanged, even at 0:00, and nothing says "Finishing...".
+
+`QueueItem` records which jobs read this way (`finishingStore.ts`, counted per row, since a job can be on two surfaces). `QueueStats` shows "Finishing..." only when one job is left and it is recorded. A total that has run out otherwise shows nothing.
 
 ### 3.5 Floor semantics (`progressMemory`)
 

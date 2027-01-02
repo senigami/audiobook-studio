@@ -93,11 +93,6 @@ export interface PredictiveProgressBarProps {
      * Has no effect when status is already 'preparing'.
      */
     indeterminate?: boolean;
-    /**
-     * The server says no line is still being rendered (isRenderComplete). Only then
-     * may a countdown that has reached 0:00 at 100% read "Finishing...".
-     */
-    renderComplete?: boolean;
     /** Called when the row starts or stops reading "Finishing...". */
     onFinishingChange?: (finishing: boolean) => void;
 }
@@ -134,7 +129,6 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
     dataTestId,
     busyLabel,
     indeterminate: incomingIndeterminate,
-    renderComplete = false,
     onFinishingChange,
 }) => {
     const presentationState = state ?? status;
@@ -525,14 +519,12 @@ export const PredictiveProgressBar: React.FC<PredictiveProgressBarProps> = ({
         ? null
         : Math.max(0, Math.ceil((renderedEndAtMs - now) / 1000));
 
-    // The last moment (#807): everything is rendered, the countdown has run out
-    // and the job has not ended. Held while the run stays there, so a later frame
+    // The last moment (#807): the bar reads 100%, the countdown has run out and
+    // the job is still running. Held while the run stays there, so a later frame
     // that drops the estimate cannot flash it off.
     const finishingRef = useRef(false);
-    finishingRef.current = renderComplete
-        && isLiveAnimatedStatus(presentationState)
+    finishingRef.current = isLiveAnimatedStatus(presentationState)
         && !paused
-        && !indeterminate
         && Math.round(localProgress * 100) === 100
         && (displayedRemaining === 0 || (displayedRemaining === null && finishingRef.current));
     const finishing = finishingRef.current;

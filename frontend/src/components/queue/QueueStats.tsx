@@ -20,10 +20,10 @@ export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }
     
     if (activeProcessing.length === 0) return null;
 
-    const totalSeconds = (() => {
-        // Every job left is at the end of its render: say what the rows say.
-        if (activeProcessing.every(q => finishingJobs.has(q.id))) return 0;
+    // "Finishing..." only when the one job left has a row saying it (#807).
+    const finishing = activeProcessing.length === 1 && finishingJobs.has(activeProcessing[0].id);
 
+    const totalSeconds = (() => {
         let total = 0;
         let hasUncalibrated = false;
 
@@ -54,11 +54,10 @@ export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }
         return hasUncalibrated ? null : total;
     })();
 
-    if (totalSeconds === null) return null;
+    // A total that has run out says nothing until the row reaches its own end.
+    if (!finishing && (totalSeconds === null || totalSeconds <= 0)) return null;
 
     const formatETA = (total: number) => {
-        if (total <= 0) return "Finishing...";
-        
         const d = Math.floor(total / 86400);
         const h = Math.floor((total % 86400) / 3600);
         // Ceil the minutes so we don't show 0m until it's actually finished
@@ -87,7 +86,7 @@ export const QueueStats: React.FC<QueueStatsProps> = React.memo(({ queue, jobs }
                 borderRadius: '12px'
             }}>
                 <Clock size={14} />
-                <span>{formatETA(totalSeconds)}</span>
+                <span>{finishing ? 'Finishing...' : formatETA(totalSeconds as number)}</span>
             </div>
         </>
     );
