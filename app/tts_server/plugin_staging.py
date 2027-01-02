@@ -982,12 +982,14 @@ def update_installed_plugin(
     url = _normalize_github_repo_url(git_url)
     folder = f"tts_{engine_id}"
     # Before the containment guard, which follows links: a linked backup would be deleted through.
-    backup_entry = plugins_dir / f"{UPDATE_BACKUP_PREFIX}{folder}"
-    if backup_entry.is_symlink():
-        backup_entry.unlink()
+    # Found by listing, so no path is built from the engine id ahead of the guard.
+    backup_name = f"{UPDATE_BACKUP_PREFIX}{folder}"
+    for entry in plugins_dir.iterdir() if plugins_dir.is_dir() else ():
+        if entry.name == backup_name and entry.is_symlink():
+            entry.unlink()
     try:
         target = secure_join_flat(plugins_dir, folder)
-        backup = secure_join_flat(plugins_dir, f"{UPDATE_BACKUP_PREFIX}{folder}")
+        backup = secure_join_flat(plugins_dir, backup_name)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid engine id.") from exc
     # The guard resolves links, so a different name means the folder was a symlink.
