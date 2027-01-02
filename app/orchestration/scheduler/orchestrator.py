@@ -35,8 +35,8 @@ from app.orchestration.tasks.base import StudioTask, TaskContext, TaskResult
 
 from .policies import choose_next_task
 from .recovery import (
-    derive_output_path, describe_held_context, forget_held_jobs, load_recoverable_task_contexts,
-    save_held_record, write_queue_terminal,
+    derive_output_path, describe_held_context, drop_held_without_chapter, forget_held_jobs, load_held_record,
+    load_recoverable_task_contexts, merge_held_contexts, save_held_record, write_queue_terminal,
 )
 from .resources import forget_waiter, reserve_task_resources, release_task_resources, set_admission_order
 
@@ -916,7 +916,12 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         assemblies = [c for c in contexts if c.task_type == "assembly"]
         if assemblies:
             self.recover(contexts=assemblies)
-        held = [c for c in contexts if c.task_type != "assembly"]
+        # An earlier write may have failed, so the stored jobs are merged back in:
+        # the record is never replaced by a list that has lost one.
+        stored = [c for c in load_held_record() if c.task_type != "assembly"]
+        held = drop_held_without_chapter(
+            merge_held_contexts(stored, [c for c in contexts if c.task_type != "assembly"])
+        )
         with self._held_recovery_lock:
             self._held_recovery = held
         try:
@@ -929,9 +934,18 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
 
     def held_recovery(self) -> list[dict]:
         """The interrupted jobs still waiting for an answer, as the prompt shows them."""
+        held = self._forget_deleted_chapters()
+        return [describe_held_context(c) for c in held]
+
+    def _forget_deleted_chapters(self) -> list:
         with self._held_recovery_lock:
             held = list(self._held_recovery)
-        return [describe_held_context(c) for c in held]
+        kept = drop_held_without_chapter(held)
+        gone = {c.task_id for c in held} - {c.task_id for c in kept}
+        if gone:
+            with self._held_recovery_lock:
+                self._held_recovery = [c for c in self._held_recovery if c.task_id not in gone]
+        return kept
 
     def _take_held_recovery(self) -> list:
         with self._held_recovery_lock:
@@ -944,6 +958,7 @@ class TaskOrchestrator(OrchestratorHelpersMixin):
         A held job whose chapter was queued again in the meantime is dropped:
         the new job already covers it.
         """
+        self._forget_deleted_chapters()
         held = self._take_held_recovery()
         if not held:
             return []

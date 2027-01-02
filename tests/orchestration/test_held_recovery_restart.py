@@ -136,3 +136,48 @@ def test_the_list_says_when_startup_recovery_is_done(orchestrator, monkeypatch, 
     boot.run_startup_recovery(contexts)
 
     assert client.get("/api/processing_queue/interrupted").json() == {"jobs": [], "ready": True}
+
+
+@pytest.mark.parametrize("failures", [1, 2])
+def test_a_failed_write_keeps_the_older_held_jobs(chapters, monkeypatch, failures):
+    import app.db.state as state_mod
+
+    pid, one, two = chapters
+    _running_row("older", pid, one)
+    _restart()
+    real_save = state_mod.save_state
+    failed = []
+
+    def save_state_failing(state):
+        # Only writes of the held record: the disk refuses that many of them.
+        if "held_recovery" in state and len(state["held_recovery"]["jobs"]) == 2 and len(failed) < failures:
+            failed.append(True)
+            raise OSError("disk full")
+        real_save(state)
+
+    monkeypatch.setattr(state_mod, "save_state", save_state_failing)
+    _running_row("newer", pid, two)
+
+    _restart()
+
+    assert len(failed) == failures
+    assert _held_ids() == ["newer", "older"]
+    assert "older" in [c.task_id for c in load_held_record()]
+
+
+def test_a_held_job_whose_chapter_is_gone_is_dropped_not_offered(chapters, caplog):
+    from app.db.chapters import delete_chapter
+
+    pid, one, two = chapters
+    _running_row("gone", pid, one)
+    _running_row("kept", pid, two)
+    _restart()
+    delete_chapter(one)
+
+    with caplog.at_level("INFO"):
+        assert _held_ids() == ["kept"]
+
+    assert [c.task_id for c in load_held_record()] == ["kept"]
+    assert "gone" in caplog.text
+    _restart()
+    assert _held_ids() == ["kept"]

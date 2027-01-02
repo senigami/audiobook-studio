@@ -61,12 +61,16 @@ def preserve_interrupted_jobs(recovery_contexts: list) -> list:
         )
 
         contexts = merge_held_contexts(load_held_record(), recovery_contexts)
+    except Exception:
+        logger.warning("Startup Warning: Could not read the held jobs.", exc_info=True)
+        return recovery_contexts
+    try:
         if contexts and get_settings().get("ask_before_resuming_jobs"):
             save_held_record(contexts)
-        return contexts
     except Exception:
+        # The merged list still goes on: the older jobs are held with the new ones.
         logger.warning("Startup Warning: Could not store the interrupted jobs.", exc_info=True)
-        return recovery_contexts
+    return contexts
 
 
 def boot_logging() -> None:

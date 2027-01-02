@@ -178,6 +178,28 @@ def forget_held_jobs(job_ids: list[str]) -> None:
         logger.warning("Could not update the held-jobs record.", exc_info=True)
 
 
+def drop_held_without_chapter(contexts: list) -> list:
+    """Leave out, and forget, held jobs whose chapter has been deleted.
+
+    A chapter that cannot be read right now is kept.
+    """
+    from app.db.chapters import get_chapter  # noqa: PLC0415
+
+    kept, gone = [], []
+    for context in contexts:
+        try:
+            missing = bool(context.chapter_id) and get_chapter(context.chapter_id) is None
+        except Exception:
+            logger.warning("Could not look up the chapter of held job %s", context.task_id, exc_info=True)
+            missing = False
+        (gone if missing else kept).append(context)
+    if gone:
+        for context in gone:
+            logger.info("Recovery: dropping held job %s: chapter %s no longer exists.", context.task_id, context.chapter_id)
+        forget_held_jobs([c.task_id for c in gone])
+    return kept
+
+
 def merge_held_contexts(held: list, interrupted: list) -> list[TaskContext]:
     """Earlier held jobs plus newly interrupted ones: one per chapter, the newest wins."""
     merged = {c.chapter_id or c.task_id: c for c in [*held, *interrupted]}
